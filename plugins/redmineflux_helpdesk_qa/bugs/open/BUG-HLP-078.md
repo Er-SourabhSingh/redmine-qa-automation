@@ -3,6 +3,7 @@
 - Bug ID: BUG-HLP-078
 - Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
 - Title: BUG-HLP-078: Saving a ticket reply triggers a spurious native "Leave site?" browser warning, because the reply form does a real full-page submit instead of AJAX
+- Severity: Medium (confusing/alarming UX, not confirmed data loss — see retraction note below)
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk
 - Plugin version: development branch, commit b7c71e6
@@ -21,12 +22,13 @@
 ## Expected result
 
 - Clicking Save (and, where shown, Continue Anyway) should submit the reply directly with no extra native browser prompt. A "did you want to leave?" warning should only ever appear if the agent tries to navigate away *without* saving a typed note — never as a side effect of the Save action itself.
+- Confirmed (see "Data-loss concern raised and retracted" below): the reply **does genuinely save** despite the warning — this is a confusing/alarming UX defect, not a data-loss defect.
 
 ## Actual result
 
 - **Root cause, source-confirmed**: `rfSubmitInlineNote` (`lib/redmineflux_helpdesk/hooks/view_hooks.rb:614-639`) builds a real `<form>` from scratch and calls `form.submit()` — a genuine full-page POST/navigation, not an AJAX call (the code comment explains this choice: a shared `#inline-notes` box is reused on pages that don't all have a pre-existing issue form to hook into). Because the `#inline-notes` `<textarea>` has real typed content, Redmine **core**'s own generic protection (`app/assets/javascripts/application.js:925-936`, `$(document).on('change', 'textarea', ...)` + `window.onbeforeunload`) correctly — but unintentionally, in this case — sees a "changed, unsaved" textarea at the exact moment the plugin's own `form.submit()` fires its navigation, and shows the native "Leave site?" warning. The plugin never clears the textarea's "changed" flag (or detaches the handler) before submitting, so its own deliberate save looks indistinguishable from an accidental navigate-away to core's generic protection.
 - Reproduced exactly as reported — ticket #41's full Support Level Mismatch → Continue Anyway path: the native dialog appears immediately after clicking Continue Anyway, before the reply is actually saved.
-- **Observed in this session's Playwright-automated test (flagging for developer verification in a real browser, not asserted as fully confirmed)**: after accepting ("Leave") the native dialog, the reply was never actually saved — the ticket's journal/history still showed only the 2 original notes, not a 3rd one, and the Redmine server log showed no incoming request for the submission at all. Whether a real human clicking "Leave" in an actual browser (rather than Playwright's automated dialog handling) experiences the same silent data loss, or whether the POST completes normally as ordinary browser `beforeunload`-then-proceed semantics would suggest, needs separate confirmation — but the spurious warning itself, on every reply with typed text, is confirmed and is the core, definite part of this bug regardless of that open question.
+- **Data-loss concern raised and retracted**: in this session's Playwright-automated test, the reply appeared not to save after accepting the dialog (ticket history still showed only 2 notes). **Retested by the user directly in a real browser: after a manual page refresh, the reply note genuinely was saved.** This confirms the apparent "data loss" was an artifact of Playwright's own automated `beforeunload`-dialog handling in this session, not a real production data-loss risk — the POST does complete normally for a real user clicking "Leave". The bug is narrower and purely UX-level: the spurious native "Leave site?" warning itself, appearing on every reply save that has typed text, which is confusing/alarming to an agent even though the save does genuinely succeed.
 
 ## Evidence
 

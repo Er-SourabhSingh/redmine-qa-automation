@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-077
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #130142
 - Title: BUG-HLP-077: A customer with no project access row is invisible on the organization's own Customers tab, even though they genuinely belong to it
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

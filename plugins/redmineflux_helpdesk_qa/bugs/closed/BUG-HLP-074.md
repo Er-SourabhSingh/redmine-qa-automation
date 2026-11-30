@@ -38,9 +38,19 @@
 ![No add button on empty Service plans tab](../../screenshots/BUG-HLP-074/no-add-button-service-plans-tab.png)
 ![Overview's Add service plan link leads to the same dead end](../../screenshots/BUG-HLP-074/overview-add-service-plan-link.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-HLP-074/retest-yyyy-mm-dd-pass.png)
+![Retest result - Add service plan button now present](../../screenshots/BUG-HLP-074/retest-2026-11-30-pass.png)
+
+## Retest — 2026-11-30 (dev commit 594244b pulled)
+
+**CONFIRMED FIXED.** Pulled commit `594244b` ("Add an 'Add service plan' button when an organization has no plan yet") and `3f65376` (release-notes cleanup, filed separately as a chat note, not a bug). Built a fresh fixture (new organization + a customer linked to Helpdesk QA Alpha, zero plans anywhere — the exact repro condition) and confirmed:
+
+- The Service plans tab's empty state now shows a genuine "+ Add service plan" button.
+- Clicking it opens the service-plan dialog, correctly pre-filled (Project = Alpha, "1 customer(s) following the package").
+- Picking a package + entering hours and saving creates the plan; the card then renders correctly.
+
+**One residual nuance, not treated as a new bug**: saving the dialog with "Hours to add" left at 0 creates the underlying `OrgSupportPackage` record but no `PrepaidSupportHour` row, so no card renders and the admin lands back at the same empty state with no visible confirmation anything happened. The field is labeled "optional" but is effectively required for the card to appear on a first save. Minor UX rough edge, flagged to the developer as an FYI, not re-opened as a defect.
 
 ### Console / log
 

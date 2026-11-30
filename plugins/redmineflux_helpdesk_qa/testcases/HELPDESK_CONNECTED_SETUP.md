@@ -111,6 +111,7 @@
 - A strip reading "N customers follow this service plan" with one "Edit service plan" button
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Alpha's card on "Alpha Minimal Fields Test Org" shows every documented field exactly: Package (Standard Support), SLA (from package) (QA Global SLA BUG-HLP-065 retest), Standard hours (50), Prepaid hours (14.33 of 15h left, with a percent-used meter image), When hours run out (Soft — allow overage), Billable activities (Development · min 30m), and the strip "6 customer(s) follow this service plan." + "Edit service plan" button. Note: BUG-HLP-074 affects only the *first* plan for an org with zero plans anywhere — once at least one card exists (as here), creating a plan for a *second* project via this same card's dialog works correctly (used this exact path for TC-HLP-536's Beta fixture).
+- **RETESTED LIVE 2026-11-30 (post-fix, dev commit 594244b pulled, BUG-HLP-074 CONFIRMED FIXED and closed):** fresh org ("BUG-HLP-074 Retest Org") + a customer linked to Alpha, zero plans anywhere — the Service plans tab's empty state now shows a genuine "+ Add service plan" button (previously none existed at all). Clicked it, dialog opened correctly pre-filled (Project = Alpha, "1 customer(s) following the package"), picked Standard Support + 10 hours, Saved — the card appeared correctly. **One residual nuance, not re-opened as a new bug**: saving the dialog with Hours left at 0 creates the `OrgSupportPackage` record but no `PrepaidSupportHour` row, so no card renders yet and the admin is left back at the exact same empty state with no visible confirmation anything happened — the fix's own flow nudges toward entering hours on the first save (the field is "optional" by label but effectively required for the card to appear), which is a minor UX rough edge worth a developer FYI but not a functional defect on its own. Production #129834 moved Done/100%.
 
 ---
 
@@ -253,4 +254,4 @@
 | TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS |
 | TC-HLP-537 | Migration data-integrity | PASS |
 
-**Bugs found this suite**: BUG-HLP-074 (no UI path to create an org's first-ever service plan), BUG-HLP-075 (Support Level required validation blocks customer save despite the documented "not just failing with required" guarantee). Both open, not yet reported to production.
+**Bugs found this suite**: BUG-HLP-074 (no UI path to create an org's first-ever service plan) — **CLOSED 2026-11-30, confirmed fixed after dev pulled commit 594244b, production #129834 synced Done/100%**. BUG-HLP-075 (Support Level required validation blocks customer save despite the documented "not just failing with required" guarantee) — still **open**, production #129835.

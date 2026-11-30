@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-078
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #130149
 - Title: BUG-HLP-078: Saving a ticket reply triggers a spurious native "Leave site?" browser warning, because the reply form does a real full-page submit instead of AJAX
 - Severity: Medium (confusing/alarming UX, not confirmed data loss — see retraction note below)
 - Redmine version: 6.0-bookworm

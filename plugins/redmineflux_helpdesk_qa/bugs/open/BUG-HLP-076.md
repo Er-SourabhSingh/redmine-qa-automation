@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-076
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #130139
 - Title: BUG-HLP-076: "Add service plan" dialog shows "No data to display" for Billable activities on a project with no existing plan yet
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

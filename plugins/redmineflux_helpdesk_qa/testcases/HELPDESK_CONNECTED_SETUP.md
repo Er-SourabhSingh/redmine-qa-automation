@@ -1,0 +1,256 @@
+# Test Cases — Redmineflux Helpdesk — Connected Setup Flow (Global SLA, Service Plans, Guided Get Started)
+
+> Source: Production Feature #129811 ("Helpdesk: Connected setup flow with global SLA, Service plans and guided Get started"), branch `development`, commits `ee1d86f` + `f4c88a6`. Covers: global SLA/holiday/product/organization creation, the removed project-level SLA tab + `MergeProjectSlasIntoGlobal` migration, the Organization page's 4 tabs, the merged Service Plan dialog, the "no package → Override" behavior, Customer-form auto-fill from a service plan, ticket SLA/level inheritance from the plan, the Get Started guide, and the `f4c88a6` permission-scoped Edit-service-plan-button visibility fix.
+
+## Plugin
+- Name: redmineflux_helpdesk
+- Version: development branch, commit f4c88a6
+- Redmine version: 6.0-bookworm (local helpdesk-redmine6, port 3019)
+- Path: plugins/redmineflux_helpdesk_qa
+
+---
+
+## Positive Cases
+
+---
+
+### TC-HLP-527: Helpdesk Settings tabs — no Setup tab, correct tab set, SLA policies has no filter chips / no Applies-to column
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** Logged in as Admin.
+
+**Steps:**
+1. Open Helpdesk Command Center → Settings (`/rf_helpdesk/setting`)
+2. Observe the full list of settings tabs, in order
+3. Open the SLA policies tab specifically and inspect the list page (filter area, table columns)
+
+**Expected Result:**
+- No "Setup" tab exists at all
+- Tabs present: Holiday, Products, Email Configuration, Status Notifications, Canned Responses, Support Packages, SLA policies
+- SLA policies list has no filter chips and no "Applies to" column
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin, commit f4c88a6): **PASS.** Tab list is exactly Holiday, Products, Email Configuration, Status Notifications, Canned Responses, Support Packages, SLA policies — no Setup tab. SLA policies list columns are S.No/SLA Name/First Response Time/Resolution Time/Active/Action — no "Applies to" column, no filter chips (only a search box). SLA list also shows "Alpha Standard SLA" and "Beta Standard SLA" as ordinary global rows — confirms the pre-migration project SLAs merged in correctly (ties into TC-HLP-537).
+
+---
+
+### TC-HLP-528: Project Helpdesk sidebar has no SLA item; old project SLA URL redirects into Settings > SLA policies; project Settings only has Products + Support Levels
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** A helpdesk-enabled project (Helpdesk QA Alpha).
+
+**Steps:**
+1. Open the project's Helpdesk Command Center sidebar, inspect every item
+2. Directly navigate to `/projects/helpdesk-qa-alpha/helpdesk/sla`
+3. Open the project's own Settings tabs, inspect the full tab list
+
+**Expected Result:**
+- No SLA item anywhere in the project Helpdesk sidebar
+- The old project SLA URL lands on Settings > SLA policies (global), not a 404/error
+- Project Settings shows only Products and Support Levels — no Holidays tab
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Project Helpdesk rail is Dashboard/Tickets/Knowledge base/Organizations/Settings — no SLA item. `/projects/helpdesk-qa-alpha/helpdesk/sla` redirects to `/rf_helpdesk/setting?tab=global_slas`. Project's own Helpdesk Settings (`/projects/helpdesk-qa-alpha/helpdesk/settings`) shows exactly Products and Support Level — no Holidays tab.
+
+---
+
+### TC-HLP-529: Get Started guide — 5 headings, 10 steps in dependency order, "Do first" labels, works at phone width
+
+**User Role:** Admin
+**Priority:** Medium
+**Precondition:** Logged in as Admin.
+
+**Steps:**
+1. Open Help → Get started
+2. Count headings and steps, check ordering and any "Do first" labels on steps that depend on an earlier one
+3. Resize the browser to 390px width and re-check the same card
+
+**Expected Result:**
+- Exactly 5 headings: Foundation, What you offer, Service plan, People, Extras
+- Exactly 10 steps total, in dependency order
+- A step depending on an earlier undone step shows "Do first"
+- Layout stays inside the screen at 390px width, nothing clipped/overlapping
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS** (4 of 5 criteria; "Do first" not exercised — see note). Exactly 5 headings (Foundation / What you offer / Service plan / People / Extras), exactly 10 steps, "7 of 10 done" progress shown, steps grouped in the documented dependency order. At 390px width the card stays fully inside the screen, checkmarks/numbers/buttons all legible, no clipping (screenshot confirms). **"Do first" not observed**: in this instance's current state none of the 3 remaining undone steps (Add holidays, List products, Create canned response) depends on another undone step, so the label never had a trigger condition to fire on — not a failure, just not exercised this pass; would need a state where an earlier-dependency step is deliberately left undone to confirm the label itself renders correctly.
+
+---
+
+### TC-HLP-530: Organization page has exactly 4 tabs; an organization with no service plan shows the warning on Overview
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** Two organizations — one with an existing service plan, one freshly created with none.
+
+**Steps:**
+1. Open an organization with no service plan yet
+2. Inspect the tab list and the Overview tab's content
+3. Open an organization that does have a service plan and repeat
+
+**Expected Result:**
+- Tabs are exactly: Overview, Customers, Service plans, Prepaid hours history
+- The no-plan organization's Overview shows a "No service plan yet" warning with a link to add one
+- The with-plan organization's Overview does not show that warning
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Org "Alpha Minimal Fields Test Org" (has a plan) shows exactly 4 tabs (Overview/Customers/Service plans/Prepaid hours history), Overview has no warning. Org "test" (no plan at the time of this check) showed: "No service plan yet. Customers of test get no package SLA until you add one." with an "Add service plan" link. **Caveat**: that link itself leads to a dead end — see BUG-HLP-074, found while following up on this exact link.
+
+---
+
+### TC-HLP-531: Service plans tab shows one read-only card per project with package/SLA/hours/billable-activities detail and a customer-count strip
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** An organization with a service plan on at least one project.
+
+**Steps:**
+1. Open the organization's Service plans tab
+2. Inspect one project's card in detail
+
+**Expected Result:**
+- One card per project with a service plan
+- Each card shows: package, SLA (from the package), standard hours, prepaid hours with a meter, what happens when hours run out, billable activities
+- A strip reading "N customers follow this service plan" with one "Edit service plan" button
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Alpha's card on "Alpha Minimal Fields Test Org" shows every documented field exactly: Package (Standard Support), SLA (from package) (QA Global SLA BUG-HLP-065 retest), Standard hours (50), Prepaid hours (14.33 of 15h left, with a percent-used meter image), When hours run out (Soft — allow overage), Billable activities (Development · min 30m), and the strip "6 customer(s) follow this service plan." + "Edit service plan" button. Note: BUG-HLP-074 affects only the *first* plan for an org with zero plans anywhere — once at least one card exists (as here), creating a plan for a *second* project via this same card's dialog works correctly (used this exact path for TC-HLP-536's Beta fixture).
+
+---
+
+### TC-HLP-532: Edit service plan dialog — change package/limit/billable activities, add hours with a comment, apply to existing customers, Save updates card + Customers tab + history
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** An organization with an existing service plan and at least one customer following it.
+
+**Steps:**
+1. Click "Edit service plan" on a project's card
+2. Change the package, the enforcement limit/mode, tick some billable activities, add hours with a comment, tick "Apply the package SLA to existing customers"
+3. Save
+4. Re-check the card, the Customers tab, and the Prepaid hours history
+
+**Expected Result:**
+- All fields save together, in one transaction
+- The card reflects the new package/limit/billable activities/hours
+- The Customers tab shows the updated SLA for customers the "apply to existing customers" tick covered
+- Prepaid hours history shows the new hours entry with its comment
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS, with a genuinely-different SLA to make the test meaningful.** All 3 existing test packages (Standard Support, Premium Support QA Retest, API Test Package TC-API) happened to point to the *same* SLA, so switching between them alone wouldn't prove real propagation. Created a fresh "TC-HLP-532 Propagation Test Package" pointing to a distinct SLA ("Alpha Standard SLA"), assigned it to Alpha's plan with "Apply the package SLA to 6 existing customer(s) now" ticked, added +2h with a comment, Saved. Result: card updated to the new package/SLA/hours in one save; all 6 Alpha customers' "SLA" column changed from "QA Global SLA BUG-HLP-065 retest" to "Alpha Standard SLA" and "SLA from" correctly reads "Package: TC-HLP-532 Propagation Test Package"; Approved/Remaining totals updated (15→17h / 14.33→16.33h remaining) in the same save. **This is also the direct, concrete answer to "does the SLA work per the Support Package on the customer?" — yes, confirmed with a genuinely different SLA, not just a relabeled package pointing to the same one.**
+
+---
+
+### TC-HLP-533: Editing a plan to "no package" leaves customers' SLA untouched and marks them Override
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** A project's service plan has a package assigned, with at least one customer following it (SLA currently package-driven).
+
+**Steps:**
+1. Note the customer's current SLA
+2. Edit the service plan, choose "no package", Save
+3. Re-check the customer's SLA and its "source" indicator
+
+**Expected Result:**
+- The customer keeps the exact same SLA they had before
+- The customer's SLA is now marked as set individually ("Override"), not package-driven
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Changed Alpha's plan package to "-- No package --" and saved. All 6 affected customers kept their exact SLA ("Alpha Standard SLA", unchanged) and the "SLA from" column changed to "Set individually (Override)". **Minor note, not a bug**: once customers are in Override, re-selecting the same original package on the plan doesn't auto-restore them to package-driven (the "Apply to existing customers" checkbox only appears when actually changing to a *different* package than currently set) — a customer's own Edit form has an "Override with a different SLA" control for the reverse direction, consistent with the ticket's description that Override is a deliberate, sticky per-customer state, not something a plan edit silently undoes.
+
+---
+
+### TC-HLP-534: New customer form auto-fills project/SLA/support level from the organization's service plan; missing-support-level project shows a note instead of a bare validation failure
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** One organization with a service plan on a project that has support levels configured; one organization with a service plan on a project that has zero support levels configured.
+
+**Steps:**
+1. Create a new customer, pick the organization with a fully-configured service plan
+2. Observe the auto-filled project row, SLA and support level
+3. Create a second new customer, pick the organization whose project has no support level
+4. Save both customers
+
+**Expected Result:**
+- Step 2: project row is added automatically; SLA comes from the package; the lowest support level of the project is pre-selected
+- Step 3: a note explains where to add a support level, instead of just a bare "required" validation error
+- Both customers save successfully (the first one; the second once a support level is added or acknowledged per the note's guidance)
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS on the auto-fill (step 2); FAIL on the "it is created" part of step 3 — see BUG-HLP-075.** Auto-fill: picking "Alpha Minimal Fields Test Org" auto-added the Alpha project row with SLA locked to "Alpha Standard SLA" (disabled dropdown, "Override with a different SLA" button to unlock it) and Support Level pre-selected to "L1" — exactly as documented; this also resolved an earlier open question about why a locked SLA dropdown only showed 2 options (by design, matching the Help doc's own "locked... Override only for a negotiated exception" wording). Missing-support-level case: built a fixture (new project "Helpdesk QA Gamma", 0 support levels, a service plan from org "test" assigned there — blocked from the normal UI path by BUG-HLP-074, so the plan itself was seeded directly via `Helpdesk::OrgSupportPackage`/`Helpdesk::PrepaidSupportHour` records) — picking that org auto-selected Gamma and showed the exact documented note ("This project has no support levels yet. Add them under the project's Helpdesk → Settings → Support levels, then pick one here."). But submitting with every other field valid (Login/Password/Confirmation filled) still failed with "Support Level is required" — the save is genuinely blocked, contradicting the ticket's own "Save a customer with a plan: it is created." Filed as **BUG-HLP-075**.
+
+---
+
+### TC-HLP-535: A ticket created by a service-plan customer inherits the plan's SLA and support level — directly answers "does the SLA work per the Support Package on the customer?"
+
+**User Role:** Customer (a customer whose project access comes from an organization's service plan)
+**Priority:** Critical
+**Precondition:** A customer whose project row's SLA/level come from the org's service plan (per TC-HLP-534).
+
+**Steps:**
+1. Log in as that customer, raise a new ticket on the covered project
+2. Check the ticket's assigned SLA and Support Level against the service plan's package
+
+**Expected Result:**
+- The ticket is assigned the exact SLA the service plan's package guarantees
+- The ticket is assigned the exact Support Level that was pre-selected on the customer's project row
+- Confirms the ticket description/journal's explicit claim: "the SLA comes from the package" and "it gets the plan's SLA and level"
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019; ticket created as `alpha.customer` via a real login, then assigned as admin): **PASS — direct, concrete confirmation.** Logged in as `alpha.customer` (real session, not a rails-runner script — the earlier HD-5 methodology lesson applied here too, since SLA-timer start is itself `User.current`-sensitive) and raised ticket #40 on Helpdesk QA Alpha. **Key finding along the way**: a fresh ticket has *no* SLA status row at all until its *first assignment* — `rf_issue_sla_statuses` is genuinely empty for an unassigned ticket (confirmed via DB, not a bug: `issue_patch.rb`'s own comment explains the SLA timer starts on first assignment, not creation). Assigned #40 to an agent who does **not** hold Alpha's L1 support level first (Autumn Grace) — this correctly triggered the documented "Support Level Mismatch" confirmation dialog ("This ticket requires Support Level 'L1', but the selected agent holds no Support Level on this project"), itself independent confirmation the ticket carries the plan's L1 requirement. Re-assigned instead to Luna Blossom (who does hold L1) — saved cleanly. Resulting `rf_issue_sla_statuses` row: `rf_sla_id` → "Alpha Standard SLA", `current_support_level_id` → "L1" — exactly the service plan's current package SLA and the customer's pre-selected level. **This is the strongest, most direct piece of evidence in this whole suite that the Support Package's SLA genuinely governs the customer's tickets.**
+
+---
+
+### TC-HLP-536: "Edit service plan" button is hidden on a project the viewing user cannot manage (commit f4c88a6)
+
+**User Role:** A non-Admin agent/manager role with `manage_helpdesk` on only one of an organization's two linked projects
+**Priority:** Medium
+**Precondition:** An organization with service plans on two projects; the test user has manage rights on only one.
+
+**Steps:**
+1. Log in as that restricted user
+2. Open the organization's Service plans tab
+3. Inspect both project cards
+
+**Expected Result:**
+- The card for the project the user can manage shows "Edit service plan"
+- The card for the project the user cannot manage does NOT show "Edit service plan" (button hidden, not just disabled)
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019; `luna.blossom`, Agent role with `manage_helpdesk` on Alpha only, not Beta): **PASS, stricter than the stated expectation (not a bug).** Set up a second plan for "Alpha Minimal Fields Test Org" on Beta (Standard Support package) so the org genuinely has two project cards. Logged in as `luna.blossom` and opened the org's Service plans tab: **only the Alpha card rendered at all** — Beta's card (and therefore its "Edit service plan" button) doesn't appear in the page, rather than appearing read-only without the button. This satisfies commit f4c88a6's intent (no unauthorized edit entry point) even more completely than hiding just the button would.
+
+---
+
+## Negative / Edge Cases
+
+---
+
+### TC-HLP-537: Pre-existing project-level SLAs survive the `MergeProjectSlasIntoGlobal` migration and remain selectable as global SLAs (regression check, already partially confirmed via BUG-HLP-065 closure)
+
+**User Role:** Admin
+**Priority:** High
+**Precondition:** The migration has already run on this instance (confirmed as part of BUG-HLP-065's retest, 2026-11-30).
+
+**Steps:**
+1. Open Settings > SLA policies, list all SLAs
+2. Pick a few that are known to have originally been project-scoped SLAs before the migration
+3. Confirm they're selectable in the Service plan dialog's package/SLA fields like any other global SLA
+
+**Expected Result:**
+- No SLA was lost in the merge
+- Former project-scoped SLAs behave identically to natively-global ones going forward
+
+- **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Settings > SLA policies lists "Alpha Standard SLA" and "Beta Standard SLA" as ordinary active global rows (alongside natively-global ones like "QA Global SLA BUG-HLP-065 retest") — both names are exactly what the pre-migration project-scoped SLAs on Alpha/Beta were called in earlier sessions (see `HELPDESK_PREPAID_HOURS.md`'s BUG-HLP-065 history). They are freely selectable in the Support Package SLA field and the Edit Service Plan dialog like any other global SLA (used "Alpha Standard SLA" directly as the SLA for a brand-new test package in TC-HLP-532, with no special-casing). No evidence of any dropped or inaccessible former-project SLA.
+
+---
+
+## Evidence Map
+
+| TC ID | Area | Status |
+|-------|------|--------|
+| TC-HLP-527 | Settings tabs / SLA policies list | PASS |
+| TC-HLP-528 | Project sidebar / SLA URL redirect / project Settings | PASS |
+| TC-HLP-529 | Get Started guide | PASS (Do-first label not exercised) |
+| TC-HLP-530 | Organization page tabs | PASS |
+| TC-HLP-531 | Service plans card detail | PASS |
+| TC-HLP-532 | Edit service plan — full save | PASS |
+| TC-HLP-533 | No-package → Override | PASS |
+| TC-HLP-534 | New customer auto-fill | PASS (auto-fill) / FAIL (missing-level save blocked, BUG-HLP-075) |
+| TC-HLP-535 | Ticket SLA/level inheritance | PASS |
+| TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS |
+| TC-HLP-537 | Migration data-integrity | PASS |
+
+**Bugs found this suite**: BUG-HLP-074 (no UI path to create an org's first-ever service plan), BUG-HLP-075 (Support Level required validation blocks customer save despite the documented "not just failing with required" guarantee). Both open, not yet reported to production.

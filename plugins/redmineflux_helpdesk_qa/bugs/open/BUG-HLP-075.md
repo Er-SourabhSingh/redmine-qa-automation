@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-075
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #129835
 - Title: BUG-HLP-075: New Customer form's "no support level yet" note doesn't prevent the hard "Support Level is required" validation from blocking save
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

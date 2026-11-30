@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-074
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #129834
 - Title: BUG-HLP-074: No UI path exists to create an organization's first-ever service plan
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

@@ -35,9 +35,13 @@
 
 ![Customers tab missing the org-only customer](../../screenshots/BUG-HLP-077/customer-without-project-missing.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-HLP-077/retest-yyyy-mm-dd-pass.png)
+![Retest result - org-only customer now shows with "No project access"](../../screenshots/BUG-HLP-077/retest-2026-11-30-pass.png)
+
+## Retest — 2026-11-30 (dev commit b7c71e6 pulled)
+
+**CONFIRMED FIXED.** Pulled commit `b7c71e6` ("Show a customer on their organization's Customers tab even without project access"). Created a fresh customer with organization "hello" selected and zero project-access rows — the org's Customers tab now shows this customer with Project/SLA/Support Level as "—" and "SLA from" reading "No project access", instead of being silently omitted.
 
 ### Console / log
 

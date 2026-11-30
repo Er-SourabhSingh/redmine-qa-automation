@@ -42,9 +42,13 @@
 
 ![Billable activities shows No data to display for Beta](../../screenshots/BUG-HLP-076/beta-no-billable-activities.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-HLP-076/retest-yyyy-mm-dd-pass.png)
+![Retest result - Design/Development checkboxes now show for Beta](../../screenshots/BUG-HLP-076/retest-2026-11-30-pass.png)
+
+## Retest — 2026-11-30 (dev commit 253602d pulled)
+
+**CONFIRMED FIXED.** Pulled commit `253602d` ("Show billable activities in the service plan dialog for a project with no plan yet"). Reopened the Edit service plan dialog for Helpdesk QA Beta (org "hello") — the Billable activities section now shows real "Design" and "Development" checkboxes, matching Beta's own enabled activities, instead of "No data to display".
 
 ### Console / log
 

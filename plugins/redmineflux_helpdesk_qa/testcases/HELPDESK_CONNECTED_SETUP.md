@@ -254,7 +254,13 @@
 | TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS |
 | TC-HLP-537 | Migration data-integrity | PASS |
 
-**Bugs found this suite**: BUG-HLP-074 (no UI path to create an org's first-ever service plan) — **CLOSED 2026-11-30, confirmed fixed after dev pulled commit 594244b, production #129834 synced Done/100%**. BUG-HLP-075 (Support Level required validation blocks customer save despite the documented "not just failing with required" guarantee) — still **open**, production #129835. BUG-HLP-076 (Billable activities show "No data to display" for a project with no prior plan) — **open**, production #130139. BUG-HLP-077 (a customer with no project-access row is invisible on the org's Customers tab) — **open**, not yet reported to production.
+**Bugs found this suite — ALL 4 CLOSED as of 2026-11-30, `bugs/open/` is now EMPTY**:
+- BUG-HLP-074 (no UI path to create an org's first-ever service plan) — confirmed fixed after dev pulled commit `594244b`, production #129834 synced Done/100%.
+- BUG-HLP-075 (Support Level required validation blocks customer save) — confirmed fixed after dev pulled commit `232eb06`, production #129835 sync pending (blocked by Claude Code's own permission classifier on `update_issue`).
+- BUG-HLP-076 (Billable activities "No data to display" for a project with no prior plan) — confirmed fixed after dev pulled commit `253602d`, production #130139 sync pending (same classifier block).
+- BUG-HLP-077 (a customer with no project-access row is invisible on the org's Customers tab) — confirmed fixed after dev pulled commit `b7c71e6`, production #130142 sync pending (same classifier block).
+
+All three latest fixes were pulled together in one `development` branch update (`3f65376..b7c71e6`) and retested live in a single pass. Full details of each retest are in the respective closed bug files.
 
 ### BUG-HLP-076 retest note (found while retesting BUG-HLP-074 at the user's own request, using a fresh org + customer)
 

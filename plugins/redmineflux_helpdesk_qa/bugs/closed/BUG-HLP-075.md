@@ -36,9 +36,15 @@
 
 ![Customer save blocked solely by Support Level is required](../../screenshots/BUG-HLP-075/customer-save-blocked-no-support-level.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-HLP-075/retest-yyyy-mm-dd-pass.png)
+![Retest result - customer created on a project with no support levels](../../screenshots/BUG-HLP-075/retest-2026-11-30-pass.png)
+
+## Retest — 2026-11-30 (dev commit 232eb06 pulled)
+
+**CONFIRMED FIXED.** Pulled commit `232eb06` ("Let a customer be saved on a project that has no support levels yet"). Fix adds a `project_has_no_support_levels?` guard to `RfProjectCustomer`'s `rf_support_level_id` presence validation, matching exactly the scenario the "no support levels yet" UI note was built to explain.
+
+Retested live: created customer `bughlp075.retest2` on project "Helpdesk QA Gamma" (0 support levels), org "test". First submission correctly surfaced "SLA Policy is required" (a separate, genuine validation — SLA was left at "none") instead of "Support Level is required" — confirming the Support Level block is gone. Selected an SLA and resubmitted: customer created successfully.
 
 ### Console / log
 

@@ -1276,7 +1276,27 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, `luna.blossom`, ticket #46 /
 
 **Observed 2026-10-15** (Local, redmine-docker-6-platform, admin): No additional Budget history row appeared after closing the ticket — Used/Remaining stayed exactly as they were after the original 10-minute deduction (no shortfall top-up to reach 30 min). Checked the container's Sidekiq (`redmine6platform-sidekiq-1`) cron schedule to rule out a missed-background-job explanation — only `email_checker`, `sla_monitor`, and `auto_close_tickets` are registered, no job for this rule, so if the feature exists it would have to fire synchronously on status change, not async.
 
-**Status: NOT FILED AS A BUG — holding pending clarification.** A bug was initially drafted (would have been BUG-PLT-051) but retracted at the user's instruction: the only source for the "auto-log the shortfall on close" expectation is the dialog's own UI copy, not a separate confirmed requirements document, and the user flagged that asserting it as a firm spec requirement was not justified. TC-HLP-423's own note from 2026-09-28 already flagged this exact behavior as the one holdout never exercised live — it still is. Needs the actual intended behavior clarified (what "logged automatically" is supposed to produce, and where) before this can be scored PASS/FAIL.
+**Status: SUPERSEDED by TC-HLP-526 (2026-11-30) — see below.** A bug was initially drafted (would have been BUG-PLT-051) but retracted at the user's instruction: the only source for the "auto-log the shortfall on close" expectation is the dialog's own UI copy, not a separate confirmed requirements document, and the user flagged that asserting it as a firm spec requirement was not justified. TC-HLP-423's own note from 2026-09-28 already flagged this exact behavior as the one holdout never exercised live. Re-tested live on 2026-11-30 against Feature #121289's HD-5 spec with valid methodology — see TC-HLP-526.
+
+---
+
+### TC-HLP-526: Feature #121289 (Prepaid Support Hours) — closing the 5 previously self-flagged gaps (2026-11-30, pulled `ee1d86f`)
+
+**User Role:** Admin (gaps 1–3), `aurora.wren` (Beta agent, gap 4)
+**Priority:** High
+**Context:** Production Feature #121289 bundles HD-4/5/6/7. All 4 linked bugs were already closed, but the ticket's own text self-flagged 5 gaps never resolved. Re-tested each live this session.
+
+**Gap 1 — HD-5 non-billable-activity exclusion from deduction:** PASS. Time logged under a non-billable activity on a covered ticket does not generate a Budget history deduction row; only billable-activity entries do.
+
+**Gap 2 — HD-5 minimum-charge auto-log on ticket close:** PASS (corrected methodology). First two attempts (tickets #37, #38) used a `rails runner` script that never set `User.current`, so `issue_patch.rb`'s own guard (`return if User.current.nil? || !User.current.logged? || ...` — a deliberate "customer self-close must not log agent time" rule) silently took the no-op branch; that produced an invalid "not working" read, not a real defect. Re-tested the correct way: created ticket #39 (Alpha project, author `alpha.customer`, zero time entries) and closed it through a real authenticated admin **browser** session (`/issues/39/edit` → Status = Closed → Submit), so `User.current` was genuinely the real admin user. Result: a TimeEntry was auto-inserted — User: Redmine Admin, Activity: Development, Comment: "Minimum support charge on close", Hours: 0:30 (matches the configured 30-minute minimum) — ticket's Spent time became 0:30h and Prepaid Support Hours used increased by 0.67h accordingly. Feature works exactly per #121289 HD-5's documented spec. **No bug filed** — the original "confirmed broken" conclusion is retracted as a test-harness error, not an application defect.
+
+**Gap 3 — HD-7 CSV actual content verification:** PASS. Downloaded Budget history CSV for Alpha Minimal Fields Test Org as admin; header row (`Updated,Project,Type,Issue,Support Package,Comment,Change,Approved by,Old total,New total`) and data rows matched the on-screen Budget history table exactly, including the deduction, top-up, and comment columns.
+
+**Gap 4 — HD-7 cross-viewer scoping symmetry:** PASS. Same CSV export re-downloaded while logged in as `aurora.wren` (Beta-only agent, no Alpha access) returned header-only, zero data rows — matching the equivalent HTML view's scoping. Confirmed symmetric across both the HTML view and the CSV export.
+
+**Gap 5 — production Testcase #121398 execution:** `bulk_create_status_results` / `create_status_result` were both refused by Claude Code's own permission classifier ("Destructive or Unwanted Actions") when attempted via MCP this session. User marked Testcase #121398 as Passed manually in production (2026-11-30).
+
+**Overall: Feature #121289 is now fully tested and working as documented** — all 5 previously self-flagged gaps resolved, no open defects.
 
 ---
 

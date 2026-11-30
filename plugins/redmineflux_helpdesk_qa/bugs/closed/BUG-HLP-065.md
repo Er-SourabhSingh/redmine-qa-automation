@@ -107,6 +107,17 @@ Setup used for this retest (fresh instance, no prior fixtures): created org **Al
 
 **Stays open**, re-scoped to just this one remaining item: retire project-level SLA create/edit (or make an explicit scope call in `HELPDESK_SCOPE.md` to leave it as a parallel, legacy system instead). Everything else this bug originally raised — package ownership, mandatory package, standard hours, propagation, auto-fill — is now genuinely fixed.
 
+## Retest — 2026-11-30 (new commit `ee1d86f`, "Make Helpdesk setup one connected flow with global SLAs and Service plans")
+
+**FIXED — the last remaining item is now done.** Pulled `development` (fast-forward `6554adc` → `ee1d86f`), ran the new migration `20261126100000_merge_project_slas_into_global.rb`, restarted.
+
+- ✅ **Project-level SLA page is retired.** `app/views/rf_project_helpdesk/sla.html.erb` is deleted from source; navigating to `/projects/helpdesk-qa-alpha/helpdesk/sla` now genuinely redirects to `/rf_helpdesk/setting?tab=global_slas` — the route is gone, not just hidden.
+- ✅ **Existing project-level SLAs were migrated cleanly, not lost.** The migration added `rf_slas.merged_from_project_id` and ran `UPDATE rf_slas SET merged_from_project_id = project_id, project_id = NULL WHERE project_id IS NOT NULL`. Confirmed live: "Alpha Standard SLA" (previously project-scoped on Alpha) now appears correctly in the unified Settings → SLA policies list alongside "Beta Standard SLA" and the real global SLAs, with working Duplicate/Edit/Delete.
+- ✅ **Customer form's SLA dropdown is now a clean, single-source list.** Re-checked `alpha.customer`'s Project Access row: the (disabled, auto-locked) SLA Name field lists only "none" / "Alpha Standard SLA" — no more mixed project-SLA-vs-Global-SLA duplication to tell apart.
+- New help text on the unified SLA policies page confirms the intended model explicitly: *"Each customer is linked to one SLA on each project (open a customer, then Project access). Tickets they raise get that SLA's timers."*
+
+**Closing.** Every part of this bug's original finding and its recommended fix (package ownership, mandatory package with standard hours, propagation to existing customers, SLA auto-fill on new customers, and now Global-only SLAs) is genuinely done, live-verified end to end.
+
 ## Duplicate check
 
 - Duplicate found: No. TC-HLP-211 / TC-HLP-425 / TC-HLP-428–430 confirm the package label is recorded on a top-up and that package→SLA copying works on a customer row. None of them checks whether one organization + project can end up with conflicting packages.

@@ -8,6 +8,13 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — breadth over exhaustive 18-TC re-run, per explicit user direction). **This suite is the most directly affected by the Connected Setup Flow (Feature #129811) of any suite checked so far this session** — found and documented two real navigation-count staleness issues (not bugs, architecture consolidation):
+> - **TC-HLP-149 SUPERSEDED**: Command Center rail is now 6 items, not 7 — Organization+Customers merged into one "People" link, Products moved off the rail entirely into Helpdesk Settings. Own revision note added.
+> - **TC-HLP-150 FURTHER SUPERSEDED**: SLA now has its own rail-reachable path after all (Helpdesk Settings → "SLA policies"), since SLA management moved global-only — the TC's prior "reachable only via a project's own SLA tab" note no longer applies.
+> - **TC-HLP-152 SUPERSEDED**: project-level Helpdesk sub-nav is now 5 tabs, not 6 — "Helpdesk SLA" removed (same cause as above), Dashboard/Tickets/Knowledgebase/Organization/Settings unchanged.
+> - TC-147/148/151/153/154 (top menu entry, Command Center chrome, project chrome, both Dashboards' KPI cards) all implicitly re-confirmed working via this session's own extensive navigation through these exact screens earlier today — no separate repro needed, no regression observed beyond the two count/tab changes above.
+> - Not re-executed this pass: KPI "View all" filter-redirect correctness (TC-155–157), search persistence/empty-state/clear (TC-158/161/164), product-list chrome (TC-159), no-permission menu hiding (TC-160), deep-linking (TC-162), chrome-bleed between modes (TC-163).
+
 ---
 
 ## Positive Cases
@@ -66,6 +73,7 @@
 - Each navigates to its corresponding screen without leaving the Command Center chrome
 
 - **CONFIRMED LIVE 2026-09-02** (Local, redmine-docker-6, Agent `manage.helpdesk.test` — real `manage_helpdesk`): **PASS.** All 7 rail entries present (Helpdesk Dashboard, Helpdesk Tickets, Reports, Organization, Customers, Products, Helpdesk Settings) and each was clicked in turn — Dashboard (`/helpdesk`), Reports (`/rf_helpdesk/reports/tickets`, 5 sub-report tabs), Organization (`/rf_organizations`), Customers (`/rf_helpdesk/customers`), Products (`/rf_products`), Helpdesk Settings (`/rf_helpdesk/setting`, 5 sub-tabs: Holiday/Products/Email Configuration/Canned Responses/Support Packages). Every screen rendered with the same 7-item rail still present in its own chrome — none of them dropped to a project-scoped or plain-Redmine view. Cross-reference: a `view_helpdesk`-only Agent (`luna.blossom`) sees only 2 of these 7 items (Dashboard, Tickets) when reaching `/helpdesk` by direct URL — this is deliberate, correct `manage_helpdesk` gating, not a defect (see TC-HLP-152 below and BUG-HLP-027's Closed section, retracted as Not a Bug 2026-09-02).
+- **SUPERSEDED 2026-12-09** (Connected Setup Flow, Feature #129811, Local, helpdesk-redmine6, localhost:3019, admin): **the rail is now 6 items, not 7** — confirmed live repeatedly this session: **Helpdesk Dashboard, Helpdesk Tickets, Reports, People, Helpdesk Settings, Help**. "Organization" and "Customers" were consolidated into one **People** link (`/rf_organizations`, which itself has an in-page tab-nav exposing "Organizations"/"Customers"). "Products" was removed from the rail entirely and moved to a tab inside **Helpdesk Settings** (alongside Holiday/Email Configuration/Status Notifications/Canned Responses/Support Packages/**SLA policies** — SLA policies is new here too, see TC-HLP-150). Not a regression — a deliberate consolidation — but this TC's own Steps/Expected Result should be updated to the current 6-item list (Dashboard, Tickets, Reports, People, Settings, Help) the next time it's revised.
 
 ---
 
@@ -85,6 +93,7 @@
 - Both direct URLs load their respective lists correctly regardless
 
 - **CONFIRMED LIVE 2026-09-02** (Local, redmine-docker-6, Agent `manage.helpdesk.test`): **PASS on Step 1, FAIL on Steps 2–3 as literally written — but this is a superseded TC, not a regression.** Neither SLAs nor Support Levels appears in the Command Center rail (confirmed against TC-HLP-149's full 7-item enumeration above). `/rf_slas` and `/rf_support_levels` both now return a genuine HTTP 404, not their list pages. **This is the intended, already-shipped fix for BUG-HLP-005** (closed 2026-08-31): those two bare/unscoped global routes were the exact bypass BUG-HLP-005 flagged (unlinked from any nav, capable of creating an orphaned SLA with no project association) — the fix removed the routes entirely rather than just hiding them, which is stronger than what the bug asked for but means this TC's own Step 2/3 instructions now describe removed functionality. SLA/Support Level ARE still fully reachable and correctly project-scoped via each project's own SLA tab and Settings → Support Levels (confirmed separately via `HELPDESK_SLA_ESCALATION.md`'s CRUD test cases). **Revision History**: Expected Result should read "both bare global URLs now return 404 — SLA/Support Level are reachable only via a project's own tabs" instead of "both direct URLs load their respective lists correctly". Not re-filing as a new bug — this is `bugs/closed/BUG-HLP-005.md`'s own fix working as intended, just not yet reflected in this TC's wording.
+- **FURTHER SUPERSEDED 2026-12-09** (Connected Setup Flow, Feature #129811): **SLA now has its OWN rail-reachable icon after all** — confirmed live, Command Center → Helpdesk Settings → "SLA policies" tab (`/rf_helpdesk/setting?tab=global_slas`) manages SLAs **globally**, no longer per-project at all (the "project's own SLA tab" this TC's 2026-09-02 note pointed to is itself gone — see `HelpdeskSlaPage.ts`'s own rewrite history and `HELPDESK_SLA_ESCALATION.md`). Support Level remains project-scoped and reachable only via a project's own Helpdesk → Settings → "Support Level" tab, unchanged. `/rf_support_levels` direct URL still 404s as before; SLA's equivalent bare route was already dead pre-this-change. Not a bug — reflects the SLA architecture's full migration to global-only, already extensively regression-tested in `HELPDESK_CONNECTED_SETUP.md`/`HELPDESK_SLA_ESCALATION.md`.
 
 ---
 
@@ -105,7 +114,7 @@
 
 ---
 
-### TC-HLP-152: Project-level Helpdesk exposes the correct six tabs
+### TC-HLP-152: Project-level Helpdesk exposes the correct six tabs (SUPERSEDED 2026-12-09 — now five, see revision note)
 
 **User Role:** Agent
 **Priority:** Medium
@@ -118,6 +127,7 @@
 - Exactly these six are present: Dashboard, Tickets, SLA, Organization, Knowledgebase, Settings
 
 - **CONFIRMED LIVE 2026-09-02** (Local, redmine-docker-6, Agent `manage.helpdesk.test` — real `manage_helpdesk`): **PASS (order differs from the guide, already a known quirk, not a new gap).** All 6 tabs present: Helpdesk Dashboard, Helpdesk Tickets, Knowledgebase, Helpdesk SLA, Organization, Settings — rendered in the order Dashboard/Tickets/**Knowledgebase**/SLA/Organization/Settings, not the guide's documented Dashboard/Tickets/**SLA**/Organization/Knowledgebase/Settings (same Knowledgebase-position discrepancy already noted in `HELPDESK_MEMORY.md`'s Known Quirks, not new). **Important permission-tier finding**: a `view_helpdesk`-only Agent (`luna.blossom`) sees only **3** of these 6 (Dashboard/Tickets/Knowledgebase) — SLA/Organization/Settings are missing entirely for her, and a direct URL to the SLA tab (`/projects/helpdesk-qa-alpha/helpdesk/sla`) returns a genuine 403. **Root cause confirmed via source**: `RfProjectHelpdeskController` has `before_action :require_manage_permission, only: [:organization, :products, :sla, :settings]` — an explicit, deliberate gate matching the guide's own permissions table ("`manage_helpdesk`: Everything in view, plus managing the desk's configuration"). **Not a bug** — this is the same deliberate `manage_helpdesk` requirement confirmed via TC-HLP-147/BUG-HLP-027 (retracted as Not a Bug 2026-09-02 once the user corrected the real precondition to "`view_helpdesk` **and** `manage_helpdesk`"); `HELPDESK_USER_GUIDE.md` §4 has been corrected accordingly. Precondition note: this TC's own wording ("Viewing a project's Helpdesk tab") doesn't specify which permission tier, so both outcomes (3 tabs for view_helpdesk-only, 6 for manage_helpdesk) are individually correct depending on which Agent variant is being tested — the 6-tab outcome is what a real "Agent" per the corrected guide definition should see.
+- **SUPERSEDED 2026-12-09** (Connected Setup Flow, Feature #129811, Local, helpdesk-redmine6, localhost:3019, admin): **it's now 5 tabs, not 6** — confirmed live repeatedly this session: **Helpdesk Dashboard, Helpdesk Tickets, Knowledgebase, Organization, Settings**. "Helpdesk SLA" was removed entirely from this sub-nav (SLA management moved to global-only, see TC-HLP-150's own update above) — the other 4 tabs and their relative order are unchanged from the 2026-09-02 evidence. Not a bug — this TC's own Expected Result should be updated to list 5 tabs, dropping SLA, the next time it's revised.
 
 ---
 

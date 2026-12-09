@@ -1,0 +1,55 @@
+# Bug Report
+
+- Bug ID: BUG-HLP-080
+- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Title: BUG-HLP-080: Selecting a package in the Service Plan dialog doesn't pre-fill "Hours to add" from the package's own Standard Hours, and the dialog shows "saved" even when no visible service plan card results
+- Redmine version: 6.0-bookworm
+- Plugin name: redmineflux_helpdesk
+- Plugin version: development branch, commit 192b215
+- Environment: Local Docker `helpdesk-redmine6` (localhost:3019)
+- Browser: Chromium (Playwright MCP)
+- User role: Admin
+- Date: 2026-12-09
+
+## Steps to reproduce
+
+1. Configure a Support Package with a non-zero **Standard Hours** value (e.g. package "test", Standard Hours = 45.0, under Helpdesk Settings → Support Packages).
+2. Open an organization's Service plans tab, click **Add service plan** (or **Edit service plan**).
+3. Select that package in the **Support Package** dropdown.
+4. Observe the **Hours to add (optional, minus to reduce)** field.
+5. Leave it empty and click **Save service plan**.
+6. Observe the flash message and the Service plans tab afterward.
+
+## Expected result
+
+- Picking a package with a configured Standard Hours value should pre-fill the "Hours to add" field with that value (so the admin doesn't have to separately remember and re-type the number the package itself already promises), or at minimum the dialog's own help text should say hours must be entered manually even when a package defines Standard Hours.
+- The success/failure feedback should accurately reflect whether a usable service plan (one that will show a card) resulted from the save.
+
+## Actual result
+
+- **Hours to add is never pre-filled from the package's Standard Hours**, regardless of which package is selected — the field (`number_field_tag 'hour', nil, ...`, `app/views/rf_organizations/_contract_modal.html.erb:89`) always starts blank, with no JS wiring that reads the newly-selected package's own Standard Hours value into it.
+- **Saving with Hours left blank shows a green "Service plan ... saved." success message, but no card appears** — the Service plans tab still shows "No service plan for <org> yet." This is not a false "success" from the server's point of view (the package assignment and billable-activity rule genuinely did save — confirmed via DB: `Helpdesk::OrgSupportPackage` row created, `Helpdesk::PrepaidDeductionRule` row created), but **no `Helpdesk::PrepaidSupportHour` row is created when Hours is blank**, and the Service plans tab's card rendering depends entirely on that row existing (`@prepaid_rows`) — so a technically-successful save of everything *except* hours looks, from the admin's perspective, exactly like nothing happened at all, directly contradicting the "saved" message they just saw.
+- This is the same underlying gap noted as a residual nuance when BUG-HLP-074 was retested (saving the first-ever plan with Hours=0 leaves no visible card) — now confirmed with the actual misleading success-message evidence, and tied to the missing pre-fill: if Standard Hours were pre-filled, this confusing state would be far less likely to occur in the common case of picking a package that already defines standard hours.
+- **Minor related layout note, not filed separately**: the "Minimum time per ticket (minutes)" field sits directly glued below the Billable Activities checkboxes inside one combined full-width block (`_contract_modal.html.erb:66-87`), with very little visual separation — it looks like a stray, disconnected field at a glance (see the user's own screenshot) rather than clearly belonging to the checkbox group above it. Cosmetic only; not independently filed as its own bug.
+
+## Evidence
+
+### Screenshot
+
+![User-reported dialog - Hours to add left blank, package "test" selected](../../screenshots/BUG-HLP-080/user-reported-dialog.png)
+![Hours to add stays blank after selecting a package with Standard Hours = 45.0](../../screenshots/BUG-HLP-080/hours-not-prefilled-after-package-select.png)
+![Misleading "saved" message immediately above "No service plan yet"](../../screenshots/BUG-HLP-080/misleading-success-no-visible-card.png)
+
+### Retest screenshot (fill after fix is verified)
+
+![Retest result](../../screenshots/BUG-HLP-080/retest-yyyy-mm-dd-pass.png)
+
+### Console / log
+
+- Source: `app/views/rf_organizations/_contract_modal.html.erb:88-90` (no JS reads the selected package's Standard Hours into the `hour` field); `app/controllers/rf_helpdesk_prepaid_support_hours_controller.rb:121-199` (`contract` action — the "Hours to add" block at line ~181 is entirely skipped when `params[:hour]` is blank, with no error raised, so `flash[:notice]` is set regardless).
+- Live repro: org "test2" (id 8), package "test" (id 5, Standard Hours 45.0) assigned to Helpdesk QA Alpha with Hours left blank — DB confirmed `Helpdesk::OrgSupportPackage.where(rf_organization_id: 8).count` → 1, `Helpdesk::PrepaidSupportHour.where(rf_organization_id: 8).count` → 0, yet the page showed "Service plan for test2 on Helpdesk QA Alpha saved." and the Service plans tab still read "No service plan for test2 yet."
+
+## Duplicate check
+
+- Duplicate found: No
+- Existing bug reference (if duplicate): — (related to, but distinct from, the BUG-HLP-074 retest's residual nuance note)

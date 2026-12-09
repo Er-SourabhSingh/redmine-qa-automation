@@ -37,6 +37,18 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
+  /**
+   * Bumped from Playwright's 5000ms default (2026-12-09): confirmed live,
+   * repeated `expect(...).toBeVisible()` flakes this session (e.g.
+   * assertRowVisible() right after a create() submit) were genuine render
+   * delays under 2-4 worker parallel load against this single local dev
+   * server, not locator bugs — the row existed and rendered correctly on a
+   * reload, just not within 5s. This does not mask real failures (a
+   * genuinely missing element still fails, just after waiting a little
+   * longer first) and is separate from each test's own overall timeout.
+   */
+  expect: { timeout: 20_000 },
+
   projects: [
     { name: 'mailboxes', testMatch: /mailboxes\.setup\.ts/ },
     { name: 'provision', testMatch: /provision\.setup\.ts/, dependencies: ['mailboxes'] },

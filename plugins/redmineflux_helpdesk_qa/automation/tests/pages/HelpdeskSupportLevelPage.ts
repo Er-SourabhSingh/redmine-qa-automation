@@ -113,15 +113,46 @@ export class HelpdeskSupportLevelPage extends BasePage {
     await this.goto('/rf_support_levels/new');
   }
 
+  /**
+   * BUG FIX 2026-12-09: BasePage.row()/getRowCellText()'s whole-row `hasText`
+   * substring matching is unsafe here specifically — a Support Level's own
+   * "Escalation To" column renders ANOTHER level's name as plain text, so in
+   * an escalation chain (L1 escalates to L2, L2 escalates to L3), L1's own
+   * row's rendered text literally CONTAINS L2's full name, and L2's row
+   * contains L3's. Confirmed live via a real failing test:
+   * `getRowCellText('L2', 'Escalation To')` silently returned L1's OWN
+   * escalation value instead of erroring, because `tr{hasText}.locator('td')
+   * .nth(n)` indexes into the FLATTENED td collection across every matching
+   * row, not per-row — two matching rows means `.nth()` can silently read
+   * the wrong row's cell with no strict-mode error to catch it.
+   *
+   * Scoped instead to a row containing a link whose accessible name is
+   * EXACTLY this Support Level's name — safe, because only the "Support
+   * Level Name" column renders as a link; the "Escalation To" column always
+   * renders as plain text, never a link, so it can never collide with this
+   * exact-link match regardless of what name it displays.
+   */
+  private exactRow(supportLevelName: string) {
+    return this.page.locator('tr').filter({ has: this.page.getByRole('link', { name: supportLevelName, exact: true }) });
+  }
+
   /** Real nav path (added 2026-08-25): openProjectList(projectIdentifier) first, then this clicks the named row's "Edit" link. */
   async openEdit(projectIdentifier: string, supportLevelName: string) {
     await this.openProjectList(projectIdentifier);
-    await this.row(supportLevelName).getByRole('link', { name: 'Edit' }).click();
+    await this.exactRow(supportLevelName).getByRole('link', { name: 'Edit' }).click();
   }
 
-  /** Reads the "Escalation To" column (e.g. "L2", "None (Last Level)") without opening Edit — call after openProjectList(). */
+  /**
+   * Reads the "Escalation To" column (e.g. "L2 (Level Order: 2)", "None
+   * (Last Level)") without opening Edit — call after openProjectList(). Uses
+   * exactRow(), not the shared getRowCellText() helper — see exactRow()'s
+   * own comment for why, in an escalation-chain scenario specifically.
+   */
   async getEscalationTarget(supportLevelName: string): Promise<string | null> {
-    return this.getRowCellText(supportLevelName, 'Escalation To');
+    const table = this.page.locator('table').filter({ has: this.exactRow(supportLevelName) });
+    const headers = await table.locator('th').allTextContents();
+    const columnIndex = headers.findIndex(h => h.trim() === 'Escalation To');
+    return this.exactRow(supportLevelName).locator('td').nth(columnIndex).textContent();
   }
 
   /** Reads the "Support Assignees" column (comma-separated names) — call after openProjectList(). */
@@ -260,6 +291,11 @@ export class HelpdeskSupportLevelPage extends BasePage {
   /** Confirmed live 2026-08-24 — exact message: "Support Level Name has already been taken" (uniqueness is install-wide). */
   async assertDuplicateNameRefused() {
     await expect(this.page.getByText(/Support Level Name has already been taken/i)).toBeVisible();
+  }
+
+  /** Confirmed live 2026-12-09 — exact message: "Please select at least one Support Assignee". */
+  async assertAssigneesRequired() {
+    await expect(this.page.getByText(/Please select at least one Support Assignee/i)).toBeVisible();
   }
 
   async assertRowVisible(name: string) {

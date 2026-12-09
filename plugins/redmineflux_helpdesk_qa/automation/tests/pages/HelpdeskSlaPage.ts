@@ -77,8 +77,25 @@ export class HelpdeskSlaPage extends BasePage {
     sunday: this.page.getByLabel('Sunday'),
   };
 
-  /** Real nav path: Helpdesk Command Center rail → "Helpdesk Settings" → "SLA policies" tab. */
+  /**
+   * Real nav path: Helpdesk Command Center rail → "Helpdesk Settings" →
+   * "SLA policies" tab.
+   *
+   * BUG FIX 2026-12-09: a fresh Playwright test starts on a blank page even
+   * with a restored auth session (storageState only restores cookies, not
+   * navigation state) — goto('/') is the one sanctioned entry-point
+   * navigation BasePage's own policy allows, landing on the authenticated
+   * home page so the top nav actually exists to click. This was missing
+   * here (every other page object's openList()-equivalent already has it) —
+   * confirmed live via a real failing test: calling this as the very first
+   * navigation of a fresh test timed out waiting for "Helpdesk Command
+   * Center" on an empty page. Previously unnoticed because every existing
+   * caller (provision.setup.ts, HELPDESK_CUSTOMERS_ORGANIZATIONS.spec.ts)
+   * happened to call this only after some other navigation had already
+   * loaded a real page first.
+   */
   async openGlobalList() {
+    await this.goto('/');
     await this.clickTopNav('Helpdesk Command Center');
     await this.clickHelpdeskSubNav('Helpdesk Settings');
     await this.clickSettingsTab('SLA policies');
@@ -187,6 +204,17 @@ export class HelpdeskSlaPage extends BasePage {
   /** Confirmed live 2026-08-24 — exact message when Resolution < First Response Time. */
   async assertResolutionMustBeGreaterThanResponse() {
     await expect(this.page.getByText(/Resolution Time must be greater than or equal to the Response Time/i)).toBeVisible();
+  }
+
+  /**
+   * TC-HLP-426: confirms the Global SLAs New form's "Applies to" dropdown is
+   * a live, selectable field (not locked/hidden to one forced project) — the
+   * whole point of the Connected Setup Flow's shared New/Edit SLA form
+   * replacing the old per-project creation route. Call after openNew().
+   */
+  async assertAppliesToSelectable() {
+    await expect(this.appliesToSelect).toBeVisible();
+    await expect(this.appliesToSelect).toBeEnabled();
   }
 
   /**

@@ -19,17 +19,38 @@ export class HelpdeskHolidayPage extends BasePage {
   private readonly applyFiltersButton = this.page.getByRole('button', { name: 'Apply Filters' });
   private readonly clearFiltersLink = this.page.getByRole('link', { name: 'Clear' });
 
-  /** Real nav path (added 2026-08-25): Helpdesk Command Center rail → "Helpdesk Settings" → "Holiday" tab. */
+  /**
+   * Real nav path (added 2026-08-25): Helpdesk Command Center rail →
+   * "Helpdesk Settings" → "Holiday" tab.
+   *
+   * BUG FIX 2026-12-09: a fresh Playwright test starts on a blank page even
+   * with a restored auth session (storageState only restores cookies, not
+   * navigation state) — goto('/') is the one sanctioned entry-point
+   * navigation BasePage's own policy allows. Same gap and fix as
+   * HelpdeskSlaPage.openGlobalList() — confirmed live via a real failing
+   * test calling this as a spec's first navigation.
+   */
   async openList() {
+    await this.goto('/');
     await this.clickTopNav('Helpdesk Command Center');
     await this.clickHelpdeskSubNav('Helpdesk Settings');
     await this.clickSettingsTab('Holiday');
   }
 
-  /** Navigates to the list, then clicks "New Holiday". */
+  /**
+   * Navigates to the list, then clicks "New Holiday".
+   *
+   * BUG FIX 2026-12-09: on an EMPTY holiday list, "New Holiday" renders
+   * TWICE — the persistent header button plus an identical link inside the
+   * "No holidays yet" empty-state block — a strict-mode violation (confirmed
+   * live via a real failing test run against a fresh environment with zero
+   * holidays). Same shared empty-state UI component pattern already seen on
+   * Customer/SLA/Support Level's own "New X" links — `.first()` is reliable
+   * either way (header button is always first in DOM order).
+   */
   async openNew() {
     await this.openList();
-    await this.page.getByRole('link', { name: 'New Holiday' }).click();
+    await this.page.getByRole('link', { name: 'New Holiday' }).first().click();
   }
 
   /** Navigates to the list, then clicks the named row's "Edit" link. */

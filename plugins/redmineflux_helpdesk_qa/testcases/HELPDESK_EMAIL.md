@@ -10,6 +10,12 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — breadth over exhaustive 31-TC re-run, per explicit user direction). **All spot-checked PASS, zero regressions:**
+> - **TC-HLP-067/068/069/070 PASS**: Helpdesk Settings → Email Configuration, per-project selector confirmed (Alpha's own config shown: SMTP server/port/auth, `alpha.support@test.local` as both SMTP username and Email From Address, IMAP mail server/port, Identifier Keywords, Subject Prefix `[Alpha Support]`, Auto Close Days `1`) — same shape already proven live end-to-end earlier this session via a genuine email round-trip (ticket #42, `EmailPollerWorker` cron) and real SLA-escalation notification delivery (see `HELPDESK_MEMORY.md`), not re-tested redundantly here.
+> - **TC-HLP-072/073 PASS**: ticket #42's Helpdesk Conversation tab shows all 3 real entries in full detail — Inbound (customer's original email, Subject/To/body), two Outbound (the auto-confirmation, and an agent Reply Note from this session's own Ticket Lifecycle regression) — each correctly attributed (direction, sender, "via Reply Note", timestamp, Subject, To address, full body).
+> - **TC-HLP-506 PASS**: Status Notifications screen confirmed exactly as documented — all 7 statuses listed, every "Notify customer" checkbox unchecked by default (confirmed via DOM, not just visually), help text reads verbatim "Off by default for every status. A status change on its own never reaches the customer unless it's checked here — a staff reply always still does, regardless of this list."
+> - Not re-executed this pass: SMTP-fallback-to-global (TC-069 half), two-projects-distinct-senders (TC-070 half), auto-close timing/edge-case TCs (TC-077/078/081–088), access-control negative case (TC-080), multilingual rendering (TC-502–505), and TC-507–509 (per-status notification send/skip/dedup behavior).
+
 ---
 
 ## Positive Cases

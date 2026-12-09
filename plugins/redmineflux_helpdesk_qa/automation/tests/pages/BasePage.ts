@@ -95,10 +95,12 @@ export class BasePage {
   /**
    * An item in the Helpdesk sub-nav. Shared markup between two different
    * contexts with DIFFERENT label sets — pick the right one per page object:
-   *  - Command Center rail (7 items): Helpdesk Dashboard, Helpdesk Tickets,
-   *    Reports, Organization, Customers, Products, Helpdesk Settings.
-   *  - A project's own Helpdesk tab (6 items): Helpdesk Dashboard, Helpdesk
-   *    Tickets, Knowledgebase, Helpdesk SLA, Organization, Settings.
+   *  - Command Center rail (6 items, confirmed 2026-12-09): Helpdesk
+   *    Dashboard, Helpdesk Tickets, Reports, People, Helpdesk Settings, Help.
+   *  - A project's own Helpdesk tab (5 items, confirmed 2026-12-09 —
+   *    UPDATED, "Helpdesk SLA" removed entirely by Feature #129811's
+   *    Connected Setup Flow; SLAs are now global-only, see HelpdeskSlaPage.ts):
+   *    Helpdesk Dashboard, Helpdesk Tickets, Knowledgebase, Organization, Settings.
    *
    * DELIBERATELY scoped to the `<ul>` containing "Helpdesk Dashboard"
    * (added 2026-08-25), NOT a bare page-wide link lookup: a project's own
@@ -120,18 +122,20 @@ export class BasePage {
   /**
    * A tab within whichever Helpdesk Settings screen is currently loaded.
    * Two different Settings screens exist with DIFFERENT tab sets:
-   *  - Global (Command Center → "Helpdesk Settings"): Holiday, Products,
-   *    Email Configuration, Canned Responses.
-   *  - Project-level (project's Helpdesk tab → "Settings"): Holiday,
-   *    Products, Support Level (no Email Configuration/Canned Responses here).
+   *  - Global (Command Center → "Helpdesk Settings", confirmed 2026-12-09):
+   *    Holiday, Products, Email Configuration, Status Notifications, Canned
+   *    Responses, Support Packages, SLA policies.
+   *  - Project-level (project's Helpdesk tab → "Settings", UPDATED
+   *    2026-12-09 — "Holiday" removed here too by the Connected Setup Flow,
+   *    holidays are reachable only via the global screen now): Products,
+   *    Support Level.
    *
-   * CAUTION: "Products" is ambiguous specifically on the GLOBAL Settings
-   * screen — the Command Center rail's own "Products" link is rendered on
-   * that same page alongside the Settings tab of the same name (confirmed
-   * live). No current page object calls `clickSettingsTab('Products')` (use
-   * HelpdeskProductPage, which goes via the rail directly instead), but if
-   * one ever needs to, scope it the same way clickHelpdeskSubNav() does
-   * before relying on a bare name match here.
+   * CORRECTION 2026-12-09: the "Products" ambiguity warning below is STALE —
+   * the Command Center rail no longer has its own "Products" link at all
+   * (rail is now Dashboard/Tickets/Reports/People/Helpdesk Settings/Help
+   * only, confirmed live), so `clickSettingsTab('Products')` is unambiguous.
+   * HelpdeskProductPage.openList() now goes via Helpdesk Settings → Products
+   * tab using this method.
    */
   async clickSettingsTab(label: string) {
     await this.clickNavLink(label);
@@ -177,24 +181,29 @@ export class BasePage {
   }
 
   /**
-   * Reads a label/value pair from this plugin's shared "detail page" markup
-   * (`.rf_helpdesk_fact` > `.rf_helpdesk_fact_label` + `.rf_helpdesk_fact_value`)
-   * — the same structure used by both the Organization detail page (Website,
-   * Phone Number, Number of Employees, Organization Address, ...) and
-   * Customer 360 (Login, Email, Organization Name, Customer since, Last
-   * Login, ...). Confirmed live 2026-09-14 on both. Returns the trimmed text,
-   * or null if no fact with that label exists.
+   * Reads a label/value pair from this plugin's shared "detail page" markup.
    *
-   * BUG FIX 2026-09-14: `hasText` does a SUBSTRING match, so `getFactValue
-   * ('Login')` on Customer 360 matched BOTH "Login" and "Last Login" (a
-   * strict-mode violation — confirmed live via a real failing test run).
-   * Match the label's exact, trimmed text instead.
+   * REWRITTEN 2026-12-09: the old `.rf_helpdesk_fact` structure is GONE —
+   * confirmed live, both the Organization detail page and Customer 360 now
+   * render this as a real `<dl class="rf_helpdesk_def">` with one
+   * `<div class="rf_helpdesk_def_item"><dt>label</dt><dd>value</dd></div>`
+   * per field (Organization: Website, Phone Number, Number of Employees,
+   * Organization Address, ...; Customer 360: Login, Email, Organization
+   * Name, Customer since, Last Login, ...). The whole page's prior "Basic
+   * Information" card layout changed too (new tabs: Overview/Customers/
+   * Service plans/Prepaid hours history on Organization), but this method
+   * only needs the item markup itself.
+   *
+   * `dt`'s own text match is exact (not substring) so `getFactValue('Login')`
+   * can't also match "Last Login" — the same strict-mode risk the old
+   * `.rf_helpdesk_fact` version had to guard against (fixed 2026-09-14),
+   * still relevant here since `dt` labels are plain text nodes.
    */
   protected async getFactValue(label: string): Promise<string | null> {
-    const fact = this.page
-      .locator('.rf_helpdesk_fact')
-      .filter({ has: this.page.getByText(label, { exact: true }) });
-    const text = await fact.locator('.rf_helpdesk_fact_value').textContent();
+    const item = this.page
+      .locator('.rf_helpdesk_def_item')
+      .filter({ has: this.page.locator('dt').getByText(label, { exact: true }) });
+    const text = await item.locator('dd').textContent();
     return text?.trim() ?? null;
   }
 }

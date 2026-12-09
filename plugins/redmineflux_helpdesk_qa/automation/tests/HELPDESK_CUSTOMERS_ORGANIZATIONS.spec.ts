@@ -2,7 +2,8 @@ import { test, expect } from '@playwright/test';
 import { HelpdeskOrganizationPage } from './pages/HelpdeskOrganizationPage';
 import { HelpdeskCustomerPage } from './pages/HelpdeskCustomerPage';
 import { LoginPage } from './pages/LoginPage';
-import { PROJECTS } from '../testdata/helpdesk.local.fixtures';
+import { PROJECTS, ORGANIZATIONS } from '../testdata/helpdesk.local.fixtures';
+import { getAdminCredentials } from '../utilities/env';
 
 /**
  * Mirrors testcases/HELPDESK_CUSTOMERS_ORGANIZATIONS.md — automates the
@@ -151,6 +152,11 @@ test.describe('Organizations', () => {
   });
 
   test('TC-HLP-058 - list search, Status filter, Apply/Clear all work correctly', async () => {
+    // Bumped from the 30s default (2026-12-09): 2 full create()s (each its
+    // own create+detail-page round-trip), a list toggle, 3 search/filter
+    // cycles and 2 deletes — confirmed live this occasionally ran past 30s
+    // under 4-worker parallel load.
+    test.setTimeout(60_000);
     const activeName = 'Automation Org TC279 Active';
     const inactiveName = 'Automation Org TC279 Inactive';
     await org.create({ name: activeName });
@@ -202,6 +208,7 @@ test.describe('Customers', () => {
       lastName: 'TC109',
       email: 'automation.tc109@test.local',
       password: 'Test@12345',
+      organization: ORGANIZATIONS.noServicePlan.name,
     });
 
     await customer.openList();
@@ -222,7 +229,14 @@ test.describe('Customers', () => {
       lastName: 'TC323',
       email: 'automation.tc323@test.local',
       password: 'Test@12345',
-      projectAccess: [{ project: PROJECTS.alpha.name }],
+      organization: ORGANIZATIONS.noServicePlan.name,
+      // SLA/Support Level are hard-required once a Project is selected on a
+      // row — confirmed live 2026-12-09: leaving them at "none" shows
+      // "SLA Policy is required" and refuses to create the customer at all
+      // (not a silent per-row drop, as an earlier build's behavior was
+      // documented). Using the same baseline fixtures provision.setup.ts
+      // creates for Alpha.
+      projectAccess: [{ project: PROJECTS.alpha.name, sla: 'Alpha Standard SLA', supportLevel: 'L1' }],
     });
 
     await customer.openList();
@@ -233,6 +247,13 @@ test.describe('Customers', () => {
   });
 
   test('TC-HLP-044 - editing only a customer\'s required Last name leaves Project Access and password untouched', async ({ page }) => {
+    // Bumped from the 30s default (2026-12-09): this test does create + 2
+    // list reads + edit + 2 more list reads + a brand-new-context login
+    // check — confirmed live this sequence occasionally ran past 30s under
+    // 4-worker parallel load, surfacing as a confusing mid-navigation
+    // "Test ended" error rather than an explicit timeout message (same class
+    // of issue documented on provision.setup.ts's own timeout history).
+    test.setTimeout(60_000);
     const login = 'automation.tc333';
     await customer.createAccount({
       login,
@@ -240,7 +261,8 @@ test.describe('Customers', () => {
       lastName: 'TC333',
       email: 'automation.tc333@test.local',
       password: 'Test@12345',
-      projectAccess: [{ project: PROJECTS.alpha.name }],
+      organization: ORGANIZATIONS.noServicePlan.name,
+      projectAccess: [{ project: PROJECTS.alpha.name, sla: 'Alpha Standard SLA', supportLevel: 'L1' }],
     });
     await customer.openList();
     const orgBefore = await customer.getOrganizationName('Automation TC333');
@@ -255,16 +277,32 @@ test.describe('Customers', () => {
     expect(await customer.getProjectCount('Automation TC333-ReqOnly')).toBe(projectsBefore);
 
     // The existing password must still work — a required-field-only save
-    // must not silently force a reset or invalidate the credential. Uses a
-    // fresh, unauthenticated context (not this admin session) so the login
-    // attempt is genuine, not just an already-logged-in admin session.
-    const customerContext = await page.context().browser()!.newContext();
-    const customerPage = await customerContext.newPage();
-    const loginPage = new LoginPage(customerPage);
+    // must not silently force a reset or invalidate the credential.
+    //
+    // SIMPLIFIED 2026-12-09 (per explicit user direction, after 3 failed fix
+    // attempts at a separate-browser-context version of this check — bumping
+    // the timeout, then passing baseURL to a bare newContext() — both still
+    // hung identically): clear this SAME page's cookies instead of opening a
+    // new context/page. This reuses the one `page` fixture's already-correct
+    // config (baseURL, etc. from playwright.config.ts) rather than a
+    // separately constructed browser context, so there is nothing left to
+    // misconfigure — clearing cookies alone is enough to make the next
+    // login() attempt genuine (not just an already-logged-in admin session).
+    // Logs back in as Admin afterward so the final customer.delete() below
+    // (an admin-only action) still has the session it needs.
+    await page.context().clearCookies();
+    const loginPage = new LoginPage(page);
     await loginPage.login(login, 'Test@12345');
     await loginPage.assertLoggedIn();
-    await customerContext.close();
 
+    await page.context().clearCookies();
+    const { username: adminUsername, password: adminPassword } = getAdminCredentials();
+    await loginPage.login(adminUsername, adminPassword);
+    await loginPage.assertLoggedIn();
+
+    // login() lands on the home page, not the customer list — openList()
+    // first, or delete()'s row locator finds nothing (confirmed live).
+    await customer.openList();
     await customer.delete('Automation TC333-ReqOnly');
   });
 
@@ -276,7 +314,11 @@ test.describe('Customers', () => {
       lastName: 'TC112',
       email: 'automation.tc112@test.local',
       password: 'Test@12345',
-      projectAccess: [{ project: PROJECTS.alpha.name }, { project: PROJECTS.beta.name }],
+      organization: ORGANIZATIONS.noServicePlan.name,
+      projectAccess: [
+        { project: PROJECTS.alpha.name, sla: 'Alpha Standard SLA', supportLevel: 'L1' },
+        { project: PROJECTS.beta.name, sla: 'Beta Standard SLA', supportLevel: 'AB-L1' },
+      ],
     });
     await customer.openList();
     expect(await customer.getProjectCount('Automation TC112')).toBe('2');
@@ -300,7 +342,8 @@ test.describe('Customers', () => {
       lastName: 'TC122',
       email: 'automation.tc122@test.local',
       password: 'Test@12345',
-      projectAccess: [{ project: PROJECTS.alpha.name }],
+      organization: ORGANIZATIONS.noServicePlan.name,
+      projectAccess: [{ project: PROJECTS.alpha.name, sla: 'Alpha Standard SLA', supportLevel: 'L1' }],
     });
     await customer.openList();
     expect(await customer.getProjectCount('Automation TC122')).toBe('1');
@@ -325,6 +368,10 @@ test.describe('Customers', () => {
   });
 
   test('TC-HLP-057 - searching and filtering the customer list works correctly', async () => {
+    // Bumped from the 30s default (2026-12-09): create + 4 separate
+    // list-open/search/assert cycles + delete — confirmed live this
+    // occasionally ran past 30s under 4-worker parallel load.
+    test.setTimeout(45_000);
     const login = 'automation.tc118';
     await customer.createAccount({
       login,
@@ -332,6 +379,7 @@ test.describe('Customers', () => {
       lastName: 'TC118Unique',
       email: 'automation.tc118@test.local',
       password: 'Test@12345',
+      organization: ORGANIZATIONS.noServicePlan.name,
     });
 
     await customer.openList();
@@ -398,30 +446,47 @@ test.describe('Project Access dropdown scoping', () => {
     expect(await customer.isProjectAccessOptionDisabled(0, 'supportLevel', 'L1')).toBe(true);
   });
 
-  test('TC-HLP-049 - SLA dropdown only offers the selected project\'s SLAs', async () => {
+  /**
+   * SUPERSEDED 2026-12-09 (Feature #129811, Connected Setup Flow): SLA is no
+   * longer a per-project-scoped selection the way Support Level still is —
+   * confirmed live per user direction ("sla global chalta he ab project wise
+   * sla nhi"). An SLA created with "Applies to" = a specific project is still
+   * labeled that way, but the New/Edit Customer form's Project Access row
+   * does NOT disable it when a different project is selected (confirmed live
+   * DOM check: all SLA options stayed enabled regardless of selected
+   * Project, while the adjacent Support Level dropdown in the same row
+   * correctly disabled its own cross-project option). This is intended
+   * behavior under the new architecture, not a bug — this TC's original
+   * premise (SLA should scope like Support Level) no longer holds.
+   */
+  test('TC-HLP-049 - SLA dropdown is NOT scoped by project (unlike Support Level) under the Connected Setup Flow architecture', async () => {
     await customer.openNew();
 
     await customer.selectProjectAccessProject(0, PROJECTS.alpha.name);
     expect(await customer.isProjectAccessOptionDisabled(0, 'sla', 'Alpha Standard SLA')).toBe(false);
-    expect(await customer.isProjectAccessOptionDisabled(0, 'sla', 'Beta Standard SLA')).toBe(true);
+    expect(await customer.isProjectAccessOptionDisabled(0, 'sla', 'Beta Standard SLA')).toBe(false);
 
     await customer.selectProjectAccessProject(0, PROJECTS.beta.name);
     expect(await customer.isProjectAccessOptionDisabled(0, 'sla', 'Beta Standard SLA')).toBe(false);
-    expect(await customer.isProjectAccessOptionDisabled(0, 'sla', 'Alpha Standard SLA')).toBe(true);
+    expect(await customer.isProjectAccessOptionDisabled(0, 'sla', 'Alpha Standard SLA')).toBe(false);
   });
 
-  test('TC-HLP-050 - Organization dropdown is NOT filtered by the selected project (by design)', async () => {
+  test('TC-HLP-050 - Organization is a single top-level field, unaffected by a Project access row change', async () => {
+    // SUPERSEDED 2026-12-09 (Connected Setup Flow, Feature #129811): Organization
+    // moved from a per-project-access-row field to one single, mandatory,
+    // top-level field (BUG-HLP-064's fix) — confirmed live, `customer_projects[N][organization_id]`
+    // no longer exists in the DOM at all. The TC's original claim ("Organization
+    // isn't scoped by Project") still holds in spirit, just via a different
+    // mechanism: there's only one Organization field now, so it can't be
+    // per-row-scoped by definition. This rewritten version confirms selecting
+    // it survives a Project change in row 0 (i.e. switching the row's Project
+    // never resets the separate, single Organization field).
     await customer.openNew();
+    await customer.selectOrganization(ORGANIZATIONS.alphaMinimal.name);
     await customer.selectProjectAccessProject(0, PROJECTS.alpha.name);
-    const alphaOptions = await customer.getProjectAccessOptionLabels(0, 'organization');
+    expect(await customer.getSelectedOrganization()).toBe(ORGANIZATIONS.alphaMinimal.name);
 
     await customer.selectProjectAccessProject(0, PROJECTS.beta.name);
-    const betaOptions = await customer.getProjectAccessOptionLabels(0, 'organization');
-
-    // Unlike SLA/Support Level, Organization's full option list must stay
-    // IDENTICAL across a Project change — this is documented, confirmed
-    // expected behavior (Organization has no project-scoping mechanism),
-    // not a bug to guard against.
-    expect(alphaOptions).toEqual(betaOptions);
+    expect(await customer.getSelectedOrganization()).toBe(ORGANIZATIONS.alphaMinimal.name);
   });
 });

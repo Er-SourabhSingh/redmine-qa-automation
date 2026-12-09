@@ -265,11 +265,13 @@ These two statements are mutually exclusive. **TC-HLP-063** below exists specifi
 
 ---
 
-### TC-HLP-049: The SLA Name dropdown when adding project access only offers that project's SLAs
+### TC-HLP-049: The SLA Name dropdown when adding project access is NOT filtered by the row's Project (SUPERSEDED, Connected Setup Flow)
 
 **User Role:** Admin or Agent with `manage_helpdesk`
 **Priority:** Medium
 **Precondition:** Adding project access for Project A; Project B also has its own, different SLA.
+
+**SUPERSEDED 2026-12-09 (Feature #129811, Connected Setup Flow):** per user direction ("sla global chalta he ab project wise sla nhi"), SLA is no longer a per-project-scoped selection the way Support Level still is. This TC's original premise (SLA should scope on the Customer form's Project Access row like Support Level does) no longer holds — rewritten below to confirm the new, intended behavior instead of the old one.
 
 **Steps:**
 1. In the project-access form, select Project A in the row's Project dropdown
@@ -277,10 +279,9 @@ These two statements are mutually exclusive. **TC-HLP-063** below exists specifi
 3. Change the row's Project to Project B and re-open the SLA Name dropdown
 
 **Expected Result:**
-- Step 2: only SLA(s) belonging to Project A are selectable — Project B's SLA is not offered as a selectable option
-- Step 3: the dropdown updates to only offer Project B's SLA instead
-- Mirrors TC-HLP-048's requirement for the Support Level dropdown on the same form
-- **CONFIRMED LIVE 2026-08-24** (`flux-fudbk2hlu49`): functionally correct on both Create and Edit, using SLA "Standard" (Helpdesk Service Desk) vs. "AgileSLA" (Agile Board Project) — same `disabled`-not-removed caveat as TC-HLP-048, tracked as **BUG-HLP-004**, not a functional failure of this TC.
+- Step 2 and 3: the dropdown offers the **same full list of SLAs regardless of which Project is selected** — none are disabled, unlike the Support Level dropdown on the same row (TC-HLP-048), which does still disable cross-project options. This is expected under the Connected Setup Flow architecture, not a bug.
+- **CONFIRMED LIVE 2026-12-09** (`helpdesk-redmine6`, localhost:3019): all SLA options (including a project-scoped "Beta Standard SLA") remained enabled regardless of selected Project, via direct DOM inspection (`option.disabled` false for every option) and via the automation suite (`HELPDESK_CUSTOMERS_ORGANIZATIONS.spec.ts`).
+- **Historical note (pre-2026-12-09, now obsolete):** under the old per-project SLA model, this TC was CONFIRMED LIVE 2026-08-24 (`flux-fudbk2hlu49`) to scope correctly (disabled-not-removed, tracked as BUG-HLP-004, since closed).
 
 ---
 
@@ -296,7 +297,7 @@ These two statements are mutually exclusive. **TC-HLP-063** below exists specifi
 3. Change the row's Project to Project B and re-open the Organization Name dropdown
 
 **Expected Result:**
-- Unlike SLA (TC-HLP-049) and Support Level (TC-HLP-048), the Organization Name dropdown offers the **same full list of organizations regardless of which Project is selected** — this is expected, not a bug, since Organization has no project-scoping mechanism at creation time at all (confirmed 2026-08-24: an organization's apparent "project" is a derived view based on which customers/prepaid budgets happen to reference it, not a stored association — see `HELPDESK_MEMORY.md` Known Quirks)
+- Unlike Support Level (TC-HLP-048), the Organization Name dropdown offers the **same full list of organizations regardless of which Project is selected** — this is expected, not a bug, since Organization has no project-scoping mechanism at creation time at all (confirmed 2026-08-24: an organization's apparent "project" is a derived view based on which customers/prepaid budgets happen to reference it, not a stored association — see `HELPDESK_MEMORY.md` Known Quirks). **Note (2026-12-09):** SLA (TC-HLP-049) now behaves the same unscoped way as Organization here, not differently — both are updates to the Connected Setup Flow architecture, see TC-HLP-049's own entry.
 - Record this explicitly as confirmed-expected behavior so a future tester doesn't mistake it for the same defect class as BUG-HLP-004
 - **CONFIRMED LIVE 2026-08-27** (Local, redmine-docker-6) — this TC's own steps had never actually been walked through before (the earlier "confirmed 2026-08-24" note only cited a related fact discovered during the BUG-HLP-004 investigation, not a dedicated execution of this TC). Ran it properly: opened `beta.customer`'s Edit form, clicked **Add project** for a fresh row, selected Project = Helpdesk QA Alpha — SLA/Support Level dropdowns correctly re-scoped (Alpha Standard SLA + L1 enabled, Beta Standard SLA + AB-L1 disabled), while Organization Name showed `None, Alpha Org, Beta Org`, all selectable. Switched Project to Helpdesk QA Beta — SLA/Support Level correctly flipped (Beta Standard SLA + AB-L1 now enabled, Alpha's disabled), but Organization Name showed the **exact same** `None, Alpha Org, Beta Org`, still all selectable, no change at all. PASS, matching the expected result. Discarded the unsaved test row via Cancel afterward (no data was persisted).
 

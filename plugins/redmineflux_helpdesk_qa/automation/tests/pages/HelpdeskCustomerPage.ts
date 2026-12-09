@@ -59,6 +59,15 @@ export class HelpdeskCustomerPage extends BasePage {
   private readonly generatePasswordCheckbox = this.page.locator('#generate_password');
   private readonly sendInformationCheckbox = this.page.locator('#send_information');
   /**
+   * ARCHITECTURE CHANGE 2026-12-09 (Feature #129811, Connected Setup Flow):
+   * Organization moved from a per-project-access-row field to this single,
+   * top-level, mandatory field (BUG-HLP-064's fix) — confirmed live via DOM
+   * inspection, `customer_projects[N][organization_id]` no longer exists at
+   * all. This replaces the old per-row `organization` property below, which
+   * is now stale and kept only as dead reference in comments, not code.
+   */
+  private readonly organizationSelect = this.page.locator('select[name="customer[rf_organization_id]"]');
+  /**
    * BUG FIX 2026-08-24: this used to locate `input[type="submit"][name="commit"]`,
    * which does not exist on this form — the real submit is a `<button
    * type="submit">`, labeled "Create" on /rf_customers/new and "Save" on
@@ -80,7 +89,6 @@ export class HelpdeskCustomerPage extends BasePage {
       project: this.page.locator(`select[name="customer_projects[${index}][project_id]"]`),
       sla: this.page.locator(`select[name="customer_projects[${index}][sla_id]"]`),
       supportLevel: this.page.locator(`select[name="customer_projects[${index}][support_level_id]"]`),
-      organization: this.page.locator(`select[name="customer_projects[${index}][organization_id]"]`),
       deleteButton: this.page.getByRole('button', { name: 'Delete' }).nth(index),
     };
   }
@@ -96,19 +104,30 @@ export class HelpdeskCustomerPage extends BasePage {
   private readonly clearFiltersLink = this.page.getByRole('link', { name: 'Clear' });
 
   /**
-   * Real nav path (added 2026-08-25): Helpdesk Command Center rail →
-   * "Customers". A fresh Playwright test starts on a blank page even with a
-   * restored auth session (storageState only restores cookies, not
-   * navigation state) — goto('/') is the one sanctioned entry-point
-   * navigation BasePage's own policy allows, landing on the authenticated
-   * home page so the top nav actually exists to click (confirmed live
-   * 2026-09-14: omitting this made every test in this suite time out
-   * waiting for "Helpdesk Command Center" on an empty page).
+   * Real nav path (REWRITTEN 2026-12-09, Feature #129811 Connected Setup
+   * Flow): the Command Center rail's old standalone "Customers" link is gone
+   * — confirmed live, the rail now has a single "People" link
+   * (/rf_organizations) which lands on the Organizations list by default and
+   * exposes its own in-page tab-nav (`<nav aria-label="People">` /
+   * `role=navigation name="People"`) with two tabs: "Organizations" and
+   * "Customers" (→ /rf_helpdesk/customers). That in-page nav is a DIFFERENT
+   * element from clickHelpdeskSubNav()'s Command Center rail `<ul>` (which
+   * contains "Helpdesk Dashboard") — scope to it by accessible name, not
+   * clickHelpdeskSubNav(), to reach the actual Customers tab.
+   *
+   * A fresh Playwright test starts on a blank page even with a restored auth
+   * session (storageState only restores cookies, not navigation state) —
+   * goto('/') is the one sanctioned entry-point navigation BasePage's own
+   * policy allows, landing on the authenticated home page so the top nav
+   * actually exists to click (confirmed live 2026-09-14: omitting this made
+   * every test in this suite time out waiting for "Helpdesk Command Center"
+   * on an empty page).
    */
   async openList() {
     await this.goto('/');
     await this.clickTopNav('Helpdesk Command Center');
-    await this.clickHelpdeskSubNav('Customers');
+    await this.clickHelpdeskSubNav('People');
+    await this.page.getByRole('navigation', { name: 'People' }).getByRole('link', { name: 'Customers', exact: true }).click();
   }
 
   /**
@@ -149,14 +168,17 @@ export class HelpdeskCustomerPage extends BasePage {
     email: string;
     password?: string;
     sendInformation?: boolean;
-    /** One entry per project-access row to fill in via "Add project" (beyond the first, already-present row). */
-    projectAccess?: Array<{ project: string; sla?: string; supportLevel?: string; organization?: string }>;
+    /** The customer's single, mandatory organization (top-level field since the Connected Setup Flow change) — omit to leave "none" (only valid when projectAccess is also omitted). */
+    organization?: string;
+    /** One entry per project-access row to fill in via "Add project" (beyond the first, already-present row). No longer carries its own `organization` — see the top-level `organization` option instead. */
+    projectAccess?: Array<{ project: string; sla?: string; supportLevel?: string }>;
   }) {
     await this.openNew();
     await this.loginInput.fill(options.login);
     await this.firstNameInput.fill(options.firstName);
     await this.lastNameInput.fill(options.lastName);
     await this.emailInput.fill(options.email);
+    if (options.organization) await this.organizationSelect.selectOption({ label: options.organization });
     if (options.password) {
       await this.passwordInput.fill(options.password);
       await this.passwordConfirmationInput.fill(options.password);
@@ -172,7 +194,6 @@ export class HelpdeskCustomerPage extends BasePage {
         await row.project.selectOption({ label: entry.project });
         if (entry.sla) await row.sla.selectOption({ label: entry.sla });
         if (entry.supportLevel) await row.supportLevel.selectOption({ label: entry.supportLevel });
-        if (entry.organization) await row.organization.selectOption({ label: entry.organization });
       }
     }
     await this.submitButton.click();
@@ -190,13 +211,12 @@ export class HelpdeskCustomerPage extends BasePage {
    * NOT save; call submit() after. `index` is the new row's position (the
    * count of rows already on the form before this call).
    */
-  async addProjectAccessRow(index: number, entry: { project: string; sla?: string; supportLevel?: string; organization?: string }) {
+  async addProjectAccessRow(index: number, entry: { project: string; sla?: string; supportLevel?: string }) {
     await this.addProjectButton.click();
     const row = this.projectAccessRow(index);
     await row.project.selectOption({ label: entry.project });
     if (entry.sla) await row.sla.selectOption({ label: entry.sla });
     if (entry.supportLevel) await row.supportLevel.selectOption({ label: entry.supportLevel });
-    if (entry.organization) await row.organization.selectOption({ label: entry.organization });
   }
 
   /** Clicks the form's Create/Save button — for flows (like addProjectAccessRow) that build up a submission across several page-object calls before submitting. */
@@ -236,7 +256,7 @@ export class HelpdeskCustomerPage extends BasePage {
     await this.page.getByRole('button', { name: 'Delete' }).click();
   }
 
-  /** Call after openEdit(). Only touches the first project-access row; use projectAccessRow() directly for others. */
+  /** Call after openEdit(). Only touches the first project-access row; use projectAccessRow() directly for others. `organization` now sets the single top-level field, not a per-row one. */
   async edit(options: {
     firstName?: string;
     lastName?: string;
@@ -248,11 +268,21 @@ export class HelpdeskCustomerPage extends BasePage {
     if (options.firstName) await this.firstNameInput.fill(options.firstName);
     if (options.lastName) await this.lastNameInput.fill(options.lastName);
     if (options.email) await this.emailInput.fill(options.email);
+    if (options.organization) await this.organizationSelect.selectOption({ label: options.organization });
     const row = this.projectAccessRow(0);
     if (options.sla) await row.sla.selectOption({ label: options.sla });
     if (options.supportLevel) await row.supportLevel.selectOption({ label: options.supportLevel });
-    if (options.organization) await row.organization.selectOption({ label: options.organization });
     await this.submitButton.click();
+  }
+
+  /** Reads the single, top-level Organization field's currently-selected label — call after openNew()/openEdit(). */
+  async getSelectedOrganization(): Promise<string> {
+    return this.organizationSelect.locator('option:checked').innerText();
+  }
+
+  /** Selects the single, top-level Organization field directly — does not save. Call after openNew()/openEdit(). */
+  async selectOrganization(organizationLabel: string) {
+    await this.organizationSelect.selectOption({ label: organizationLabel });
   }
 
   async assertEmptyState() {
@@ -330,11 +360,18 @@ export class HelpdeskCustomerPage extends BasePage {
   }
 
   /** KPI row — `.rf_helpdesk_stat_card` > `.rf_helpdesk_stat_number` + `.rf_helpdesk_stat_label`, e.g. "Total Tickets"/"Open"/"Waiting on them"/"Breached"/"Resolved". */
+  /**
+   * REWRITTEN 2026-12-09: the old `.rf_helpdesk_stat_card` markup is gone —
+   * confirmed live on Customer 360, each KPI (Total Tickets, Open, Waiting on
+   * them, Breached, Resolved) now renders as
+   * `.rf_helpdesk_rep_kpi_text` > `.rf_helpdesk_rep_kpi_label` (the label) +
+   * `.rf_helpdesk_rep_kpi_value` (the number, a `<b>`).
+   */
   async getStat(label: string): Promise<string | null> {
     const card = this.page
-      .locator('.rf_helpdesk_stat_card')
-      .filter({ has: this.page.locator('.rf_helpdesk_stat_label', { hasText: label }) });
-    const text = await card.locator('.rf_helpdesk_stat_number').textContent();
+      .locator('.rf_helpdesk_rep_kpi_text')
+      .filter({ has: this.page.locator('.rf_helpdesk_rep_kpi_label', { hasText: label }) });
+    const text = await card.locator('.rf_helpdesk_rep_kpi_value').textContent();
     return text?.trim() ?? null;
   }
 
@@ -350,7 +387,7 @@ export class HelpdeskCustomerPage extends BasePage {
   // at all, but the FUNCTIONAL requirement — can't be selected — holds).
   // Organization is deliberately NOT filtered this way (TC-HLP-050, by design).
 
-  private projectAccessSelect(index: number, field: 'sla' | 'supportLevel' | 'organization') {
+  private projectAccessSelect(index: number, field: 'sla' | 'supportLevel') {
     return this.projectAccessRow(index)[field];
   }
 
@@ -364,29 +401,29 @@ export class HelpdeskCustomerPage extends BasePage {
    * option's exact, trimmed text instead via `hasText` with an anchored
    * RegExp, which Playwright treats as an exact-text filter.
    */
-  async isProjectAccessOptionDisabled(index: number, field: 'sla' | 'supportLevel' | 'organization', optionLabel: string): Promise<boolean> {
+  async isProjectAccessOptionDisabled(index: number, field: 'sla' | 'supportLevel', optionLabel: string): Promise<boolean> {
     const exact = new RegExp(`^${optionLabel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
     const option = this.projectAccessSelect(index, field).locator('option', { hasText: exact });
     return (await option.getAttribute('disabled')) !== null;
   }
 
-  /** All option labels currently in the given row's dropdown, in DOM order — used to confirm Organization's full list stays IDENTICAL across a Project change (TC-HLP-050), unlike SLA/Support Level. */
-  async getProjectAccessOptionLabels(index: number, field: 'sla' | 'supportLevel' | 'organization'): Promise<string[]> {
+  /** All option labels currently in the given row's dropdown, in DOM order. */
+  async getProjectAccessOptionLabels(index: number, field: 'sla' | 'supportLevel'): Promise<string[]> {
     return this.projectAccessSelect(index, field).locator('option').allTextContents();
   }
 
-  /** Selects the row's Project dropdown only, without touching SLA/Support Level/Organization or submitting — for TC-HLP-048/283/284, which inspect the OTHER dropdowns' reaction to a Project change. Call openNew()/openEdit() first. */
+  /** Selects the row's Project dropdown only, without touching SLA/Support Level or submitting — for TC-HLP-048/283/284, which inspect the OTHER dropdowns' reaction to a Project change. Call openNew()/openEdit() first. */
   async selectProjectAccessProject(index: number, projectLabel: string) {
     await this.projectAccessRow(index).project.selectOption({ label: projectLabel });
   }
 
-  /** Selects whichever real option comes first after the placeholder ("None", index 0) — avoids hardcoding a specific SLA/Support Level/Organization name that could be renamed later. Requires the row's Project to already be selected (SLA/Support Level are scoped to it). */
-  async selectProjectAccessFirstAvailable(index: number, field: 'sla' | 'supportLevel' | 'organization') {
+  /** Selects whichever real option comes first after the placeholder ("None", index 0) — avoids hardcoding a specific SLA/Support Level name that could be renamed later. Requires the row's Project to already be selected (SLA/Support Level are scoped to it). */
+  async selectProjectAccessFirstAvailable(index: number, field: 'sla' | 'supportLevel') {
     await this.projectAccessSelect(index, field).selectOption({ index: 1 });
   }
 
   /** Reads back whichever option ended up selected, by its visible label — e.g. to record what "first available" resolved to. */
-  async getProjectAccessSelectedLabel(index: number, field: 'sla' | 'supportLevel' | 'organization'): Promise<string> {
+  async getProjectAccessSelectedLabel(index: number, field: 'sla' | 'supportLevel'): Promise<string> {
     const select = this.projectAccessSelect(index, field);
     return select.locator('option:checked').innerText();
   }

@@ -47,10 +47,19 @@ export class HelpdeskProductPage extends BasePage {
   private readonly applyFiltersButton = this.page.getByRole('button', { name: 'Apply Filters' });
   private readonly clearFiltersLink = this.page.getByRole('link', { name: 'Clear' });
 
-  /** Real nav path (added 2026-08-25): Helpdesk Command Center rail → "Products". */
+  /**
+   * Real nav path (REWRITTEN 2026-12-09, Feature #129811 Connected Setup
+   * Flow): the Command Center rail's old standalone "Products" link is gone
+   * — confirmed live, the rail is now Dashboard/Tickets/Reports/People/
+   * Helpdesk Settings/Help only. Products is reached via Helpdesk Settings →
+   * "Products" tab. Confirmed live there is exactly ONE "Products" link on
+   * that screen (no rail/tab name collision — BasePage.clickSettingsTab()'s
+   * own caution note about this was written for an earlier build).
+   */
   async openList() {
     await this.clickTopNav('Helpdesk Command Center');
-    await this.clickHelpdeskSubNav('Products');
+    await this.clickHelpdeskSubNav('Helpdesk Settings');
+    await this.clickSettingsTab('Products');
   }
 
   /** Navigates to the list, then clicks "New Product". */

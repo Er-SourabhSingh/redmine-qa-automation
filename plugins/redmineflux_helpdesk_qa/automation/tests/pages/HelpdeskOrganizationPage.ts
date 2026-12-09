@@ -84,25 +84,37 @@ export class HelpdeskOrganizationPage extends BasePage {
   }
 
   /**
-   * Real nav path (added 2026-08-25): Helpdesk Command Center rail →
-   * "Organization". A fresh Playwright test starts on a blank page even with
-   * a restored auth session (storageState only restores cookies, not
-   * navigation state) — goto('/') is the one sanctioned entry-point
-   * navigation BasePage's own policy allows, landing on the authenticated
-   * home page so the top nav actually exists to click (confirmed live
-   * 2026-09-14: omitting this made every test in this suite time out
-   * waiting for "Helpdesk Command Center" on an empty page).
+   * Real nav path (REWRITTEN 2026-12-09, Feature #129811 Connected Setup
+   * Flow): the Command Center rail's old standalone "Organization" link is
+   * gone — confirmed live, the rail now has a single "People" link
+   * (/rf_organizations), and that IS the Organizations list by default (its
+   * own in-page tab-nav exposes "Organizations"/"Customers", with
+   * "Organizations" selected on direct arrival) — no second click needed.
+   *
+   * A fresh Playwright test starts on a blank page even with a restored auth
+   * session (storageState only restores cookies, not navigation state) —
+   * goto('/') is the one sanctioned entry-point navigation BasePage's own
+   * policy allows, landing on the authenticated home page so the top nav
+   * actually exists to click (confirmed live 2026-09-14: omitting this made
+   * every test in this suite time out waiting for "Helpdesk Command Center"
+   * on an empty page).
    */
   async openList() {
     await this.goto('/');
     await this.clickTopNav('Helpdesk Command Center');
-    await this.clickHelpdeskSubNav('Organization');
+    await this.clickHelpdeskSubNav('People');
   }
 
   /** Navigates to the list, then clicks "New Organization". */
   async openNew() {
     await this.openList();
     await this.newOrganizationLink.click();
+  }
+
+  /** True if an organization with this Name already exists — used by provisioning's check-before-create. */
+  async exists(organizationName: string): Promise<boolean> {
+    await this.openList();
+    return this.row(organizationName).isVisible().catch(() => false);
   }
 
   /** Navigates to the list, then clicks the named row's "Edit" link — pre-fills all fields, including (correctly reading, if not correctly writing) Active. */
@@ -309,11 +321,20 @@ export class HelpdeskOrganizationPage extends BasePage {
     return this.getFactValue('Organization Address');
   }
 
+  /**
+   * REWRITTEN 2026-12-09: the old `.rf_helpdesk_card`/`.rf_helpdesk_card_title`
+   * classes don't exist on the redesigned detail page (same redesign that
+   * broke `.rf_helpdesk_fact` — see BasePage.getFactValue()) — confirmed live,
+   * the real markup is `section.rf_helpdesk_rep_card` >
+   * `.rf_helpdesk_rep_card_head` > `h3.rf_helpdesk_section_title` (title) +
+   * `.rf_helpdesk_rep_card_body` (body, sibling of the head div, not nested
+   * inside it).
+   */
   private notesOrBillingCard(cardTitle: 'Notes' | 'Billing Information') {
     return this.page
-      .locator('.rf_helpdesk_card')
-      .filter({ has: this.page.locator('.rf_helpdesk_card_title', { hasText: cardTitle }) })
-      .locator('.rf_helpdesk_card_body');
+      .locator('.rf_helpdesk_rep_card')
+      .filter({ has: this.page.locator('.rf_helpdesk_section_title', { hasText: cardTitle }) })
+      .locator('.rf_helpdesk_rep_card_body');
   }
 
   async getNotes(): Promise<string | null> {

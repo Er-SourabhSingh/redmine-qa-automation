@@ -7,8 +7,9 @@ import { ProjectMembersPage } from './pages/ProjectMembersPage';
 import { HelpdeskCustomerPage } from './pages/HelpdeskCustomerPage';
 import { HelpdeskSlaPage } from './pages/HelpdeskSlaPage';
 import { HelpdeskSupportLevelPage } from './pages/HelpdeskSupportLevelPage';
+import { HelpdeskOrganizationPage } from './pages/HelpdeskOrganizationPage';
 import { getAdminCredentials } from '../utilities/env';
-import { PROJECTS, AGENTS, CUSTOMERS, MANAGERS, MAIL_PASSWORD, ProjectFixture, ProjectKey } from '../testdata/helpdesk.local.fixtures';
+import { PROJECTS, AGENTS, CUSTOMERS, MANAGERS, MAIL_PASSWORD, ORGANIZATIONS, ProjectFixture, ProjectKey } from '../testdata/helpdesk.local.fixtures';
 
 /** One baseline SLA + Support Level per project — see step 6's comment for why these must exist before Customer creation. */
 const BASELINE_SUPPORT_DATA: Record<ProjectKey, { slaName: string; supportLevelName: string }> = {
@@ -58,6 +59,7 @@ setup('provision fixtures (roles, projects, agents, customers)', async ({ page }
   const customers = new HelpdeskCustomerPage(page);
   const slas = new HelpdeskSlaPage(page);
   const supportLevels = new HelpdeskSupportLevelPage(page);
+  const organizations = new HelpdeskOrganizationPage(page);
 
   // --- 1. Agent role — the role every AGENTS fixture is assigned on its project. ---
   if (!(await roles.exists('Agent'))) {
@@ -166,10 +168,10 @@ setup('provision fixtures (roles, projects, agents, customers)', async ({ page }
   for (const key of Object.keys(PROJECTS) as ProjectKey[]) {
     const project = PROJECTS[key];
     const baseline = BASELINE_SUPPORT_DATA[key];
-    if (!(await slas.exists(project.identifier, baseline.slaName))) {
+    if (!(await slas.exists(baseline.slaName))) {
       await slas.create({
-        projectIdentifier: project.identifier,
         name: baseline.slaName,
+        appliesToProject: project.name,
         firstResponse: { value: 60, unit: 'Minutes' },
         resolution: { value: 480, unit: 'Minutes' },
       });
@@ -183,6 +185,15 @@ setup('provision fixtures (roles, projects, agents, customers)', async ({ page }
         assignees: [firstAgentOnProject.name],
       });
     }
+  }
+
+  // --- 6b. Zero-Service-Plan organization fixture (ORGANIZATIONS.noServicePlan) ---
+  // See its own doc comment in helpdesk.local.fixtures.ts: a customer-count-
+  // sensitive TC must use an organization with no Service Plans, since any
+  // Service Plan on the selected organization gets auto-granted as extra
+  // Project Access rows during customer creation.
+  if (!(await organizations.exists(ORGANIZATIONS.noServicePlan.name))) {
+    await organizations.create({ name: ORGANIZATIONS.noServicePlan.name });
   }
 
   // --- 7. Customers — one Customer record per CUSTOMERS entry. ---

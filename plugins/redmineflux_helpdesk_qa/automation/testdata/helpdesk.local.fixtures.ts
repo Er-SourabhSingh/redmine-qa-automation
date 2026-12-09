@@ -149,3 +149,35 @@ export const MANAGERS = {
 } as const satisfies Record<string, ManagerFixture>;
 
 export type ManagerKey = keyof typeof MANAGERS;
+
+export interface OrganizationFixture {
+  id: number;
+  name: string;
+}
+
+/**
+ * Long-lived organization fixtures, created via the real UI across many
+ * earlier sessions (not provision.setup.ts-managed) — used as the customer's
+ * single, mandatory `rf_organization_id` (Connected Setup Flow, Feature
+ * #129811, 2026-11-30+) rather than created fresh per test, since this
+ * org already carries a real Service Plan (package + SLA + billable
+ * activities) on both Alpha and Beta that TC-HLP-534/535 etc. depend on.
+ */
+export const ORGANIZATIONS = {
+  alphaMinimal: { id: 1, name: 'Alpha Minimal Fields Test Org' },
+  /**
+   * DELIBERATELY has zero Service Plans on any project — provisioned by
+   * provision.setup.ts, check-before-create. Added 2026-12-09: a customer
+   * creation test that passes `organization: alphaMinimal` gets that
+   * organization's OWN Service Plans auto-granted as extra Project Access
+   * rows (confirmed live via DB: a customer created with zero explicit
+   * `projectAccess` still ended up with `RfProjectCustomer` row count = 2,
+   * matching alphaMinimal's 2 Service Plans on Alpha/Beta) — so any TC
+   * asserting an exact Project Access count must use an organization with NO
+   * Service Plans, or the explicit projectAccess rows get silently padded by
+   * this auto-grant. Use this fixture for those tests instead.
+   */
+  noServicePlan: { id: 26, name: 'Automation No-Service-Plan Org' },
+} as const satisfies Record<string, OrganizationFixture>;
+
+export type OrganizationKey = keyof typeof ORGANIZATIONS;

@@ -10,6 +10,15 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — breadth over exhaustive 36-TC re-run, per explicit user direction). **All spot-checked PASS, zero regressions, none of the Connected Setup Flow's SLA/Organization/Service-Plan changes touch this suite's area:**
+> - **TC-HLP-001 PASS**: created "TC-HLP-001 regression check" with a macro in Content — saved and appeared in the list with macro text intact, Active by default.
+> - **TC-HLP-026 PASS**: re-attempting the same Name was refused with the exact message "Name has already been taken."
+> - **TC-HLP-008/009 PASS**: created a Product (Name/Code only) on Helpdesk QA Alpha — saved, appeared in the Settings > Products list.
+> - **TC-HLP-014/017 PASS**: the new ticket form's Product dropdown on Helpdesk QA Alpha correctly offers the Alpha-scoped product; Helpdesk QA Beta's own new-ticket form correctly shows only "none" — no cross-project leakage.
+> - **TC-HLP-018 PASS**: Knowledgebase → "+ New Article" → Title → Save created a new draft article and navigated into its editor, same flow as previously documented.
+> - Test fixtures (canned response, product) deleted after verification; the KB test article ("TC-HLP-018 regression article") was left in place (harmless draft, consistent with this engagement's convention of not deleting KB test content).
+> - Not re-executed this pass: the remaining ~31 TCs (macro substitution exhaustiveness, Edit-form validation parity, KB versioning/compare/restore/attachments/search/share-links/export, RBAC on KB actions, deactivation edge cases).
+
 ---
 
 ## Positive Cases

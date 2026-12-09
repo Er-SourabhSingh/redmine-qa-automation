@@ -10,6 +10,14 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — breadth over exhaustive 28-TC re-run, per explicit user direction). **All spot-checked PASS, zero regressions:**
+> - **TC-HLP-261 PASS**: all 5 report tabs present and reachable (Ticket Summary, SLA Analytics, Agent Performance, Organizations, Projects), each with the same Date Range/Assignee/Status/Priority/Project filter bar.
+> - **TC-HLP-263 PASS**: SLA Analytics shows its full documented figure set — Overall/Response/Resolution Compliance, Total Breaches, Total Tickets, Weekly Compliance Trend, Breaches by Priority/Project/Support Package, and a "Breached Tickets (Recent 20)" table.
+> - **TC-HLP-264 PASS**: Agent Performance table has every documented column — Agent, Total, Resolved, Open, Avg. Response Time, Avg. Resolution Time, Total Breaches, Breach Rate, Escalations.
+> - **TC-HLP-281 PASS (consistency check)**: SLA Analytics' "Breached Tickets" list correctly includes tickets #42/#43, both independently confirmed Breached elsewhere this session (Helpdesk Dashboard, ticket list) — no mismatch.
+> - **TC-HLP-510 (BUG-HLP-072) already closed** — not re-verified this pass (confirmed fixed 2026-11-26 per `bugs/closed/BUG-HLP-072.md`), no reason to suspect a regression.
+> - **Not re-executed this pass**: every REST API TC (TC-HLP-268–280, 510–514) — this session's `rails runner` access to fetch a test API key was denied by the environment's own permission classifier (sensitive-credential-retrieval guard), so these require a human to supply a key or approve that lookup explicitly before a future pass can cover them. Also not re-executed: date-range/filter narrowing (TC-262), export (TC-265), job-cadence timing checks (TC-266/267 — though this session's own earlier real email/SLA-escalation work already demonstrates both jobs are genuinely running), and the chart-loading edge case (TC-282).
+
 ---
 
 ## Positive Cases

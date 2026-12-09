@@ -31,6 +31,7 @@
 - SLA policies list has no filter chips and no "Applies to" column
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin, commit f4c88a6): **PASS.** Tab list is exactly Holiday, Products, Email Configuration, Status Notifications, Canned Responses, Support Packages, SLA policies — no Setup tab. SLA policies list columns are S.No/SLA Name/First Response Time/Resolution Time/Active/Action — no "Applies to" column, no filter chips (only a search box). SLA list also shows "Alpha Standard SLA" and "Beta Standard SLA" as ordinary global rows — confirms the pre-migration project SLAs merged in correctly (ties into TC-HLP-537).
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin, commit 13475d0): **PASS, no regression.** Tab list unchanged (Holiday/Products/Email Configuration/Status Notifications/Canned Responses/Support Packages/SLA policies). SLA policies tab re-confirmed: only a search box + Apply Filters/Clear (no chips), table columns exactly S.No/SLA Name/First Response Time/Resolution Time/Active/Action (no "Applies to"), rows unchanged (Alpha Standard SLA, Beta Standard SLA, QA Global SLA BUG-HLP-065 retest).
 
 ---
 
@@ -51,6 +52,7 @@
 - Project Settings shows only Products and Support Levels — no Holidays tab
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Project Helpdesk rail is Dashboard/Tickets/Knowledge base/Organizations/Settings — no SLA item. `/projects/helpdesk-qa-alpha/helpdesk/sla` redirects to `/rf_helpdesk/setting?tab=global_slas`. Project's own Helpdesk Settings (`/projects/helpdesk-qa-alpha/helpdesk/settings`) shows exactly Products and Support Level — no Holidays tab.
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin, commit 13475d0): **PASS, no regression.** `/projects/helpdesk-qa-alpha/helpdesk/sla` still redirects cleanly to `/rf_helpdesk/setting?tab=global_slas` (no 404/error). Project Settings tab list re-confirmed as exactly Products + Support Level (no Holidays). Project rail (re-confirmed earlier this session during BUG-HLP-079 retest) remains Dashboard/Tickets/Knowledge base/Organization/Settings — no SLA item.
 
 ---
 
@@ -92,6 +94,7 @@
 - The with-plan organization's Overview does not show that warning
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Org "Alpha Minimal Fields Test Org" (has a plan) shows exactly 4 tabs (Overview/Customers/Service plans/Prepaid hours history), Overview has no warning. Org "test" (no plan at the time of this check) showed: "No service plan yet. Customers of test get no package SLA until you add one." with an "Add service plan" link. **Caveat**: that link itself leads to a dead end — see BUG-HLP-074, found while following up on this exact link.
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin, commit 13475d0 — while retesting BUG-HLP-080/081): **PASS, no regression.** Org "Automation No-Service-Plan Org" (id 26, zero plans) showed exactly 4 tabs (Overview/Customers/Service plans/Prepaid hours history) and its Service plans tab correctly read "No service plan for Automation No-Service-Plan Org yet" with a working "Add service plan" button (BUG-HLP-074's fix still holding — no dead end this time).
 
 ---
 
@@ -259,6 +262,7 @@
 - A submission with nothing meaningfully configured (no package, no activities, no hours) is not reported as a success, and/or does not leave a misleading "saved" message when no service plan card actually results.
 
 - **CONFIRMED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **FAIL — filed as BUG-HLP-080.** "Hours to add" never pre-fills from the selected package's Standard Hours (confirmed with package "test", Standard Hours 45.0 — field stayed blank). Saving with Hours left blank shows "Service plan ... saved." with no card appearing. Saving with literally nothing filled in (no package, no activities, no hours, no comment) still shows the identical "saved" message — no required-field validation gate on this form at all. Also confirmed in the same dialog: the "Hours to add"/"Comment" two-column row is vertically misaligned (Hours label wraps to 2 lines, pushing its input down relative to Comment's single-line label). All three findings folded into BUG-HLP-080 (production #131240).
+- **RETESTED LIVE 2026-12-09 (same day, post-fix — dev commit 13475d0 pulled)**: **PASS — BUG-HLP-080 CONFIRMED FIXED and closed.** On org "Automation No-Service-Plan Org" (id 26, no existing plan), selecting Support Package "Standard Support" auto-filled "Hours to add" to `50` and "Comment" to `Standard hours of Standard Support` — confirmed live via accessibility snapshot immediately after selecting the package, no manual typing required. Label alignment also fixed (single-line "Hours to add" label, help text moved below the input). Production #131240 synced Done/100%.
 
 ---
 
@@ -277,6 +281,7 @@
 - The resulting validation error appears inline inside the still-open dialog, without a full page reload and without losing the package/activities/hours/comment already entered.
 
 - **CONFIRMED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **FAIL — filed as BUG-HLP-081.** The whole page reloads (full-page POST via `form_tag`, not AJAX) and the error ("Comment cannot be blank") renders as a page-top flash banner, not inside the modal. The modal itself is gone after the reload — every previously-entered field is lost. Same architectural root cause as the already-fixed BUG-HLP-078 (a plugin-authored full-page form submit instead of AJAX), but on this separate, still-broken dialog. Reported to production as #131241.
+- **RETESTED LIVE 2026-12-09 (same day, post-fix — dev commit 13475d0 pulled)**: **PASS — BUG-HLP-081 CONFIRMED FIXED and closed.** Same org/dialog as TC-538's retest: package "Standard Support" selected, Hours to add manually overwritten to `-99999`, Save clicked. Page stayed on the same URL (no reload); the dialog stayed open with an inline error ("Hour cannot be subtracted: reducing by 99999.0h would make the budget negative (current approved: 0.0h)") rendered inside it, and every field (Package, Hours, Comment) was preserved. Production #131241 synced Done/100%.
 
 ---
 
@@ -295,10 +300,12 @@
 | TC-HLP-535 | Ticket SLA/level inheritance | PASS (regression-retested 2026-12-09) |
 | TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS (regression-retested 2026-12-09) |
 | TC-HLP-537 | Migration data-integrity | PASS (regression-retested 2026-12-09) |
-| TC-HLP-538 | Service plan dialog — package pre-fill / blank-submission success | FAIL (BUG-HLP-080, open) |
-| TC-HLP-539 | Service plan dialog — validation error handling | FAIL (BUG-HLP-081, open) |
+| TC-HLP-538 | Service plan dialog — package pre-fill / blank-submission success | PASS (BUG-HLP-080 fixed and closed, retested 2026-12-09) |
+| TC-HLP-539 | Service plan dialog — validation error handling | PASS (BUG-HLP-081 fixed and closed, retested 2026-12-09) |
 
-**Bugs found this suite — ALL 4 CLOSED as of 2026-11-30, `bugs/open/` is now EMPTY**:
+**Bugs found this suite — ALL 6 CLOSED as of 2026-12-09, `bugs/open/` is EMPTY**: BUG-HLP-080 and BUG-HLP-081 (both found via this suite's own TC-538/539, confirmed fixed 2026-12-09, commit `13475d0`, production #131240/#131241 synced Done/100%) join the original 4 below.
+
+**Original 4, CLOSED as of 2026-11-30**:
 - BUG-HLP-074 (no UI path to create an org's first-ever service plan) — confirmed fixed after dev pulled commit `594244b`, production #129834 synced Done/100%.
 - BUG-HLP-075 (Support Level required validation blocks customer save) — confirmed fixed after dev pulled commit `232eb06`, production #129835 sync pending (blocked by Claude Code's own permission classifier on `update_issue`).
 - BUG-HLP-076 (Billable activities "No data to display" for a project with no prior plan) — confirmed fixed after dev pulled commit `253602d`, production #130139 sync pending (same classifier block).

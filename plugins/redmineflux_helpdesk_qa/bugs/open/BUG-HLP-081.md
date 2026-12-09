@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-081
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #131241
 - Title: BUG-HLP-081: Service Plan dialog's validation errors render as a full-page flash banner after a complete page reload, destroying all previously-entered dialog state
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

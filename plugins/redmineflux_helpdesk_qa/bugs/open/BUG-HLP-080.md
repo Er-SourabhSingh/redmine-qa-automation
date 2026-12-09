@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-080
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #131240
 - Title: BUG-HLP-080: Selecting a package in the Service Plan dialog doesn't pre-fill "Hours to add" from the package's own Standard Hours, and the dialog shows "saved" even when no visible service plan card results
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

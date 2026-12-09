@@ -153,6 +153,7 @@
 - The customer's SLA is now marked as set individually ("Override"), not package-driven
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Changed Alpha's plan package to "-- No package --" and saved. All 6 affected customers kept their exact SLA ("Alpha Standard SLA", unchanged) and the "SLA from" column changed to "Set individually (Override)". **Minor note, not a bug**: once customers are in Override, re-selecting the same original package on the plan doesn't auto-restore them to package-driven (the "Apply to existing customers" checkbox only appears when actually changing to a *different* package than currently set) — a customer's own Edit form has an "Override with a different SLA" control for the reverse direction, consistent with the ticket's description that Override is a deliberate, sticky per-customer state, not something a plan edit silently undoes.
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS, no regression.** Built a fresh second project card for this exact purpose (org 1's Helpdesk QA Beta, package "Standard Support", also used for TC-536 below) with Delta Customer following it ("QA Global SLA BUG-HLP-065 retest" / "AB-L1" / source "Package: Standard Support"). Changed Beta's plan package to "-- No package --" and saved — Delta Customer's row kept the exact same SLA ("QA Global SLA BUG-HLP-065 retest", unchanged) and Support Level ("AB-L1", unchanged), "SLA from" changed to "Set individually (Override)", exactly matching the original finding. Beta's card itself correctly showed "No package: customers here have no package SLA." with Package/SLA/Standard hours all "—" (a real pre-existing plan losing its package shows honest placeholders — distinct from BUG-HLP-080's gap, where a plan with *no PrepaidSupportHour row ever created* shows no card at all). Restored Beta's package back to "Standard Support" afterward for fixture hygiene.
 
 ---
 
@@ -193,6 +194,7 @@
 - Confirms the ticket description/journal's explicit claim: "the SLA comes from the package" and "it gets the plan's SLA and level"
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019; ticket created as `alpha.customer` via a real login, then assigned as admin): **PASS — direct, concrete confirmation.** Logged in as `alpha.customer` (real session, not a rails-runner script — the earlier HD-5 methodology lesson applied here too, since SLA-timer start is itself `User.current`-sensitive) and raised ticket #40 on Helpdesk QA Alpha. **Key finding along the way**: a fresh ticket has *no* SLA status row at all until its *first assignment* — `rf_issue_sla_statuses` is genuinely empty for an unassigned ticket (confirmed via DB, not a bug: `issue_patch.rb`'s own comment explains the SLA timer starts on first assignment, not creation). Assigned #40 to an agent who does **not** hold Alpha's L1 support level first (Autumn Grace) — this correctly triggered the documented "Support Level Mismatch" confirmation dialog ("This ticket requires Support Level 'L1', but the selected agent holds no Support Level on this project"), itself independent confirmation the ticket carries the plan's L1 requirement. Re-assigned instead to Luna Blossom (who does hold L1) — saved cleanly. Resulting `rf_issue_sla_statuses` row: `rf_sla_id` → "Alpha Standard SLA", `current_support_level_id` → "L1" — exactly the service plan's current package SLA and the customer's pre-selected level. **This is the strongest, most direct piece of evidence in this whole suite that the Support Package's SLA genuinely governs the customer's tickets.**
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS, no regression.** Reused ticket #40 (still "New", still assigned to Luna Blossom from the original run) and re-checked its SLA Information tab: SLA Overview row reads Organization "Alpha Minimal Fields Test Org", SLA Policy "Alpha Standard SLA", Support Level "L1", Current Assignee "Luna Blossom" — byte-for-byte unchanged from the original finding, confirming the inheritance has held stable across 9 days and the Connected Setup Flow changes.
 
 ---
 
@@ -212,6 +214,7 @@
 - The card for the project the user cannot manage does NOT show "Edit service plan" (button hidden, not just disabled)
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019; `luna.blossom`, Agent role with `manage_helpdesk` on Alpha only, not Beta): **PASS, stricter than the stated expectation (not a bug).** Set up a second plan for "Alpha Minimal Fields Test Org" on Beta (Standard Support package) so the org genuinely has two project cards. Logged in as `luna.blossom` and opened the org's Service plans tab: **only the Alpha card rendered at all** — Beta's card (and therefore its "Edit service plan" button) doesn't appear in the page, rather than appearing read-only without the button. This satisfies commit f4c88a6's intent (no unauthorized edit entry point) even more completely than hiding just the button would.
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019): **PASS, no regression.** The original Beta-plan fixture no longer existed on org 1 (only the Alpha card remained, confirmed identically for both `luna.blossom` and admin), so a fresh Beta plan was rebuilt (package "Standard Support", via the Alpha card's own "Edit service plan" dialog — its Project dropdown also offers Beta, confirming this single button is the current entry point for adding a plan to *any* of the org's linked projects, not just editing the one it's attached to; there is no separate standalone "Add" control once at least one plan already exists). With both cards genuinely present, `luna.blossom` again saw only the Alpha card — Beta remained completely absent, matching the original finding exactly.
 
 ---
 
@@ -235,6 +238,7 @@
 - Former project-scoped SLAs behave identically to natively-global ones going forward
 
 - **CONFIRMED LIVE 2026-11-30** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Settings > SLA policies lists "Alpha Standard SLA" and "Beta Standard SLA" as ordinary active global rows (alongside natively-global ones like "QA Global SLA BUG-HLP-065 retest") — both names are exactly what the pre-migration project-scoped SLAs on Alpha/Beta were called in earlier sessions (see `HELPDESK_PREPAID_HOURS.md`'s BUG-HLP-065 history). They are freely selectable in the Support Package SLA field and the Edit Service Plan dialog like any other global SLA (used "Alpha Standard SLA" directly as the SLA for a brand-new test package in TC-HLP-532, with no special-casing). No evidence of any dropped or inaccessible former-project SLA.
+- **REGRESSION-RETESTED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS, no regression.** SLA policies list still shows "Alpha Standard SLA" and "Beta Standard SLA" as ordinary rows. Re-confirmed selectability directly on Support Package "test"'s own Edit form (`/rf_helpdesk_support_packages/5/edit`) — its SLA dropdown offers "Alpha Standard SLA" (currently selected, in force), "Beta Standard SLA", and "QA Global SLA BUG-HLP-065 retest", with no distinction from natively-global ones. **Bonus finding, directly relevant to BUG-HLP-080**: this same Edit form's "Standard Hours" field carries its own help text — *"Optional. Pre-fills Hours on a top-up for this package."* — the plugin's own documented intent explicitly promises the pre-fill BUG-HLP-080 found missing from the Service Plan dialog; folded into that bug as stronger evidence.
 
 ---
 
@@ -286,11 +290,11 @@
 | TC-HLP-530 | Organization page tabs | PASS |
 | TC-HLP-531 | Service plans card detail | PASS |
 | TC-HLP-532 | Edit service plan — full save | PASS |
-| TC-HLP-533 | No-package → Override | PASS |
+| TC-HLP-533 | No-package → Override | PASS (regression-retested 2026-12-09) |
 | TC-HLP-534 | New customer auto-fill | PASS (auto-fill) / FAIL (missing-level save blocked, BUG-HLP-075) |
-| TC-HLP-535 | Ticket SLA/level inheritance | PASS |
-| TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS |
-| TC-HLP-537 | Migration data-integrity | PASS |
+| TC-HLP-535 | Ticket SLA/level inheritance | PASS (regression-retested 2026-12-09) |
+| TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS (regression-retested 2026-12-09) |
+| TC-HLP-537 | Migration data-integrity | PASS (regression-retested 2026-12-09) |
 | TC-HLP-538 | Service plan dialog — package pre-fill / blank-submission success | FAIL (BUG-HLP-080, open) |
 | TC-HLP-539 | Service plan dialog — validation error handling | FAIL (BUG-HLP-081, open) |
 

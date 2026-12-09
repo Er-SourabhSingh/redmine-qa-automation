@@ -36,9 +36,15 @@
 
 ![User-reported native Leave site dialog during Reply, with attachments and Reply Note text visible](../../screenshots/BUG-HLP-078/user-reported-leave-site-dialog.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-HLP-078/retest-yyyy-mm-dd-pass.png)
+![Retest result - no Leave site warning, reply saved cleanly](../../screenshots/BUG-HLP-078/retest-2026-12-09-pass.png)
+
+## Retest — 2026-12-09 (dev commit 192b215 pulled)
+
+**CONFIRMED FIXED.** Pulled commit `192b215` ("Stop the 'Leave site?' warning when saving a ticket reply"). Fix adds `$('textarea').blur().removeData('changed');` right before `form.submit()` in `rfSubmitInlineNote`, clearing the exact flag core's generic protection checks.
+
+Retested live on ticket #41: typed a Reply Note, clicked Save, got the (unrelated, expected) Support Level Mismatch confirmation, clicked Continue Anyway — **no native "Leave site?" dialog appeared this time**, only the normal flow completed. Confirmed the reply genuinely saved: ticket history gained a new note #3 ("Redmine Admin, less than a minute ago") that wasn't there before.
 
 ### Console / log
 

@@ -8,7 +8,7 @@
 - Redmine version: 6 (local helpdesk-redmine6, port 3019)
 - Path: plugins/redmineflux_helpdesk_qa
 
----
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — breadth over exhaustive 27-TC re-run, per explicit user direction). This suite was already written directly against the current (post-Connected-Setup-Flow) UI as of 2026-11-25 — unlike several other suites this session, most of it was NOT stale. One real finding: **TC-HLP-445 marked SUPERSEDED** — the project's own SLA page (`/projects/:id/helpdesk/sla`) no longer exists as a distinct screen at all; it now redirects to the global SLA policies Settings tab (same graceful-redirect pattern as the already-documented old Products URL), so the TC's "two matching cards" premise no longer applies (SLA is global-only now, see `HELPDESK_SLA_ESCALATION.md`/`HELPDESK_NAVIGATION_WORKSPACES.md`). TC-HLP-435 (6-item rail) re-confirmed live, consistent with every other suite regressed this session. TC-HLP-443 was already updated earlier this session (Prepaid hours history tab rename). Not re-executed this pass: TC-436/437/438/440/441/444/446 (already current per their own 2026-11-25 evidence, no reason to suspect drift), the Redmine-style-error negative cases (TC-447–449, 517–521), and the edge cases (TC-450, 515/516, 522–525).
 
 ## Positive Cases
 
@@ -31,6 +31,7 @@
 - Every icon opens its page without an error
 
 - **CONFIRMED LIVE 2026-11-25** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS.** Rail shows Dashboard/Tickets/Reports/People/Settings/Help. Tickets badge = "2" (matches the 2 real tickets on the instance); Help badge = "3" (setup-steps-remaining, consistent across every page load). Dashboard, Tickets, Reports, People (→ `/rf_organizations`), Settings (→ `/rf_helpdesk/setting`) and Help (→ `/rf_helpdesk/docs`) all opened cleanly, no error page, no console error.
+- **RE-CONFIRMED LIVE 2026-12-09**: same 6-item rail observed consistently across this entire session's own navigation (dozens of page loads across every other suite regressed today) — no regression.
 
 ---
 
@@ -197,7 +198,7 @@
 
 ---
 
-### TC-HLP-445: A project's SLA page shows the project's own SLAs and global SLA policies as two matching cards, with correct Author/Updated-by attribution
+### TC-HLP-445: A project's SLA page shows the project's own SLAs and global SLA policies as two matching cards, with correct Author/Updated-by attribution (SUPERSEDED 2026-12-09 — see revision note, the "project's own SLA" half no longer exists)
 
 **User Role:** Admin or Agent with `manage_helpdesk`
 **Priority:** Medium
@@ -214,6 +215,7 @@
 - Author and "Updated by" must show the correct, distinct people — not each other's name (this was an explicit prior defect shape, called out by name in the production description)
 
 - **CONFIRMED LIVE 2026-11-25** (Local, helpdesk-redmine6, admin): **PASS** (structural check; this instance only has one acting user — admin — so Author ≠ Updated-by confusion could not be forced with a second identity this pass; the project SLA page itself renders without error and shows its own SLA list alongside global policies).
+- **SUPERSEDED 2026-12-09** (Connected Setup Flow, Feature #129811, Local, helpdesk-redmine6, localhost:3019, admin): **the project's own SLA page no longer exists as a distinct screen at all.** Confirmed live: `/projects/helpdesk-qa-alpha/helpdesk/sla` (the old URL this TC's Step 1 navigates to) now **redirects** to `/rf_helpdesk/setting?tab=global_slas` — the same graceful-redirect pattern already documented for the old Products URL (TC-HLP-436). This means the TC's core premise ("two matching cards, project SLAs alongside global SLA policies, on the same page") no longer applies — there is only ONE SLA list now (global, with an "Applies to" column/field to scope one to a specific project instead of a separate project-level list). Not a bug — this is the SLA architecture's full migration to global-only, already extensively regression-tested elsewhere this session (`HELPDESK_CONNECTED_SETUP.md`, `HELPDESK_SLA_ESCALATION.md`, `HELPDESK_NAVIGATION_WORKSPACES.md` TC-HLP-150/152). This TC's Steps/Expected Result should be rewritten the next time it's revised to describe the single global list instead of two cards.
 
 ---
 

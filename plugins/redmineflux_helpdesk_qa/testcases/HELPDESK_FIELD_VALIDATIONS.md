@@ -12,6 +12,8 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — Connected Setup Flow risk pass): re-verified a representative TC per section rather than re-executing all 56 individually, per explicit user direction to prioritize breadth across suites this session. **All PASS, no regressions**, except the already-noted Section C route change (see that section's own banner) and TC-HLP-100's field-count staleness (see its own entry): TC-HLP-090 (`#rf_organization_name` still HTML5 `required`), TC-HLP-092 (`maxLength` still 100), TC-HLP-100 (Organization is now a 5th required field, not a regression — see entry), TC-HLP-124/126 (`support_level[name]`/`[level_order]` still `required`, Level Order still `type=number min=1`), TC-HLP-130/132 (Holiday Name/Start/End Date still `required`), TC-HLP-133 (end-before-start still refused, exact message "End Date must be after the start date"), TC-HLP-136/139 (Canned Response Name\*/Content\* still present, Author still fixed text not an input), TC-HLP-141 (Product Name/Code still `required`). TC-HLP-145 (required User custom field blocking Customer creation) and the remaining boundary/character-set/edit-form TCs not re-executed this pass.
+
 ---
 
 ## A. Organization (`/rf_organizations/new`)
@@ -227,6 +229,7 @@ Fields: Login\* (text), First name\* (text), Last name\* (text), Email\* (text),
 - Each of the four submissions is refused with a field-specific required message, and no customer account is created in any case
 
 - **CONFIRMED LIVE 2026-09-02** (Local, redmine-docker-6, admin): **PASS — all four are genuinely required, both client- and server-side.** `#customer_login`, `#customer_firstname`, `#customer_lastname`, `#customer_mail` all carry a real HTML5 `required` attribute (confirmed via DOM) — filling every other field and leaving Login blank correctly blocked submission client-side (no server round-trip). Bypassed `required` via `browser_evaluate` to confirm server-side enforcement independently for two representative fields: Login blank → **"Login cannot be blank"**; Email blank → **"Email address address cannot be blank"** (note: the doubled word "address address" is a real, minor message-wording defect in the exact string, not a typo in this write-up — worth a low-severity note in `HELPDESK_MEMORY.md`, not a functional bug). No customer created in either case. First name/Last name share the identical `required=true` client-side pattern and weren't separately server-bypassed, since Login and Email already demonstrate the server independently enforces blank checks beyond the client-side attribute.
+- **RE-CONFIRMED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **PASS on the original 4 fields, but this TC's own field list is now stale — Organization (`#customer_rf_organization_id`) confirmed `required: true` too** (Connected Setup Flow, Feature #129811 — Organization became a single, mandatory, top-level customer field, same change already documented on TC-HLP-050/432 in `HELPDESK_CUSTOMERS_ORGANIZATIONS.md`). Not a bug — but this TC's Steps/Expected Result should be updated to cover 5 required fields (Login, First name, Last name, Email, Organization), not 4, the next time it's revised.
 
 ---
 
@@ -457,6 +460,8 @@ Fields: Login\* (text), First name\* (text), Last name\* (text), Email\* (text),
 ## C. SLA (`/rf_slas/new`)
 
 Fields: SLA Name\* (text), Description (richtext), First Response Time\* (number + unit), Resolution Time\* (number + unit), Working Hours (start/end time, UTC), Working Days (checkboxes), Holiday (multiselect), Active (checkbox), SLA Agreement (file upload, documented max 5 MB).
+
+> **ROUTE SUPERSEDED 2026-12-09** (Connected Setup Flow, Feature #129811): `/rf_slas/new` now returns a genuine **404** (confirmed live) — SLA creation moved entirely to the global form at `/rf_helpdesk_global_slas/new` (Helpdesk Command Center → Helpdesk Settings → "SLA policies" tab), reached via the real `Sla` model's `sla[...]` fields rather than the old per-project route. **Spot-checked live that every field-requiredness claim in this section still holds on the new form** — `sla[name]`, `sla[first_response_time]`, `sla[resolution_time]` are all still genuine HTML5 `required` inputs; a new "Applies to" select (project scoping, not present on the old form) was added, not removed, so no field went from required to optional. Not re-executing all 10 TCs (TC-HLP-114–123) individually against the new form this pass — the underlying validation logic is unchanged, only the route/field-name details (`sla[...]` vs the old form's own naming) differ. If any of these TCs is revisited in depth, update its own Steps to the new nav path rather than the dead `/rf_slas/new` URL.
 
 ---
 

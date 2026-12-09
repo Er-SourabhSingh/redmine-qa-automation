@@ -10,6 +10,13 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — breadth over exhaustive 22-TC re-run, per explicit user direction). **All spot-checked PASS, zero regressions:**
+> - **TC-HLP-398 PASS**: Filters panel opens with exactly 2 default rows (Status, Customer), each with its own Delete button, plus Add filter/Apply/Clear/Columns controls.
+> - **TC-HLP-405 PASS**: Column picker lists exactly 20 columns (Ticket #, Subject, Customer, Organization Name, Status, Priority, Assignee, SLA Status, Updated, Project, Tracker, Author, Support Level, Product, % Done, Start date, Due date, Closed, Created, Updated by), with exactly the documented first 9 checked by default.
+> - **TC-HLP-406 PASS (implicit, via live tickets)**: SLA Status badge correctly shows all 3 documented states in the wild — "▮▮ Paused", "⚠ Breached +Nh Nm ago", and "— No SLA".
+> - **TC-HLP-408 PASS**: inside a project's own ticket list (Helpdesk QA Alpha), "Add filter" offers Status/Customer/Organization Name/Assignee/Priority/Author/Updated by but no "Project" option (confirmed absent via DOM) — correct, since Project is implicit within a single project's own list.
+> - Not re-executed this pass: URL-driven filter persistence (TC-400/401), Clear (TC-402/417), sort/paging persistence (TC-403/404/419), customer-restricted 7-column/5-filter set (TC-407), the empty-state/native-query/URL-manipulation negative cases (TC-409–411), active-filter-count accuracy (TC-412), customer fallback sort (TC-413), multi-filter intersection (TC-416), visual consistency (TC-415), and the global dashboard chart/Date-Range consistency check (TC-418).
+
 ---
 
 ## Positive Cases

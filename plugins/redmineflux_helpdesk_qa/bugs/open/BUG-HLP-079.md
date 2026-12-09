@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-HLP-079
-- Production Redmine Issue ID: <!-- filled after report_defect is approved and executed -->
+- Production Redmine Issue ID: #131237
 - Title: BUG-HLP-079: Opening a second ticket-list filter dropdown does not close an already-open one — both overlap on screen
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_helpdesk

@@ -43,6 +43,14 @@
 - Source: `assets/javascripts/multi-select-dropdown.js` — `input.addEventListener('click', (e) => { e.stopPropagation(); this.toggleDropdown(); })` (~line 146) stops the click from reaching the `document`-level "close on outside click" listener (~line 181-186) that every *other* already-open `MultiSelectDropdown` instance relies on to close itself.
 - Live repro: Helpdesk QA Alpha ticket list, Filters panel, Customer dropdown opened first, then Status dropdown opened without closing Customer's — both remained visibly open and overlapping.
 
+## Retest — 2026-12-09
+
+- **Result: FIXED.** Dev fixed and pushed to `development` branch, commit `13475d0` (per production issue #131237 journal). User pulled `development` (192b215 → 6990d9b) on the host (`C:\helpdesk-redmine\plugins\redmineflux_helpdesk`, bind-mounted into the container), container restarted, retested live via Playwright MCP against `helpdesk-redmine6` (localhost:3019), admin role.
+- Repro steps followed exactly as in "Steps to reproduce" above: opened Filters panel on Helpdesk QA Alpha's ticket list, clicked Customer filter input (its dropdown opened, confirmed via DOM — 12 customer checkbox items rendered), then without closing it clicked the Status filter input.
+- **Observed**: opening the Status dropdown immediately closed the Customer dropdown — only the Status dropdown's checklist (Any open status / Any closed status / New / In Progress / Resolved / Feedback / Closed / Rejected / Waiting for Customer Response) remained in the accessibility tree; the Customer checklist was completely gone, no overlap.
+- Also verified clicking outside (on the "Helpdesk Tickets" heading) closes the Status dropdown too — zero dropdown checklists remained visible afterward.
+- Matches the dev's own "For QA" expectation verbatim. No regression observed elsewhere in the Filters panel.
+
 ## Duplicate check
 
 - Duplicate found: No

@@ -48,6 +48,14 @@
 - Source: `app/views/rf_organizations/_contract_modal.html.erb:32` (`form_tag rf_helpdesk_prepaid_contract_path, method: :post`); `app/controllers/rf_helpdesk_prepaid_support_hours_controller.rb` `contract` action — on any validation failure, sets `flash[:error]` and does `redirect_to return_path` (full page redirect), never re-renders the modal with the submitted values.
 - Live repro: org "test2" (id 8), package "test" selected, Hours = -99999, Comment left blank — page reloaded, banner "Comment cannot be blank" shown at page top, modal closed, all fields cleared.
 
+## Retest — 2026-12-09
+
+- **Result: FIXED.** Dev fixed and pushed to `development` branch, commit `13475d0` (per production issue #131241 journal). Same pull/restart as BUG-HLP-079/080; retested live via Playwright MCP against `helpdesk-redmine6` (localhost:3019), admin role.
+- Org "Automation No-Service-Plan Org" (id 26) → Add service plan → selected package "Standard Support" (auto-filled Hours=50, Comment="Standard hours of Standard Support" per BUG-HLP-080's own fix) → manually overwrote Hours to add with `-99999` → clicked **Save service plan**.
+- **Observed**: page URL stayed on `/rf_organizations/26?tab=contracts` (no full-page redirect/reload). The dialog stayed open with an inline `alert` box rendered **inside the dialog**, above the form fields, reading: *"Hour cannot be subtracted: reducing by 99999.0h would make the budget negative (current approved: 0.0h)"*.
+- **All dialog state was preserved** after the refused save: Project, Support Package ("Standard Support"), "When hours run out", Hours to add (still showed the submitted `-99999`), and Comment (still showed "Standard hours of Standard Support") — nothing was cleared or reset.
+- Matches the dev's own fix description verbatim — no full-page reload, inline red box inside the dialog, state preserved. Cancelled the dialog afterward without saving (no fixture pollution).
+
 ## Duplicate check
 
 - Duplicate found: No

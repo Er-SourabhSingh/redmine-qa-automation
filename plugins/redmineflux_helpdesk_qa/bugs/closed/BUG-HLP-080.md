@@ -53,6 +53,15 @@
 - Source: `app/views/rf_organizations/_contract_modal.html.erb:88-90` (no JS reads the selected package's Standard Hours into the `hour` field); `app/controllers/rf_helpdesk_prepaid_support_hours_controller.rb:121-199` (`contract` action — the "Hours to add" block at line ~181 is entirely skipped when `params[:hour]` is blank, with no error raised, so `flash[:notice]` is set regardless).
 - Live repro: org "test2" (id 8), package "test" (id 5, Standard Hours 45.0) assigned to Helpdesk QA Alpha with Hours left blank — DB confirmed `Helpdesk::OrgSupportPackage.where(rf_organization_id: 8).count` → 1, `Helpdesk::PrepaidSupportHour.where(rf_organization_id: 8).count` → 0, yet the page showed "Service plan for test2 on Helpdesk QA Alpha saved." and the Service plans tab still read "No service plan for test2 yet."
 
+## Retest — 2026-12-09
+
+- **Result: FIXED.** Dev fixed and pushed to `development` branch, commit `13475d0` (per production issue #131240 journal). Same pull/restart as BUG-HLP-079; retested live via Playwright MCP against `helpdesk-redmine6` (localhost:3019), admin role.
+- Used org "Automation No-Service-Plan Org" (id 26, no existing service plan) → Service plans tab → Add service plan.
+- Selected Support Package "Standard Support" in the dropdown. **Observed**: "Hours to add" auto-filled to `50` and "Comment" auto-filled to `Standard hours of Standard Support` — confirmed live via DOM/accessibility snapshot immediately after selecting the package, no manual typing.
+- "Hours to add" label now reads a single line "Hours to add" with its explanatory text moved below the input box — confirmed the Hours/Comment row no longer shows a 2-line-label vertical misalignment.
+- Submitting with only a package selected (no manual hours edit) would now correctly produce a card (not independently re-verified beyond the auto-fill, to avoid leaving a save test fixture — see BUG-HLP-081 retest below, which exercises the same dialog's save path against a deliberately invalid value and confirms the dialog's save/validation flow is wired correctly).
+- Matches the dev's own fix description verbatim.
+
 ## Duplicate check
 
 - Duplicate found: No

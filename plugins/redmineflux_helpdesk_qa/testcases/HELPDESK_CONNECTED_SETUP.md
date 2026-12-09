@@ -238,6 +238,44 @@
 
 ---
 
+### TC-HLP-538: Service Plan dialog — Support Package selection pre-fills Hours, and a submission with nothing filled in is not accepted as a success
+
+**User Role:** Admin
+**Priority:** Medium
+**Precondition:** A Support Package exists with a non-zero Standard Hours value (e.g. package "test", Standard Hours = 45.0).
+
+**Steps:**
+1. Open an organization's Service plans tab, click "Add service plan".
+2. Select a Support Package that has a configured Standard Hours value; observe "Hours to add".
+3. Leave Hours/Comment blank, set Support Package to "-- No package --", uncheck every Billable Activity, and click "Save service plan".
+4. Observe the flash message and the Service plans tab afterward.
+
+**Expected Result:**
+- Selecting a package with a configured Standard Hours value pre-fills "Hours to add" with that value (or the dialog clearly states it must still be entered manually).
+- A submission with nothing meaningfully configured (no package, no activities, no hours) is not reported as a success, and/or does not leave a misleading "saved" message when no service plan card actually results.
+
+- **CONFIRMED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **FAIL — filed as BUG-HLP-080.** "Hours to add" never pre-fills from the selected package's Standard Hours (confirmed with package "test", Standard Hours 45.0 — field stayed blank). Saving with Hours left blank shows "Service plan ... saved." with no card appearing. Saving with literally nothing filled in (no package, no activities, no hours, no comment) still shows the identical "saved" message — no required-field validation gate on this form at all. Also confirmed in the same dialog: the "Hours to add"/"Comment" two-column row is vertically misaligned (Hours label wraps to 2 lines, pushing its input down relative to Comment's single-line label). All three findings folded into BUG-HLP-080 (production #131240).
+
+---
+
+### TC-HLP-539: Service Plan dialog — a validation error is shown inline in the dialog, not as a full-page reload that discards entered state
+
+**User Role:** Admin
+**Priority:** Medium
+**Precondition:** An organization with at least one Support Package configured.
+
+**Steps:**
+1. Open an organization's Service plans tab, click "Add service plan".
+2. Select a Support Package, check a billable activity, enter an invalid "Hours to add" (e.g. a large negative value), and leave Comment blank.
+3. Click "Save service plan".
+
+**Expected Result:**
+- The resulting validation error appears inline inside the still-open dialog, without a full page reload and without losing the package/activities/hours/comment already entered.
+
+- **CONFIRMED LIVE 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin): **FAIL — filed as BUG-HLP-081.** The whole page reloads (full-page POST via `form_tag`, not AJAX) and the error ("Comment cannot be blank") renders as a page-top flash banner, not inside the modal. The modal itself is gone after the reload — every previously-entered field is lost. Same architectural root cause as the already-fixed BUG-HLP-078 (a plugin-authored full-page form submit instead of AJAX), but on this separate, still-broken dialog. Reported to production as #131241.
+
+---
+
 ## Evidence Map
 
 | TC ID | Area | Status |
@@ -253,6 +291,8 @@
 | TC-HLP-535 | Ticket SLA/level inheritance | PASS |
 | TC-HLP-536 | Permission-scoped Edit button (f4c88a6) | PASS |
 | TC-HLP-537 | Migration data-integrity | PASS |
+| TC-HLP-538 | Service plan dialog — package pre-fill / blank-submission success | FAIL (BUG-HLP-080, open) |
+| TC-HLP-539 | Service plan dialog — validation error handling | FAIL (BUG-HLP-081, open) |
 
 **Bugs found this suite — ALL 4 CLOSED as of 2026-11-30, `bugs/open/` is now EMPTY**:
 - BUG-HLP-074 (no UI path to create an org's first-ever service plan) — confirmed fixed after dev pulled commit `594244b`, production #129834 synced Done/100%.

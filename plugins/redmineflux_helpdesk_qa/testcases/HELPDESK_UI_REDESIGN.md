@@ -165,9 +165,9 @@
 **Priority:** Medium
 **Precondition:** An organization with at least one prepaid-hours entry.
 
-**Steps:**
-1. Open an Organization → Prepaid Support Hours
-2. Switch between Budget history and Hours ledger
+**Steps (current UI, updated 2026-12-09 per Feature #129811):**
+1. Open an Organization → **Prepaid hours history** tab (previously named "Prepaid Support Hours"; `?tab=history`, not `?tab=prepaid_support_hours`)
+2. Switch between **Budget history** (`?tab=history`) and **Hours ledger** (`?tab=history&view=ledger`) — now two links inside the same tab's card, not a separate "Ledger" link per Dashboard project row
 3. From the Dashboard's own Prepaid Support Hours table, click a project's "Ledger" link
 
 **Expected Result:**
@@ -175,6 +175,7 @@
 - The dashboard's "Ledger" link opens straight to that project's own ledger
 
 - **CONFIRMED LIVE 2026-11-25** (Local, helpdesk-redmine6, admin): **PASS** (structural check via the dashboard entry point). Dashboard's Prepaid Support Hours table "Ledger" link for Helpdesk QA Alpha / Alpha Minimal Fields Test Org resolves to `/rf_organizations/1?tab=prepaid_support_hours` — a tab query param on the organization's own page, consistent with "two tabs of one card" rather than a separate route.
+- **NAVIGATION UPDATED 2026-12-09 (Feature #129811, Connected setup flow).** Re-checked live on org 8: the tab is now named **"Prepaid hours history"** in the nav (4th of 4 org tabs — Overview/Customers/Service plans/Prepaid hours history), URL param renamed to `?tab=history`; within it, "Budget history" (`?tab=history`) and "Hours ledger" (`?tab=history&view=ledger`) are still two links inside the same card, confirming this TC's core claim still holds — only the tab's own name/param changed, not the two-tabs-in-one-card structure. The Dashboard "Ledger" link behavior was not re-verified this session.
 
 ---
 

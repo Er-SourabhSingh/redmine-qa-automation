@@ -12,6 +12,22 @@
 
 ---
 
+## UI migration note (2026-12-09, per Feature #129811 "Connected setup flow")
+
+> **The dialog/navigation referenced in this suite's older `Steps:` sections (TC-HLP-188 through TC-HLP-434, written 2026-08/09/10) is superseded.** Feature #129811 merged three previously-separate controls into **one** dialog:
+>
+> | Old (as written below) | New (current UI) |
+> |---|---|
+> | Organization → **"Prepaid Support Hours" tab** → **"Add / top up hours"** modal | Organization → **"Service plans" tab** → **"Add service plan"** / **"Edit service plan"** dialog |
+> | Modal's **"Package"** number field | Dialog's **"Hours to add (optional, minus to reduce)"** field |
+> | Separate inline **per-project-row "run-out mode" dropdown** (`select[name="mode"]`) outside the modal | Dialog's own **"When hours run out"** field (same 3 options: No limit / Hard — stop work / Soft — allow overage) |
+> | Separate **"Deduction rules → Configure"** dialog (Billable activities checklist + Minimum time per ticket) | Same fields, now inside the **same** "Add/Edit service plan" dialog |
+> | **Support Package** dropdown (optional label on a top-up) | **Support Package** dropdown (now the organizing entity of the "service plan" itself, still in the same dialog) |
+>
+> The underlying business rules verified below (budget arithmetic, Hard/Soft/No-limit enforcement, per-project scoping, audit trail, channel parity) are **not known to have changed** and remain valid evidence — only the field locations/navigation changed. `Steps:` sections below have been updated in place to reflect the current dialog; `Expected Result`/evidence paragraphs are left exactly as originally recorded. The currently-confirmed happy-path behavior of the merged dialog itself (pre-fill, Project/Package/mode/Billable-activities/Hours/Comment fields together, Save/Edit flow) is the subject of `HELPDESK_CONNECTED_SETUP.md` TC-HLP-531–533, and that file's **Negative Cases** section now also covers the dialog's own validation/feedback gaps (BUG-HLP-080/081) found 2026-12-09.
+
+---
+
 ## Positive Cases
 
 ---
@@ -22,10 +38,10 @@
 **Priority:** High
 **Precondition:** An organization with no existing prepaid budget on a given project.
 
-**Steps:**
-1. Helpdesk › Organizations › [organization] › Prepaid Support Hours › Add / top up hours
-2. Project: pick the target project; Package: `40`; Comment: `Initial purchase`
-3. Save
+**Steps (current UI):**
+1. Helpdesk › Organizations › [organization] › Service plans tab › Add service plan
+2. Project: pick the target project; Hours to add: `40`; Comment: `Initial purchase`
+3. Save service plan
 
 **Expected Result:**
 - Approved total becomes 40 hours
@@ -40,8 +56,8 @@
 **Priority:** High
 **Precondition:** Budget currently at 40 hours Approved (TC-HLP-188).
 
-**Steps:**
-1. Add / top up hours: Package `20`, Comment `Top-up`, Save
+**Steps (current UI):**
+1. Service plans tab → Edit service plan for the project → Hours to add `20`, Comment `Top-up`, Save
 
 **Expected Result:**
 - Approved total becomes **60** (40 + 20) — the number entered is a change, not a new total
@@ -56,8 +72,8 @@
 **Priority:** Medium
 **Precondition:** Budget currently at 60 hours Approved (TC-HLP-189).
 
-**Steps:**
-1. Add / top up hours: Package `-5`, Comment `Correction — over-invoiced`, Save
+**Steps (current UI):**
+1. Service plans tab → Edit service plan for the project → Hours to add `-5`, Comment `Correction — over-invoiced`, Save
 
 **Expected Result:**
 - Approved total becomes **35** (60 − 5)
@@ -212,8 +228,8 @@
 **Priority:** Medium
 **Precondition:** Budget currently at 35 h Approved.
 
-**Steps:**
-1. Attempt Add / top up hours with Package `-40`, Comment `Test`, Save
+**Steps (current UI):**
+1. Service plans tab → Edit service plan → attempt Hours to add `-40`, Comment `Test`, Save
 
 **Expected Result:**
 - The change is refused with a message naming the current total (35 h)
@@ -229,13 +245,14 @@
 **Priority:** Medium
 **Precondition:** None.
 
-**Steps:**
-1. Add / top up hours: enter a Package value, leave Comment blank, attempt Save
+**Steps (current UI):**
+1. Service plans tab → Add/Edit service plan: enter a Hours to add value, leave Comment blank, attempt Save
 
 **Expected Result:**
 - Save is refused — Comment is required as the audit trail
 
 - **CONFIRMED LIVE 2026-09-03** (Local, redmine-docker-6, admin): **PASS.** Entered Hours `1`, left Comment blank, clicked Save. The dialog stayed open and the submission never reached the server — confirmed via the Comment field's own DOM state: `required: true`, `checkValidity(): false`, `validationMessage: "Please fill out this field."` — this is native HTML5 `required`-attribute validation blocking the request client-side, not a server-side rejection message. Refusal is real and working, just enforced one layer earlier than a server round-trip.
+- **NEEDS RE-VERIFY against the new merged dialog (2026-12-09).** BUG-HLP-081 (`HELPDESK_CONNECTED_SETUP.md`, new Negative Cases) found that in the current "Add/Edit service plan" dialog, a Hours+blank-Comment submission is no longer blocked client-side by native HTML5 `required` — it now reaches the server, which refuses it with "Comment cannot be blank", but **via a full-page reload that destroys the entire dialog's state** (not the clean in-dialog client-side block this TC originally confirmed). The refusal itself (this TC's core claim) likely still holds, but the *mechanism* regressed from a same-page HTML5 block to a broken full-page round-trip — re-run this TC against the current dialog and fold the result into BUG-HLP-081 rather than re-opening a separate finding, since it's the same root cause already filed there. Also note BUG-HLP-080: when Hours itself is left blank (not just Comment), Comment is NOT required at all and the dialog reports a false "saved" success — see that bug for the distinct gap.
 
 ---
 
@@ -406,8 +423,8 @@
 **Priority:** Medium
 **Precondition:** Two Support Packages exist — one Active, one deactivated (TC-HLP-209).
 
-**Steps:**
-1. Open an organization's Prepaid Support Hours → Add / top up hours dialog
+**Steps (current UI):**
+1. Open an organization's Service plans tab → Add/Edit service plan dialog
 2. Check the Support Package dropdown's offered options
 
 **Expected Result:**
@@ -423,8 +440,8 @@
 **Priority:** Medium
 **Precondition:** An Active Support Package exists.
 
-**Steps:**
-1. Add / top up hours, selecting the Support Package from its dropdown this time (not "-- No package --")
+**Steps (current UI):**
+1. Add/Edit service plan, selecting the Support Package from its dropdown this time (not "-- No package --")
 2. Check the resulting Budget change history entry
 
 **Expected Result:**
@@ -514,9 +531,9 @@
 **Priority:** Low
 **Precondition:** None.
 
-**Steps:**
-1. Open Add/top-up hours, fill Hours and Comment, leave Support Package as "-- No package --"
-2. Save
+**Steps (current UI):**
+1. Open Add/Edit service plan, fill Hours to add and Comment, leave Support Package as "-- No package --"
+2. Save service plan
 
 **Expected Result:**
 - Confirms Support Package is genuinely optional on a top-up — the resulting Budget change history row shows "None" for Support Package, no validation error blocks the save
@@ -645,8 +662,8 @@
 **User Role:** Agent without `manage_prepaid_support_hours` (e.g. `luna.blossom`)
 **Priority:** High
 
-**Steps:**
-1. As a user lacking `manage_prepaid_support_hours`, check whether the Add/top-up hours control and the "When hours run out" dropdown are visible/enabled anywhere reachable
+**Steps (current UI):**
+1. As a user lacking `manage_prepaid_support_hours`, check whether the "Add service plan" control and the dialog's "When hours run out" field are visible/enabled anywhere reachable
 2. Attempt the underlying action directly (e.g. by URL) regardless of UI visibility
 
 **Expected Result:**
@@ -678,8 +695,8 @@
 **Priority:** Medium
 **Precondition:** None.
 
-**Steps:**
-1. Open the Add/top-up hours dialog in two separate browser tabs for the same organization/project, both loaded against the same starting balance
+**Steps (current UI):**
+1. Open the Add/Edit service plan dialog in two separate browser tabs for the same organization/project, both loaded against the same starting balance
 2. Submit tab 1's top-up
 3. Without refreshing tab 2 first, submit tab 2's top-up as well
 
@@ -700,8 +717,8 @@
 **Priority:** Low
 **Precondition:** A budget with a known positive Approved total.
 
-**Steps:**
-1. Add / top up hours with a negative Hours value that brings Approved to exactly `0.00`
+**Steps (current UI):**
+1. Add/Edit service plan with a negative Hours to add value that brings Approved to exactly `0.00`
 2. Save, then view the organization's prepaid hours summary
 
 **Expected Result:**
@@ -788,8 +805,8 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, admin): **PASS.** Created a 
 **Priority:** Low
 **Precondition:** None.
 
-**Steps:**
-1. Open the Add/top-up hours dialog in two separate browser tabs for the same organization/project, both loaded against the same starting balance
+**Steps (current UI):**
+1. Open the Add/Edit service plan dialog in two separate browser tabs for the same organization/project, both loaded against the same starting balance
 2. Tab 1: submit a **positive** change (e.g. `+3`)
 3. Tab 2 (never reloaded before its own submit): submit a **negative** change (e.g. `-2`)
 
@@ -830,7 +847,7 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, admin + `luna.blossom`, tick
 **Steps:**
 1. Set/confirm the run-out mode
 2. Reload the organization's page (a genuine new request, not just re-reading in-memory state)
-3. Log out, log back in, and reopen the same organization's Prepaid Support Hours tab
+3. Log out, log back in, and reopen the same organization's Service plans tab
 
 **Expected Result:**
 - The mode reads back identically after both the reload and the fresh login — this is a genuine server-persisted setting, not a session-only or client-side-only value
@@ -1137,9 +1154,9 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, `luna.blossom`, ticket #46 /
 **Priority:** High
 **Precondition:** An organization linked (via `RfProjectCustomer`) to at least two helpdesk-enabled projects — e.g. "Alpha Minimal Fields Test Org" (org id 8), linked to both Helpdesk QA Alpha and Helpdesk QA Beta (confirmed via the "Budget by project" table listing both, each with its own Ledger link).
 
-**Steps:**
-1. Open the organization's Prepaid Support Hours tab
-2. Click **Add / top up hours**
+**Steps (current UI):**
+1. Open the organization's Service plans tab
+2. Click **Add service plan**
 3. Inspect every option offered in the **Project** dropdown
 
 **Expected Result:**
@@ -1173,9 +1190,9 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, `luna.blossom`, ticket #46 /
 **Priority:** High
 **Precondition:** An organization with at least one budgeted project (e.g. org 8 / Helpdesk QA Alpha).
 
-**Steps:**
-1. On the organization's Prepaid Support Hours tab, click **Configure** under the "Deduction rules" column for a project row
-2. Inspect the dialog's contents
+**Steps (current UI):**
+1. On the organization's Service plans tab, open **Add service plan**/**Edit service plan** for a project row
+2. Inspect the dialog's "Billable activities" and "Minimum time per ticket" contents (now inside the same dialog, not a separate "Configure" dialog)
 
 **Expected Result:**
 - Per HD-5 spec: a "Billable activities" checklist of every `TimeEntryActivity` on the instance, a "Minimum time per ticket (minutes)" numeric field, and explanatory copy matching the spec's documented text.
@@ -1210,8 +1227,8 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, `luna.blossom`, ticket #46 /
 **Priority:** High
 **Precondition:** An organization with a mix of top-up/reduction history (admin-made) and deduction history (real time entries logged against its tickets) — org 8 qualifies (51 total rows across both kinds).
 
-**Steps:**
-1. Open the organization's Prepaid Support Hours tab
+**Steps (current UI):**
+1. Open the organization's Prepaid hours history tab
 2. Inspect the "Budget history" section's table and its "Export as CSV" link
 
 **Expected Result:**
@@ -1245,9 +1262,9 @@ CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, `luna.blossom`, ticket #46 /
 **Priority:** Medium
 **Precondition:** An organization with a budget on a project, and a customer of that organization with access to the same project (e.g. org 8 / Helpdesk QA Alpha / `delta.customer`); at least two Active Support Packages exist.
 
-**Steps:**
-1. Add / top up hours on the project selecting Support Package A, Save
-2. Add / top up hours on the same project selecting a different Support Package B, Save
+**Steps (current UI):**
+1. Add/Edit service plan on the project selecting Support Package A, Save
+2. Add/Edit service plan on the same project selecting a different Support Package B, Save
 3. Check the Budget by project row and Budget history for which package is in force
 4. Check the Support Package on the customer's own row for the same project
 

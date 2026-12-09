@@ -145,16 +145,17 @@ CONFIRMED LIVE 2026-09-07 (Local, `luna.blossom` — role Agent, `view_helpdesk`
 **Priority:** High
 **Precondition:** An organization with a prepaid budget on a project.
 
-**Steps:**
+**Steps (current UI):**
 1. Access/open the Organization page.
-2. View the prepaid-hours information (Approved/Used/Remaining, run-out mode).
-3. Attempt to add/top up or otherwise modify prepaid hours.
-4. Attempt to change the "When hours run out" mode.
+2. View the prepaid-hours information (Approved/Used/Remaining, run-out mode) — now under the "Service plans" / "Prepaid hours history" tabs.
+3. Attempt to add/top up or otherwise modify prepaid hours via "Add service plan" / "Edit service plan".
+4. Attempt to change the "When hours run out" field inside that same dialog.
 
 **Expected Result:**
 - The Organization page opens normally, and the prepaid-hours figures (Approved/Used/Remaining) are visible — `manage_helpdesk` alone is sufficient for **access and viewing**.
-- The "Add / top up hours" control and any other prepaid-hours modification control are unavailable (hidden), or the corresponding action is rejected if attempted — **modification** requires `manage_prepaid_support_hours` in addition, and this role doesn't have it.
+- The "Add service plan" control and any other prepaid-hours modification control are unavailable (hidden), or the corresponding action is rejected if attempted — **modification** requires `manage_prepaid_support_hours` in addition, and this role doesn't have it.
 - Changing the "When hours run out" mode is also blocked (rendered as plain, non-editable text, not a live control).
+- **NEEDS RE-VERIFY (2026-12-09):** confirm this permission gating still holds against the current merged "Add/Edit service plan" dialog — not re-tested this session.
 - This confirms `manage_prepaid_support_hours` is the permission that controls actual modification of prepaid hours, layered on top of `manage_helpdesk`'s access grant — not a replacement for it. (See TC-HLP-168 for the symmetric positive case, and the permission-model note there for the full clarified relationship between these two permissions.)
 
 CONFIRMED LIVE 2026-09-07 (Local, redmine-docker-6, `manage.helpdesk.test` — `view_helpdesk`+`manage_helpdesk` granted, `manage_prepaid_support_hours` explicitly not granted): **PASS on all four steps.** Organization page opened normally, no refusal. Reached and viewed the organization's Prepaid Support Hours tab — Approved/Used/Remaining figures all visible (viewing is correctly gated on `manage_helpdesk` alone, per the controller's own design, matching this TC's Expected Result). But: **no "Add / top up hours" link exists anywhere on the page** (the "Budget by project" section header shows only the heading, no action control), and the "When hours run out" column for the project row renders as plain text **"—"**, not an editable dropdown (contrast with TC-HLP-168's identical row, shown to a `manage_prepaid_support_hours`-holding session, which renders a real `<select>`). Both modification controls are genuinely absent, not just disabled-and-clickable — access/view works, modification is fully and correctly blocked. This is the intended, by-design permission boundary — `manage_prepaid_support_hours` is confirmed as the permission that controls actual modification, additive to `manage_helpdesk`'s access grant.

@@ -8,6 +8,10 @@
 - Redmine version: (fill from environment — supported: 5.0.x, 5.1.x, 6.0.x, 6.1.x)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09.** Most of this suite's 12 TCs (fresh install, migration, upgrade path, folder-rename/bundle-install negative cases) describe one-time setup procedures not meaningfully re-testable against an already-running, already-migrated instance — not re-executed this pass. Two TCs are directly corroborated by this session's own real, independent evidence instead:
+> - **TC-HLP-178 PASS**: the Support tracker has been visibly selected/available on every single ticket-creation form used throughout this entire session's regression work across every other suite (dozens of real tickets created) — no separate repro needed.
+> - **TC-HLP-179/184 PASS, no regression**: this session independently reproduced both halves of this TC's claim on `helpdesk-redmine6` itself, not just a disposable throwaway instance — confirmed via `docker exec` process listing that Sidekiq was genuinely NOT running early in this session (only Puma present) while the Command Center/ticket/SLA/project UI all continued to load and function normally throughout; then, after starting Sidekiq manually, confirmed all 3 cron jobs (`email_checker`/`sla_monitor`/`auto_close_tickets`) genuinely began firing on schedule (see `HELPDESK_MEMORY.md`'s 2026-12-09 operational notes and this session's real email round-trip / SLA escalation evidence). Matches this TC's own disposable-instance evidence exactly.
+
 ---
 
 ## Positive Cases

@@ -10,6 +10,12 @@
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, server access via `docker exec`). Re-ran the three previously-broken job tasks directly on THIS environment (a different container than where each bug was originally found/fixed, localhost:3012) to confirm the fixes carried over, not just re-reading old evidence:
+> - **TC-HLP-248 PASS** (`check_sla`): `Errors: 0` — the escalation-reason validation failure (BUG-HLP-056) does not reproduce here either.
+> - **TC-HLP-249 PASS** (`check_emails`): correctly read the real `RfHelpdeskEmailConfig` for Alpha/Beta (printed real protocol/server/username, attempted real IMAP connections) and correctly skipped Gamma as disabled — the legacy-`ProjectCustomField` dead-code bug (BUG-HLP-055) does not reproduce.
+> - **TC-HLP-250 PASS** (`auto_close_tickets`): correctly read Alpha's real `auto_close_days: 1` from `RfHelpdeskEmailConfig` and processed it (0 tickets closed, since none are currently eligible) — the legacy-field bug (BUG-HLP-044) does not reproduce.
+> - Not re-executed this pass: the `seed_demo_data`/`seed_reports` tasks (TC-HLP-251–255, 257–258) — deliberately not run live to avoid polluting this environment's existing real ticket/fixture data with bulk demo content; and TC-HLP-259/260 (TICKETS= edge values, back-to-back double-processing).
+
 ---
 
 ## Positive Cases

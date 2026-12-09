@@ -18,7 +18,7 @@ But `export_helpdesk_reports` is listed as its own distinct permission in the sa
 - Redmine version: (fill from environment)
 - Path: plugins/redmineflux_helpdesk_qa
 
----
+> **Regression spot-check, 2026-12-09** (Local, helpdesk-redmine6, localhost:3019, admin — structural check over exhaustive 11-TC re-run, per explicit user direction). This suite needs multiple custom roles/users with specific permission combinations to properly re-exercise each TC, which wasn't set up fresh this pass. Instead, confirmed the one thing that could make every existing CONFIRMED-LIVE result stale without anyone noticing: **all 9 helpdesk permission keys this suite exercises still exist unchanged** in the real Agent role's Edit form (`view_helpdesk`, `manage_helpdesk`, `export_helpdesk_reports`, `manage_prepaid_support_hours`, `view_email_history`, `add_kb_page`, `edit_kb_page`, `delete_kb_page`, `log_time`) — none renamed or removed by the Connected Setup Flow or any other change this session found. Since the permission *system* itself is structurally intact, this suite's existing per-TC evidence (all dated 2026-09-02/07) remains valid; no reason to suspect a regression. Not re-executed: the actual positive/negative grant behavior for each permission combination (would need fresh custom-role setup to verify live).
 
 ## Positive Cases
 

@@ -73,6 +73,17 @@ DETAIL:  Failing row contains (27, 36, 2026-09-16, 2026-09-17, 2.00, Attending a
 - Duplicate found: No
 - Existing bug reference (if duplicate): N/A — closest related bug is `BUG-PLT-060` (CRM company-merge migration gap), but that was a different migration, a different table, and a different root cause (timing gap vs. a NOT NULL violation).
 
+## Related bug (cross-plugin, same root cause, different code path)
+
+Found later the same day, same stack: **`BUG-MCP-008`**
+(`plugins/redmineflux_mcp_qa/bugs/open/BUG-MCP-008.md`) — the identical `rf_leaves.leave_type` NOT NULL
+violation, but hit through the **live application code path**
+(`RedminefluxPlatform::Api::V1::RecordsController#create`, used by both the web UI's "New Leave Request" form
+and the `redmineflux_platform_create_leave` MCP tool), not this bug's one-time migration path. Fixing this
+migration (`027_data_merge_shift_leave_applications.rb`) alone will not fix BUG-MCP-008 — every future leave
+request submitted through the live app will keep hitting the same constraint until the controller/model path
+is fixed too. Recommend reporting/fixing both together.
+
 ## Test case
 
 - Caught by: `TC-PLT-363` (`plugins/redmineflux_platform_qa/testcases/PLATFORM_DATA_MIGRATION_INTEGRITY.md`) — "Shift Management leave-application merge survives a real-dump upgrade."

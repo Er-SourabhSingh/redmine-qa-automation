@@ -71,9 +71,28 @@ second attempt screenshotted above). All 6 attempts produced the identical `NotN
 
 ## Duplicate check
 
-- Duplicate found: No
-- Existing bug reference (if duplicate): — (checked `bugs/_duplicates.md` and `bugs/_index.md`; no prior
-  MCP or Platform bug touches `rf_leaves`/leave-request creation)
+- Duplicate found: No (but see "Related bug" below — same root schema defect, different code path)
+- Existing bug reference (if duplicate): — (checked this plugin's own `bugs/_duplicates.md` and
+  `bugs/_index.md`; no prior MCP bug touches `rf_leaves`/leave-request creation)
+
+## Related bug (cross-plugin, same root cause, different code path)
+
+**`BUG-PLT-061`** (`plugins/redmineflux_platform_qa/bugs/open/BUG-PLT-061.md`, production `#131569`, found
+the same day on the same stack) is the *exact same* `rf_leaves.leave_type` NOT NULL schema defect, but hit via
+a different code path: its migration `027_data_merge_shift_leave_applications.rb`'s `INSERT ... SELECT` never
+populates `leave_type`, breaking the one-time legacy-data migration. This bug (`BUG-MCP-008`) is the **live
+application code path** — `RedminefluxPlatform::Api::V1::RecordsController#create` (hit by both the web UI's
+"New Leave Request" form and the `redmineflux_platform_create_leave` MCP tool) — which has the identical gap:
+whatever builds a new `Leave` record never sets `leave_type` either. **Fixing BUG-PLT-061's migration alone
+will not fix this bug**: the migration only runs once, while every future leave request submitted through the
+live app (forever, until this is fixed) will keep hitting this same NOT NULL constraint. Both bugs trace back
+to the same underlying design gap — a legacy `leave_type` varchar column that's NOT NULL with no default,
+which the current codebase has no live code path that still populates (both the migration's INSERT and the
+live controller's `Leave.create` appear to have been written assuming the column was removed or made
+nullable, but it wasn't). Recommend the developer fix both in the same pass: either populate `leave_type`
+everywhere a `Leave` row is created (migration AND controller), using the same `leave_type_name(id)`-style
+resolution BUG-PLT-061's suggested fix proposes, or — more robustly — make the column nullable/remove it if it
+is genuinely dead, so no future code path can reintroduce this same class of bug.
 
 ## Impact on ticket #130154 testing
 

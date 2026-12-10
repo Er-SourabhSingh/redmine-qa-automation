@@ -4,6 +4,28 @@
 
 ## Known Quirks
 
+- **`redmineflux_platform_create_leave` (ticket #130154) is completely broken on the
+  `C:\redmine v6 - platform` real-dump stack as of 2026-12-10** — every attempt, for every user and every leave
+  type, fails with a 500 due to `rf_leaves.leave_type` (a separate, legacy, NOT NULL string column from the
+  correctly-populated `leave_type_id`) never being set. Confirmed independently through the Platform's own web
+  UI (`/redmineflux_platform/list/leaves/new`), so this is NOT an MCP-tool bug — filed as `BUG-MCP-008`. Blocks
+  any TC needing a live leave request (approve/reject/cancel/visibility/band-gating) until fixed upstream.
+- **A new MCP tool group's tools may not appear in an already-open Claude Code session even after the
+  connector itself is reachable and the `mcp` service has restarted** — adding a brand-new connector entry to
+  `.mcp.json` mid-session needed one full client reconnect before `mcp__redmineflux-platform-local__*` tools
+  became callable (2026-12-10, ticket #130154 setup). By contrast, restarting the *same already-connected*
+  service with a changed env var (`REDMINEFLUX_LEGACY_TOOLS=true`) did NOT need a reconnect — the legacy tools
+  simply appeared via ToolSearch once the container was back up. The distinction seems to be "brand-new
+  connector" vs. "existing connector, server restarted."
+- **`redmineflux_platform_create_contact_link`'s real parameter names are `organization_id`/`contact_id`/
+  `role_type`/`is_primary`**, not the more generic-sounding `linkable_type`/`linkable_id`/`relationship` a
+  first guess might reach for — the tool's own Pydantic validation error on a wrong first call names the real
+  schema clearly, so this is a one-retry fix, not a silent misbehavior.
+- **`redmineflux_platform_activate_holiday_scheme` is correctly documented as destructive across the whole
+  real-dump environment** ("switches off the previously active scheme... changes working-day counts in every
+  app") — deliberately not exercised against this real-dump stack's actual `[ACTIVE]` scheme during TC-MCP-095;
+  tested everything else (create/clone/add holiday/list/delete) on fully disposable, never-activated scheme
+  copies instead. Activate/deactivate itself remains unverified live on this environment.
 - **Helpdesk SLA "breached" status has two independent code paths that can disagree if Sidekiq isn't running.**
   `redmineflux_helpdesk_dashboard`'s per-ticket badge reads `RfIssueSlaStatus#sla_health_status`, which checks
   the live deadline (`seconds_remaining <= 0`) in addition to the `response_breached`/`resolution_breached` DB
@@ -58,6 +80,16 @@
 
 ## Confirmed Working
 
+- **Ticket #130154 (Redmineflux MCP Server: align all tools with the Redmineflux Platform), 8/9 TCs confirmed,
+  2026-12-10.** See `testcases/MCP_PLATFORM_TOOL_ALIGNMENT.md` (TC-MCP-091–099). The new `redmineflux_platform_*`
+  tool group (90 tools) loads correctly and independently of which consumer plugins are installed; all 6
+  installed consumer plugins (timesheet, workload, crm, helpdesk, invoice — shift_management needs no alias at
+  all) correctly defer to it rather than duplicating shared records, with their own legacy tools genuinely
+  working as thin aliases when `REDMINEFLUX_LEGACY_TOOLS=true` (verified 5/5 sampled, none 404'd). Full CRUD
+  confirmed working for teams/members/departments, organizations/contacts/contact-links, holiday schemes/
+  holidays/working-day checks, audit events (admin-only, 403 for non-admin confirmed via direct REST call) and
+  Platform settings (inheritance-from-Workload provenance detail matches the web UI exactly). Only leave
+  request creation itself is broken (BUG-MCP-008 above), blocking that one TC's remaining steps.
 - **#129311 (Testcase Management tool coverage, 66→100 tools) and #129322 (Helpdesk tool coverage, 77→87
   tools) — both fully confirmed, 2026-11-24.** See `testcases/MCP_TESTCASE_MANAGEMENT_TOOL_COVERAGE.md`
   (18/18 PASS) and `testcases/MCP_HELPDESK_TOOL_COVERAGE_V2.md` (17/17 PASS — the initial BUG-MCP-007 finding

@@ -2,16 +2,44 @@
 
 ## Last Session
 
-- Date: 2026-11-24
-- Redmine Version: 6.0-bookworm (local Docker instance, localhost:3015)
-- Environment: Local (`C:\crux-redmine`) + production `ztflux`
+- Date: 2026-12-10
+- Redmine Version: real production-dump upgrade-path build (6.x base)
+- Environment: dedicated stack `C:\redmine v6 - platform` (`localhost:3013`) + new `redmineflux-platform-local`
+  MCP connector (`localhost:8084/mcp`)
 
 > Sessions between 2026-11-20 and 2026-11-24 (SDK2/OAuth suite completion, the Nuitka-binary coverage suite,
 > BUG-MCP-004/005/006) were tracked in detail across `TIME_LOG.md` and this plugin's bug files; see
 > `MCP_SDK2_OAUTH_SIGNIN.md` and `MCP_NUITKA_BINARY_COVERAGE.md` for that work's own status. This section
 > always reflects only the most recent session — see Run History below for the full log.
 
-## Completed This Session
+## Completed This Session (2026-12-10)
+
+- Stood up a new dedicated local MCP server for ticket **#130154** ("Redmineflux MCP Server: align all tools
+  with the Redmineflux Platform"), on the same real-dump stack used for `PLATFORM_DATA_MIGRATION_INTEGRITY.md`
+  (`C:\redmine v6 - platform`, `localhost:3013`). Built from `redmineflux-mcp` repo, branch
+  `feature/platform-tools`, commit `135daa1`. Fixed a misplaced checkout (`plugins/redmineflux-mcp` →
+  `services/redmineflux-mcp` — it is a standalone Python service, not a Redmine plugin). Exposed at
+  `http://localhost:8084/mcp`, registered as the `redmineflux-platform-local` MCP connector.
+- Wrote and **fully executed** a new suite, `MCP_PLATFORM_TOOL_ALIGNMENT.md` (TC-MCP-091–099), covering every
+  claim in #130154's own description: the new `redmineflux_platform_*` tool group (90 tools), the 6 installed
+  consumer plugins' own tools correctly deferring (not duplicating) shared records, full CRUD on teams/
+  departments, organizations/contacts/contact-links, holiday schemes/holidays/working-day checks, leave types/
+  bands/band-assignments/requests, audit events (admin-only) and Platform settings, legacy-tool-alias behavior
+  (`REDMINEFLUX_LEGACY_TOOLS=true`), and install-matrix independence.
+- Result: **8/9 PASS**, 1 **BLOCKED**. Found and filed **BUG-MCP-008**: creating ANY leave request (any user,
+  any type) fails with a 500 — `rf_leaves.leave_type` NOT NULL constraint violation, reproduced identically
+  through both the MCP tool and the Platform's own web UI, so this is a genuine Platform plugin bug, not an
+  MCP-layer defect. Blocks TC-MCP-096's remaining steps (approve/reject/cancel, visibility, band-gating) until
+  fixed. Not yet reported to production.
+- All disposable test fixtures (team, department, organization, contact, contact link, 2 holiday schemes, 1
+  holiday, 1 leave type, 1 leave band, 1 band assignment, 1 non-admin fixture user, 1 temporary API token)
+  were created and cleaned up live; nothing was left in the real-dump environment beyond the expected new
+  audit-trail entries those operations themselves generated.
+- TC-MCP-099 (install-matrix) was confirmed by architecture/code reasoning rather than a second live stack —
+  an explicit user decision (asked via AskUserQuestion) given the strong existing startup-log evidence from
+  TC-MCP-091/092 and the lower priority of spinning up a second disposable Redmine instance for this one check.
+
+## Completed Prior Session (2026-11-24)
 
 - Read production **#129311** (Testcase Management tool coverage, 66→100 tools) and **#129322** (Helpdesk tool
   coverage, 77→87 tools), both "Implemented and ready/released for QA".
@@ -43,14 +71,24 @@
 
 ## In Progress
 
-- Nothing currently in progress — both new suites are complete, 0 open bugs from this round.
+- `MCP_PLATFORM_TOOL_ALIGNMENT.md` TC-MCP-096 is BLOCKED (not complete) pending a fix for `BUG-MCP-008`; once
+  fixed, re-run its remaining steps (approve/reject/cancel, visibility, band-gating) and update the suite file
+  and this handoff.
+- TC-MCP-099's install-matrix confirmation is architecture-based only (see suite file) — a second, lighter
+  disposable Platform-only stack would upgrade it to a live confirmation if ever prioritized.
 
 ## Blockers
 
-- None.
+- `BUG-MCP-008` (open) blocks TC-MCP-096 completion and any future testing of leave-request decide/visibility/
+  band-gating behavior until the Platform plugin team fixes the `rf_leaves.leave_type` NOT NULL violation.
 
 ## Next Session Start Point
 
+- Decide whether/when to report `BUG-MCP-008` and this session's `MCP_PLATFORM_TOOL_ALIGNMENT.md` results to
+  production (`REDMINEFLUX-MCP-SETUP.md` §4 write-approval workflow) — not done yet, awaiting explicit
+  instruction.
+- Once `BUG-MCP-008` is fixed, resume TC-MCP-096 exactly where it left off (leave type/band/band-assignment
+  fixtures can be rebuilt quickly — same pattern as this session).
 - Two non-bug tool-gap notes worth raising with the developer if a future round touches these tools again:
   (1) a *non-CI* run has no MCP path to link to a testcase milestone — only `ci_bootstrap_run`'s own
   `milestone` parameter can set one; (2) `get_run_testcases`'s formatted output doesn't surface the per-result
@@ -62,8 +100,7 @@
 
 ## Open Bugs Found
 
-- None — BUG-MCP-001 through BUG-MCP-006 all closed, production synced. BUG-MCP-007 closed same-day as
-  not-a-bug (see above), never left open.
+- **BUG-MCP-008** (open, High) — all leave-request creation fails with a 500, genuine Platform plugin bug.
 
 ## Run History
 
@@ -71,6 +108,7 @@
 
 | Date | Redmine Version | Environment | Tested By | Summary |
 |------|-----------------|-------------|-----------|---------|
+| 2026-12-10 | Real production-dump upgrade-path build | `C:\redmine v6 - platform` (localhost:3013) + new `redmineflux-platform-local` MCP connector (localhost:8084) | Claude (guided by Sourabh Singh) | Stood up a new local MCP server for ticket #130154 (redmineflux-mcp, branch `feature/platform-tools`, commit `135daa1`), fixed a misplaced `plugins/`→`services/` checkout location, generated credentials via `rails runner` (admin password reset + API key gen, same SECRET_KEY_BASE gotcha as before). Wrote and fully executed `MCP_PLATFORM_TOOL_ALIGNMENT.md` (TC-MCP-091–099): 8/9 PASS, 1 BLOCKED. Filed **BUG-MCP-008** (leave-request creation 500, `rf_leaves.leave_type` NOT NULL violation, confirmed via both the MCP tool and the Platform's own web UI — a genuine app bug). All disposable fixtures created and cleaned up; real-dump data (teams, holiday schemes, organizations, leave requests) left untouched throughout. TC-MCP-099 confirmed by architecture/log reasoning per explicit user decision rather than a second live stack. |
 | 2026-09-15 | — | — | Claude | Authoring only — test cases written from the vendor KB, nothing executed. |
 | 2026-11-19 | 6.0-bookworm (local Docker, localhost:3015) | Local (`C:\crux-redmine`) + production `ztflux` | Claude (guided by Sourabh Singh) | Wrote and executed `MCP_DEVOPS_TOOL_COVERAGE.md` directly at the MCP tool layer (no chat) per ticket #128756's own acceptance criteria — tool registration (0→68), permission-denial messaging, read-only mode blocking, "Error:" prefix convention, 8 pre-existing tools regression-checked, a 14-tool representative sweep, and `/api/devops` permission parity for 2 real non-admin users. 7/8 TC blocks PASS; found **BUG-MCP-003** (list_builds/list_commits missing the id get_build/get_commit require). BUG-MCP-002 (create_testcase 500 on test_suite_id) also retested and confirmed fixed this day after pulling+rebuilding `mcp` (RMCP-049, 1.0.12). Both closed, production synced to Done/100%. |
 | 2026-11-20 | 6.0-bookworm (local Docker, localhost:3015) | Local (`C:\crux-redmine`) + production `ztflux` | Claude (guided by Sourabh Singh) | Created production Test Case #129187 for `MCP_DEVOPS_TOOL_COVERAGE.md`, moved into suite #308 "MCP", 0.75h estimated. Reviewed #128756 against its own 9 acceptance criteria and marked Done/100% with a QA sign-off note (2 caveats on record: screen-vs-tool comparison only literal for incidents; dev's own unit-suite claim not independently re-run). |

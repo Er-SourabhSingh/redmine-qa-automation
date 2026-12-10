@@ -632,3 +632,14 @@ generated for this session.
 4. This session's time was not logged live against `TIME_LOG.md` as it happened (per §14's own rule) — a
    single consolidated entry was added retroactively at session-end instead, flagged transparently rather than
    fabricating precise timestamps; log time to production next session only if/when the user explicitly asks.
+
+**Addendum (same day, continued) — the 7 PASS testcases also created on production, added to suite #397.**
+Per explicit user request, the other 7 TCs (TC-PLT-360/361/362/364/365/366/367 — all PASS) were also created
+as production testcases and added to the existing "Redmineflux Platform" suite (#397): #131571, #131572,
+#131573, #131574, #131575, #131576, #131577 respectively. **Not added to any run** — Run #723 and Run #724
+(both created earlier the same day for this ticket) are closed, and the production API refuses to reopen a
+closed run (confirmed again: "Not changed: Run #724 is closed; a closed run can't be changed."), and no other
+open Platform run exists on production. Per the user's own explicit choice when asked, these 7 testcases were
+created and suite-linked only — no run, no execution/status result logged against them on production. If a
+production execution record is ever wanted for these 7, a **new** run will need to be created (reusing #723/724
+is not possible).

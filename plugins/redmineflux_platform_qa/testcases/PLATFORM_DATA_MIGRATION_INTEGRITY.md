@@ -243,6 +243,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - Zero duplicate organization names; all legacy CRM companies correctly linked; legacy table dropped.
 
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** Case-insensitive unique index present and enforced; 0 duplicate names across all 11 `rf_crm_companies`, every one correctly linked via `source_crm_company_id`; `rf_crm_companies` dropped. `BUG-PLT-006`'s fix holds on real data.
+- **Production testcase:** #131571, suite "Redmineflux Platform" (#397).
 
 ---
 
@@ -259,6 +260,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - `lead_id` is the source of truth; derived fields never drift from it; no duplicate team names.
 
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** 0 inconsistencies across all 5 teams with a lead set; 0 duplicate team names. `BUG-PLT-037`/`038`/`039`'s fix holds on real data.
+- **Production testcase:** #131572, suite "Redmineflux Platform" (#397).
 
 ---
 
@@ -275,6 +277,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - All legacy Helpdesk holidays merged in; legacy table dropped; no data loss.
 
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** `rf_helpdesk_holidays` (2 legacy rows) correctly merged into `rf_holidays` (7→9); legacy table dropped.
+- **Production testcase:** #131573, suite "Redmineflux Platform" (#397).
 
 ---
 
@@ -310,6 +313,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** All 18 `rf_crm_contacts` rows: 0 duplicate emails, 0 duplicate (first_name, last_name) pairs, all 18 `company_id` values resolve to a real `rf_organizations` row (0 orphans). Live UI (`/redmineflux_platform/list/organizations/2`) confirmed "Harborview Health Partners" correctly shows 2 real contacts (Dr. Amara Okafor, Ethan Walsh) with real CRM deals and activity, and a "Read by: CRM, Helpdesk, Invoice" badge confirming genuine cross-plugin consumption of the one shared row.
 - **Noted, not a bug:** `rf_organization_contact_links` (the separate "who works where" role-link feature from migration 037/052) is empty (0 rows) on this dataset — expected per the already-closed `BUG-PLT-026` ("fully built data model but zero UI... to actually create one"); every contact's simpler `company_id` link is correct and populated, which is the field this ticket's consolidation claim actually depends on.
 - **Noted, not a bug:** Platform's own "Organizations that look the same" duplicate-detector flagged 1 group of 3 ("[Demo] Northwind Traders"/"[Demo] Contoso Support Ltd"/"[Demo] Private Holdings") — checked live at `/redmineflux_platform/organizations/duplicates`; these are grouped only because they share a generic `@demo.invalid` email domain (pre-existing demo/seed data, unrelated to the real production dump), and are genuinely different companies with different names/industries. The detector is working as designed (same-domain heuristic), not misfiring.
+- **Production testcase:** #131574, suite "Redmineflux Platform" (#397).
 
 ---
 
@@ -329,6 +333,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** 63 of 71 `rf_audit_events` rows trace back to a real `source_timesheet_audit_log_id` (not a trivial empty-table case); 0 duplicates; `timesheet_audit_logs` confirmed dropped. Spot-checked rows show genuine, varied legacy actions (submit/approve/reject/resubmit/withdraw) with real dates spanning July–October 2026. Live UI (`/redmineflux_platform/list/audit_events?search=submit`) correctly renders 17 real Timesheet submission events with correct action/record/date.
 - **Noted, not a bug:** several merged rows show a blank ("—") User column in the UI despite a non-null `performed_by` (ids 27, 28, 30) in the DB — checked directly: these user ids simply don't exist in this restored dump's `users` table (orphaned references to accounts that existed on the original production server this dump came from, but aren't part of the restored user set). The migration correctly preserved the original `performed_by` value as-is, and the UI gracefully shows a blank rather than crashing or fabricating a name — correct handling of a missing-user reference, not a merge defect.
+- **Production testcase:** #131575, suite "Redmineflux Platform" (#397).
 
 ---
 
@@ -346,6 +351,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - No data loss, zero orphaned foreign keys, screens render real pre-upgrade data correctly.
 
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** 6 attendance rows, 1 attendance punch, 7 shift assignments, 21 leave balances all present, zero orphaned `user_id`/`leave_type_id` references across all four tables. Live UI (`/shift_management/leave_balances`) correctly renders real balances for 7 real users (John Anderson, Claire Dubois, James Harrison, Michael Johnson, David Kowalski, Sarah Mitchell, Thomas Walker) with correct opening/accrued/used/available math (e.g. 3.0 + 6.0 − 1.0 = 8.0). `/shift_management/attendance` loads without error (shows "No data" only because the default view is for the current admin user/month, which has no attendance rows in this dataset — not a defect). As a side effect, also reconfirmed `BUG-PLT-061`'s fix is now live: the consolidated Leave list (`/redmineflux_platform/list/leaves?from=redmineflux_shift_management`) correctly shows **13** leave requests (7 original + 6 now-merged Shift Management rows), matching the manually-backfilled DB state exactly.
+- **Production testcase:** #131576, suite "Redmineflux Platform" (#397).
 
 ---
 
@@ -362,6 +368,7 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - Zero duplicates within the real migrated data itself.
 
 - **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS — 0 duplicate `(name, date, scheme)` triples.** One same-date overlap was found and investigated: `rf_holiday_scheme_id` 26 has "[Demo] Diwali (optional)" on 2026-11-08, and `rf_holiday_scheme_id` 28 has the real migrated "Diwali" (`source_helpdesk_holiday_id=1`) on the same date. Traced to the root cause: scheme 26 (`[Demo] India 2026`) and scheme 27 (`[Demo] US 2026`) were created on **2026-09-03 via a `demo_seed` audit action** — pre-existing synthetic demo data baked into this environment, unrelated to the real production dump. Scheme 28 (`Helpdesk (imported)`) was created **2026-12-10**, exactly when this session's upgrade migration ran — the genuine real-dump merge target. The overlap is a coincidence between unrelated demo content and real migrated data, not something the upgrade migration could or should have checked against (demo data isn't another plugin's pre-upgrade data). Within the real upgrade path itself (Helpdesk's 2 legacy holidays → scheme 28), there is no duplication — already confirmed in `TC-PLT-362`.
+- **Production testcase:** #131577, suite "Redmineflux Platform" (#397).
 
 ---
 

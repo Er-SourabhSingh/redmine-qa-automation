@@ -636,10 +636,15 @@ generated for this session.
 **Addendum (same day, continued) — the 7 PASS testcases also created on production, added to suite #397.**
 Per explicit user request, the other 7 TCs (TC-PLT-360/361/362/364/365/366/367 — all PASS) were also created
 as production testcases and added to the existing "Redmineflux Platform" suite (#397): #131571, #131572,
-#131573, #131574, #131575, #131576, #131577 respectively. **Not added to any run** — Run #723 and Run #724
-(both created earlier the same day for this ticket) are closed, and the production API refuses to reopen a
-closed run (confirmed again: "Not changed: Run #724 is closed; a closed run can't be changed."), and no other
-open Platform run exists on production. Per the user's own explicit choice when asked, these 7 testcases were
-created and suite-linked only — no run, no execution/status result logged against them on production. If a
-production execution record is ever wanted for these 7, a **new** run will need to be created (reusing #723/724
-is not possible).
+#131573, #131574, #131575, #131576, #131577 respectively. Initially **not added to any run** — Run #723 and
+Run #724 (both created earlier the same day for this ticket) are closed, and the production API refuses to
+reopen a closed run, and no other open Platform run existed on production.
+
+**Addendum (same day, continued further) — new Run #725 created, all 7 logged Passed, deliberately left open.**
+Per explicit user follow-up instruction, created a brand-new Run #725 ("Platform Real-Dump Upgrade
+Verification — 2026-12-10 (Consolidation checks, 7 TCs)"), state In Progress, environment "Win + Chrome +
+Ver6", assignee Sourabh Singh, linked to suite #397 with all 7 testcases (#131571–#131577). Logged a Passed
+status result against all 7 via `bulk_create_status_results`. **Left the run in In Progress state — not closed
+to Done** — per the user's explicit new standing instruction (see `PLATFORM_MEMORY.md` and root `MEMORY.md`):
+a production run must never be closed without the user's explicit permission, each time. Do not close Run #725
+(or any other production run) without asking first.

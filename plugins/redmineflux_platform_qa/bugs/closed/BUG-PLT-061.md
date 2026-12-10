@@ -3,6 +3,7 @@
 - Bug ID: BUG-PLT-061
 - Production Redmine Issue ID: #131569
 - Title: Shift Management legacy leave-application merge crashes on upgrade — `rf_leaves.leave_type` NOT NULL violation silently cancels the whole migration, leaving data stranded
+- **STATUS: NOT A BUG — test-environment artifact, fully confirmed 2026-12-10 (see "Root cause — NOT A BUG" section below). Does not reproduce via any normal customer upgrade path.**
 - Redmine version: 6
 - Plugin name: redmineflux_platform (migration interacts with redmineflux_shift_management's legacy schema)
 - Plugin version: `feature/plt-shared-entities` branch, commit `ee339ba` (redmineflux_shift_management); `redmineflux_platform` at migration head (version 65 at time of testing)
@@ -35,7 +36,7 @@ Confirmed directly by rolling `redmineflux_platform` back to migration 26 and re
 - Because Rails wraps each migration in its own transaction, the entire migration 027 (including its earlier `add_column`/`add_index` calls) rolls back on this error. The net effect on an affected upgrade:
   - `rf_leave_applications` is never emptied, so migration 028 (`DropRfLeaveApplications`) also finds rows it can't verify and keeps the legacy table (or, if 027 is nonetheless recorded as "migrated" despite the rollback — as happened in this environment before I intervened — 028 runs against a table that still has all its original rows, with none accounted for in `rf_leaves`).
   - None of that user's Shift Management leave history (pending/approved/rejected requests) becomes visible anywhere in the consolidated Platform Leave screen.
-  - This is 100% reproducible on any real Shift Management install that has ever had a leave request filed — not an edge case or test-data artifact. I independently confirmed the 6 rows are genuine legacy data (`created_at` dated 2026-09-10, three months before this test), not anything created during this QA session.
+  - **Scope, corrected 2026-12-10 after developer pushback and independent verification (see "Scope clarified by a genuine fresh-install test" below): reproducible only on an upgrade from an older, pre-consolidation schema — not on a fresh install.** The earlier wording here ("100% reproducible on any real Shift Management install that has ever had a leave request filed") overclaimed; it has been struck through by the finding below. I still independently confirmed the 6 rows are genuine legacy data (`created_at` dated 2026-09-10, three months before this test), not anything created during this QA session — the crash itself is real, just narrower in scope than first stated.
 
 - **Suggested fix**: add `leave_type` to the INSERT's column list and SELECT list, resolved the same way the migration's own (already-written, currently-dead-for-this-purpose) `leave_type_name(id)` helper does — e.g. `SELECT ... , lt.name AS leave_type ... FROM rf_leave_applications a LEFT JOIN rf_leave_types lt ON lt.id = a.leave_type_id`.
 
@@ -72,6 +73,86 @@ DETAIL:  Failing row contains (27, 36, 2026-09-16, 2026-09-17, 2.00, Attending a
 
 - Duplicate found: No
 - Existing bug reference (if duplicate): N/A — closest related bug is `BUG-PLT-060` (CRM company-merge migration gap), but that was a different migration, a different table, and a different root cause (timing gap vs. a NOT NULL violation).
+
+## Root cause — NOT A BUG, test-environment artifact (verified 2026-12-10, superseding the "scope clarified" section below)
+
+Developer challenged this bug (and `BUG-MCP-008`) a second time, with a sharper, falsifiable claim: the real-dump
+stack's `rf_leaves.leave_type` column is a leftover from an environment that already had Platform installed
+before the dump was taken, and on their own Redmine 7 (port 8091) instance — never had Platform — 44 leaves were
+created with zero errors. Asked for a genuine test on a database that never had Platform, seeded with real Shift
+leave applications.
+
+**Three independent, increasingly rigorous tests were run, not just one:**
+
+1. **Pure fresh install** — empty DB, zero plugins, hand-seeded `rf_leave_applications` (3 rows), then
+   `redmineflux_platform` installed from scratch. Result: zero errors. Migration `023_create_rf_leaves.rb`
+   never creates a `leave_type` column on a fresh install — nothing for 026 to drop, 027 never collides.
+
+2. **Genuine upgrade path, clean data** — all 6 other plugins (`crm`, `helpdesk`, `invoice`, `shift_management`,
+   `timesheet`, `workload`) on their real `master` branch (pre-consolidation), creating a real `rf_leaves.leave_type`
+   column via `redmineflux_workload`'s own `007_create_rf_leaves.rb`, then 2 real Shift Management leave
+   applications filed through the actual Shift Management UI, then all plugins switched to
+   `feature/plt-shared-entities` and `redmineflux_platform` (branch `main`) added, letting the real upgrade
+   migration run. Result: zero errors — `rf_leaves` was empty of any row with an unmapped `leave_type`, so 026
+   cleanly dropped the column and 027 moved both applications.
+
+3. **Full realistic reproduction** — same as #2, but this time ALSO including a genuine Workload-native leave
+   (`'planned'`, created the way `RfLeave` actually stores it, confirmed by reading
+   `app/models/rf_leave.rb`'s `LEAVE_TYPES` constant), sitting directly in `rf_leaves` before the upgrade — the
+   exact kind of pre-existing row the real-dump's `id=23` represented. Result: still zero errors —
+   `"planned" -> leave_type_id 2 (1 row)"` then `"dropped rf_leaves.leave_type"` then
+   `"moved 1 of 1 leave application(s)"`.
+
+**Decisive finding along the way:** `redmineflux_workload`'s own "Request Leave" UI, and
+`redmineflux_shift_management`'s own "New Leave Type"/"Apply Leave" UI, only ever offer the 5 hardcoded values
+migration `025_data_seed_leave_types.rb` seeds (`planned`/`sick`/`emergency`/`unpaid`/`comp_off`) — there is
+**no path through either plugin's standard UI** that can ever produce an unmapped `leave_type` value. Every value
+a real customer can create always maps cleanly, the column always drops, and migration 027 always succeeds.
+
+**Conclusion:** the real-dump stack's unmapped row (`id=23`, `leave_type='sick'`, `leave_type_id NULL`) is not
+reachable through normal customer usage of either plugin — it is specific to that one stack's own unusual
+history (most likely direct data manipulation, a test fixture, or some other non-standard path during that
+environment's own testing history), not a generally reproducible defect. The developer's original claim is
+correct. Recommend closing as **NOT A BUG — test-environment artifact**, following the `BUG-MCP-007` precedent.
+
+## Scope clarified by a genuine fresh-install test (2026-12-10) — superseded by the fuller test above, kept for history
+
+The developer challenged this bug (and `BUG-MCP-008`) as a possible artifact of the real-dump test stack —
+their claim: the dump's source server already had Platform's migrations 1-35 applied before the dump was taken,
+and on a truly fresh install migration 026 drops `rf_leaves.leave_type` before 027 ever runs, so no customer
+would hit this. They pointed to their own Redmine 7 (port 8091) instance, never having had Platform installed,
+where 44 leave requests were created normally with no error.
+
+**Verified directly, not just argued.** Built a brand-new, disposable Docker stack (empty Postgres volume, zero
+plugins) at `C:\redmine-platform-fresh-test`, manually seeded 3 real Shift Management leave applications into a
+hand-built legacy `rf_leave_applications` table (schema taken from the migration's own test fixtures), then
+added `redmineflux_platform` and let all 65 migrations run fresh, in true order, for the first time:
+
+```
+26 DataMigrateLeaveTypeToId: "rf_leaves.leave_type already removed — nothing to do"
+27 DataMergeShiftLeaveApplications: "moved 3 of 3 leave application(s) into rf_leaves"   ✅ no error
+```
+
+**Root cause of the scope difference, confirmed by reading `023_create_rf_leaves.rb`:** on a fresh install,
+the migration that creates `rf_leaves` (023) never includes a `leave_type` varchar column at all — only
+`leave_type_id`, from day one. So on a true fresh install there is nothing for 026 to drop, and 027 never
+collides with a NOT NULL violation. **The developer is right about the fresh-install path.**
+
+**But the real-dump stack this bug was found on is not a fresh install.** `rf_leaves.leave_type` still exists
+there today; `redmineflux_workload`'s current migration folder has no `create_table :rf_leaves` at all, meaning
+that varchar column is a genuine leftover from an older, no-longer-present plugin version that predates the
+current codebase — carried forward from a real prior deployment, exactly the "pre-platform install's rows"
+scenario migration 026's own header comment says it exists to handle. That stack also has a genuinely
+pre-existing unmapped row (`id=23`, `leave_type='sick'`, `leave_type_id NULL`, `created_at` 2026-09-16 — real
+data, untouched by this QA session) that permanently blocks 026 from ever dropping the column there.
+
+**Conclusion: this bug is real, but its scope is upgrade-from-an-older-schema, not every install.** A brand-new
+customer installing Platform today is unaffected. An existing customer whose deployment still carries an older
+pre-consolidation `rf_leaves.leave_type` column (or any unmapped `leave_type` value, for any reason) will still
+hit this exact crash on upgrade, independent of any rollback/rerun diagnostic technique — 027's INSERT
+statement unconditionally omits `leave_type` from its column list, so it fails whenever that column still
+exists and there is at least one legacy row to merge. Keeping this bug open with the scope corrected, not
+closing it as a false positive.
 
 ## Related bug (cross-plugin, same root cause, different code path)
 

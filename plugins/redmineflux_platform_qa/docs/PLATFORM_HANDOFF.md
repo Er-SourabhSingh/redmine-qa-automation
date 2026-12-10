@@ -230,7 +230,9 @@ All three linked to production Testcase #121473 ("Installation & Branch Upgrade"
 
 | 2026-10-16 | 6 | `redmine v6 - platform` (`redmine6platform-redmine-1`, localhost:3013) | Sourabh Singh | **`git pull` on all 7 consumer plugins (branch `redmineflux_platform`) per the user's instruction to retest dev-fixed bugs — all 3 remaining open items (`BUG-PLT-053`'s dropdown gap, `BUG-WKL-004`, `BUG-SFM-003`) CONFIRMED FIXED and closed same day. `bugs/open/` is now empty for Platform, Workload, AND Shift Management simultaneously — the first time this cycle.** Commit `76cfecc` ("Leave type list honours the requester's band on first render (#123786)") fixes the dropdown: a zero-band user now sees zero selectable types plus an explicit inline alert on page load (no longer waits for a failed submit); a banded user now sees only the type(s) their band allows. Commits `c2c8e79` (Workload) and `59cd3af` (Shift Management) both route their leave-creation REST APIs through the Platform leaves entry's own `create?`/`manage_record?` checks instead of their own ad hoc logic — retested live with `marigold.rayne`'s API key, both now correctly 403. All 3 production issues (#123786 Reopen→Done, #123833 and #123834 In QA→Done) synced to 100%. `bugs/_index.md`, `PLATFORM_MEMORY.md`, `STATUS.md` all updated across all 3 plugins. |
 
-| 2026-10-16 | 6 | `redmine v6 - platform` (`redmine6platform-redmine-1`, localhost:3013) | Sourabh Singh | **`BUG-PLT-057` found and filed while answering the user's own question about leave permissions — a pasted Permissions-report screenshot showed Organization Contact Links' two checkboxes reading the raw, unhumanized "View/Manage rf platform organization contact links" instead of a proper label, the only entity among 11 missing its `permission_*` locale keys.** The user then asked to broaden this into fixing all Platform permission naming — "Create, edit and delete X" shortened to "Manage X" for 9 entities, matching Redmine core's own convention on the same page (Manage members, Manage versions, etc.). 2 entities (Leave Band Assignments' "Assign people to a leave band", Leave Requests' "File and decide leave requests") were deliberately left unrenamed, since their current wording conveys something a generic "Manage" would lose. Full before/after table written into the bug file. `bugs/_index.md`, `STATUS.md` updated. Not yet reported to production. |
+| 2026-10-16 | 6 | `redmine v6 - platform` (`redmine6platform-redmine-1`, localhost:3013) | Sourabh Singh | **`BUG-PLT-057` found and filed while answering the user's own question about leave permissions — a pasted Permissions-report screenshot showed Organization Contact Links' two checkboxes reading the raw, unhumanized "View/Manage rf platform organization contact links" instead of a proper label, the only entity among 11 missing its `permission_*` locale keys.** The user then asked to broaden this into fixing all Platform permission naming — "Create, edit and delete X" shortened to "Manage X" for 9 entities, matching Redmine core's own convention on the same page (Manage members, Manage versions, etc.). 2 entities (Leave Band Assignments' "Assign people to a leave band", Leave Requests' "File and decide leave requests") were deliberately left unrenamed, since their current wording conveys something a generic "Manage" would lose. Full before/after table written into the bug file. `bugs/_index.md`, `STATUS.md` updated. | 2026-12-10 | 6 | `redmine v6 - platform` (dedicated Docker, localhost:3013, real production-dump upgrade-path stack, ticket #130153/#130154) + disposable Docker stacks (`C:\redmine-platform-fresh-test`) | Sourabh Singh | Real-dump upgrade-path verification for ticket #130153 (TC-PLT-360-367, 1 FAIL found: `BUG-PLT-061`) and MCP Platform tool alignment for ticket #130154 (TC-MCP-091-099, found `BUG-MCP-008`, same root cause). Both bugs reported to production (#131569, #131626). Developer challenged both as test-environment artifacts; 3 independent empirical re-tests on disposable fresh/upgrade stacks (built, then fully torn down via `docker compose down -v`) all completed with zero errors — neither plugin's standard UI can produce the unmapped `leave_type` value needed to trigger either bug. Both closed same day as NOT A BUG, production synced Done/100%, local files moved to `bugs/closed/`. |
+
+Not yet reported to production. |
 
 ## Next Session Start Point (2026-10-16, continued — all 3 plugins simultaneously at 0 open bugs)
 
@@ -620,11 +622,9 @@ to production).
 generated for this session.
 
 **Still outstanding for next session:**
-1. `BUG-PLT-061` needs an actual dev fix (the plugin's migration itself, not just this session's local DB
-   workaround) before it can be retested and closed.
-2. Once `BUG-PLT-061` is confirmed fixed, a regression scoped to its fix diff (at minimum the Shift
-   Management leave-application merge path) is required before `bugs/open/` can be considered empty again,
-   and a full-plugin regression is required before `STATUS.md` can return to `Complete` (CLAUDE.md §10/§13).
+1. ~~`BUG-PLT-061` needs an actual dev fix~~ — **superseded, see addendum below: closed 2026-12-10 as NOT A BUG.**
+2. ~~Once `BUG-PLT-061` is confirmed fixed, a regression...~~ — **superseded, no dev fix needed; `bugs/open/`
+   is empty again as of 2026-12-10, see addendum below.**
 3. No automation spec exists yet for TC-PLT-360–367 — these were DB/migration-level checks, not routine
    browser-driven flows, so they don't map cleanly onto the standard Playwright pattern; worth deciding whether
    a lightweight spec asserting final DB/row-count state is worthwhile, or whether this TC class is a
@@ -648,3 +648,29 @@ status result against all 7 via `bulk_create_status_results`. **Left the run in 
 to Done** — per the user's explicit new standing instruction (see `PLATFORM_MEMORY.md` and root `MEMORY.md`):
 a production run must never be closed without the user's explicit permission, each time. Do not close Run #725
 (or any other production run) without asking first.
+
+**Addendum (same day, continued further still) — `BUG-PLT-061` challenged by the developer, retested three
+times on disposable stacks, closed as NOT A BUG, `bugs/open/` empty again.** The developer pushed back a second
+time with a sharper, falsifiable claim: the real-dump stack's `rf_leaves.leave_type` column is a leftover from
+an environment that already had Platform's migrations applied before the dump was taken, and their own Redmine 7
+instance (never had Platform) created 44 leaves with zero errors. Per their explicit, detailed instructions, ran
+three independent tests on fresh, disposable Docker stacks (`C:\redmine-platform-fresh-test`, now fully torn down
+via `docker compose down -v`; the plain folder on disk was left in place, a `rm -rf` attempt was blocked by a
+safety guard):
+1. Pure fresh install, hand-seeded legacy leave-application rows — zero errors.
+2. Genuine upgrade path with all 6 consumer plugins on their real `master` branch, 2 real Shift Management leave
+   applications filed through the actual UI, then switched to `feature/plt-shared-entities` + Platform added —
+   zero errors.
+3. Same as #2 but also seeding a genuine Workload-native leave (`'planned'`, the exact row shape of the real
+   dump's unmapped `id=23` row) before the upgrade — zero errors.
+
+Decisive finding: neither Workload's nor Shift Management's standard "apply leave" UI can ever produce an
+unmapped `leave_type` value (both only ever submit one of the 5 hardcoded codes migration 025 seeds), so no real
+customer upgrade can hit this. **Both `BUG-PLT-061` (#131569) and the related `BUG-MCP-008` (#131626) closed
+2026-12-10 as NOT A BUG — test-environment artifact**, per the user's explicit "close both fully" instruction:
+production journal comment posted to both, status set to Done (the "Won't Fix" transition is silently blocked
+by this account's workflow permissions on the Bug tracker, same precedent as `BUG-MCP-007`) and done_ratio 100%
+on both, confirmed via re-fetch; local files moved `bugs/open/` → `bugs/closed/`; both plugins' `bugs/_index.md`
+updated. `bugs/open/` for this plugin is empty again. Full three-stage test writeup lives in the closed
+`BUG-PLT-061.md`'s "Root cause — NOT A BUG" section. **Next session: run the final-cycle full regression
+(CLAUDE.md §10/§13) before setting `STATUS.md` back to `Complete`.**

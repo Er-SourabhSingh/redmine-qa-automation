@@ -3,6 +3,7 @@
 - Bug ID: BUG-MCP-008
 - Production Redmine Issue ID: #131626
 - Title: Creating any leave request fails with a 500 Internal Server Error — `rf_leaves.leave_type` NOT NULL column never populated
+- **STATUS: NOT A BUG — test-environment artifact, fully confirmed 2026-12-10 (see "Root cause — NOT A BUG" section below, shared with `BUG-PLT-061`). Does not reproduce on any normal install or upgrade.**
 - Redmine version: 6.x (real production-dump upgrade path, see `PLATFORM_DATA_MIGRATION_INTEGRITY.md`)
 - Plugin name: Redmineflux Platform (`redmineflux_platform`) — surfaced while testing the MCP tool alignment ticket #130154's `redmineflux_platform_create_leave` tool, but reproduced independently through the plugin's own web UI, so this is a Platform plugin bug, not an MCP-layer bug
 - Plugin version: real-dump upgrade-path build, same as `BUG-PLT-061`'s environment
@@ -93,6 +94,41 @@ nullable, but it wasn't). Recommend the developer fix both in the same pass: eit
 everywhere a `Leave` row is created (migration AND controller), using the same `leave_type_name(id)`-style
 resolution BUG-PLT-061's suggested fix proposes, or — more robustly — make the column nullable/remove it if it
 is genuinely dead, so no future code path can reintroduce this same class of bug.
+
+## Root cause — NOT A BUG, test-environment artifact (verified 2026-12-10, superseding the "scope clarified" section below)
+
+Full three-stage forensic investigation (fresh install, genuine upgrade with clean data, and genuine upgrade with
+a real Workload-native leave recreating the real-dump's exact row shape) is logged in full in
+`BUG-PLT-061.md`'s "Root cause — NOT A BUG" section — same root cause, same conclusion applies here. Summary:
+neither `redmineflux_workload`'s nor `redmineflux_shift_management`'s standard UI can ever produce an unmapped
+`leave_type` value (both only ever submit one of the 5 values migration 025 seeds), so a normal customer can
+never leave `rf_leaves.leave_type` un-droppable, and this 500 — which only happens while that legacy column
+still exists — cannot occur on a genuine install or upgrade. The real-dump stack's one unmapped row was specific
+to that stack's own unusual history, not something a real customer's usage could produce.
+
+**Conclusion:** recommend closing as **NOT A BUG — test-environment artifact**, following the `BUG-MCP-007`
+precedent (same plugin, same kind of environment-specific false positive).
+
+## Scope clarified by a genuine fresh-install test (2026-12-10) — superseded by the fuller test above, kept for history
+
+The developer challenged this bug (and `BUG-PLT-061`) as an artifact of the real-dump test stack, pointing to
+their own Redmine 7 instance (never had Platform installed) where 44 leave requests were created normally.
+
+Verified directly: built a disposable, genuinely fresh Docker stack (empty DB, zero plugins), seeded real
+sample Shift Management leave applications, then installed `redmineflux_platform` fresh and let all 65
+migrations run in true order. Result: **no error** — migration 023 (`create_rf_leaves`) never creates a
+`leave_type` varchar column on a fresh install, only `leave_type_id`, so there's nothing for this bug's root
+cause (the legacy, `NOT NULL`, no-default `leave_type` column) to ever exist on a new install. Full
+investigation and evidence logged in `BUG-PLT-061.md`'s "Scope clarified by a genuine fresh-install test"
+section (same root cause, same conclusion applies here).
+
+**Conclusion: this bug is real on an upgraded deployment, not on a fresh install.** The real-dump stack this
+bug was found on genuinely carries forward an older, pre-consolidation `rf_leaves.leave_type` column from a
+plugin version that predates the current codebase — not something this QA session fabricated or an artifact
+of the rollback/rerun technique used for `BUG-PLT-061`. Any customer upgrading from that kind of older schema
+(with a leave_type value that can't be cleanly mapped, for any reason) will still hit this exact 500 error
+through the live "New Leave Request" form and the `redmineflux_platform_create_leave` MCP tool alike. Keeping
+this bug open with the scope corrected to "affects upgrades from an older schema," not closing it.
 
 ## Impact on ticket #130154 testing
 

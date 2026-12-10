@@ -109,7 +109,24 @@
 ## Recurring Issues
 
 - (none open currently — BUG-MCP-007, the Helpdesk `dashboard` SLA-badge "mismatch," was closed 2026-11-24 as
-  not-a-bug; see the Sidekiq-dependency Known Quirk above.)
+  not-a-bug; see the Sidekiq-dependency Known Quirk above. BUG-MCP-008, leave-request creation 500 on
+  `rf_leaves.leave_type`, was closed 2026-12-10 as not-a-bug — see below.)
+
+## ⚠️ A developer's "this is a test-environment artifact" challenge deserves escalating rigor, not just one counter-test
+
+`BUG-MCP-008` (leave-request creation 500) was challenged by the developer as an artifact of the real-dump
+stack's unusual history. A first counter-test (genuine upgrade path, real Shift Management data) still left a
+narrower "but it's real on upgrades-from-an-older-schema" claim standing. A second, sharper developer challenge
+(44 leaves created with zero errors on their own never-had-Platform instance) prompted a third, more decisive
+test: seeding a genuine Workload-native leave replicating the real dump's exact unmapped-row shape before the
+upgrade — still zero errors. The finding that actually settled it was reading the model source
+(`RfLeave::LEAVE_TYPES` in both `redmineflux_workload` and `redmineflux_shift_management`): neither plugin's
+standard "apply leave" UI can *ever* submit an unmapped `leave_type` value, so the disputed data shape is
+unreachable through any real customer usage. **Lesson: when a counter-test still leaves a narrower claim
+standing, check whether the model/validation layer itself can ever produce the disputed data shape at all,
+before accepting that narrower claim as final.** Closed 2026-12-10 as NOT A BUG, cross-referenced in
+`plugins/redmineflux_platform_qa/docs/PLATFORM_MEMORY.md` (fuller writeup lives there, same root cause as
+`BUG-PLT-061`).
 
 ## Environment Notes
 

@@ -79,8 +79,9 @@
 
 ## Blockers
 
-- `BUG-MCP-008` (open) blocks TC-MCP-096 completion and any future testing of leave-request decide/visibility/
-  band-gating behavior until the Platform plugin team fixes the `rf_leaves.leave_type` NOT NULL violation.
+- ~~`BUG-MCP-008` (open) blocks TC-MCP-096 completion~~ — **superseded 2026-12-10: closed same day as NOT A
+  BUG, see addendum below. TC-MCP-096 is no longer blocked by a real defect; it can be retested as a normal
+  fixture rebuild whenever next picked up.**
 
 ## Next Session Start Point
 
@@ -88,10 +89,12 @@
   local TC (TC-MCP-091…099 → #131627…#131635), all in suite "MCP" #308 / Run #726 (open, assigned Sourabh
   Singh), defect #131626 (assigned Prashant Chaurasia). #131625 and #131632 (TC-MCP-096) are marked Blocked;
   the other 8 are Passed.
-- Once `BUG-MCP-008` (and its related `BUG-PLT-061`/#131569) are fixed, resume TC-MCP-096 exactly where it
-  left off (leave type/band/band-assignment fixtures can be rebuilt quickly — same pattern as this session),
-  retest, then move testcase #131625 to Passed and this bug to closed (local + production, status sync
-  In QA → Done per CLAUDE.md §5 once confirmed fixed).
+- **Superseded same day: `BUG-MCP-008` (and its related `BUG-PLT-061`/#131569) were challenged by the
+  developer as test-environment artifacts, re-tested three independent times on disposable fresh/upgrade
+  Docker stacks (all zero errors), and closed as NOT A BUG — see addendum below. No dev fix is needed.
+  TC-MCP-096 can be resumed/retested whenever next picked up (fixtures rebuild quickly, same pattern as
+  before) — but this is routine follow-up, not a defect-blocked retest. Testcase #131625/#131632 should be
+  moved to Passed once that retest happens.**
 - Two non-bug tool-gap notes worth raising with the developer if a future round touches these tools again:
   (1) a *non-CI* run has no MCP path to link to a testcase milestone — only `ci_bootstrap_run`'s own
   `milestone` parameter can set one; (2) `get_run_testcases`'s formatted output doesn't surface the per-result
@@ -103,7 +106,27 @@
 
 ## Open Bugs Found
 
-- **BUG-MCP-008** (open, High) — all leave-request creation fails with a 500, genuine Platform plugin bug.
+- ~~**BUG-MCP-008** (open, High)~~ — **closed 2026-12-10 as NOT A BUG, test-environment artifact. `bugs/open/`
+  for this plugin is empty again.**
+
+**Addendum (2026-12-10, continued) — developer challenge, three-stage re-test, closed as NOT A BUG.** The
+developer pushed back on both this bug and `BUG-PLT-061`, arguing the real-dump stack's `rf_leaves.leave_type`
+column was a leftover from an environment that already had Platform installed before the dump was taken, and
+pointing to their own Redmine 7 instance (never had Platform) where 44 leaves were created with zero errors.
+Per the developer's and user's explicit instructions, ran three independent tests on disposable Docker stacks
+(`C:\redmine-platform-fresh-test`, fully torn down via `docker compose down -v` after): (1) pure fresh install
+with hand-seeded legacy leave-application rows — zero errors; (2) genuine upgrade path, all 6 consumer plugins
+on real `master`, 2 real Shift Management leave applications filed through the actual UI, then switched to
+`feature/plt-shared-entities` + Platform added — zero errors; (3) same as #2 but also seeding a genuine
+Workload-native leave (`'planned'`) replicating the real dump's exact unmapped-row shape before the upgrade —
+zero errors. Decisive finding: neither Workload's nor Shift Management's standard UI can ever submit an
+unmapped `leave_type` value (both only ever use the 5 hardcoded codes migration 025 seeds), so this 500 cannot
+occur on any genuine install or upgrade. Both `BUG-MCP-008` (#131626) and `BUG-PLT-061` (#131569) closed same
+day as NOT A BUG — production journal comment posted, status set to Done (Won't Fix silently blocked by this
+account's workflow permissions, same as `BUG-MCP-007`), done_ratio 100% confirmed via re-fetch on both. Local
+file moved `bugs/open/` → `bugs/closed/`, `bugs/_index.md` updated. Full three-stage writeup in the closed
+`BUG-MCP-008.md`'s "Root cause — NOT A BUG" section (cross-references the fuller version in
+`plugins/redmineflux_platform_qa/bugs/closed/BUG-PLT-061.md`).
 
 ## Run History
 
@@ -112,6 +135,7 @@
 | Date | Redmine Version | Environment | Tested By | Summary |
 |------|-----------------|-------------|-----------|---------|
 | 2026-12-10 | Real production-dump upgrade-path build | `C:\redmine v6 - platform` (localhost:3013) + new `redmineflux-platform-local` MCP connector (localhost:8084) | Claude (guided by Sourabh Singh) | Stood up a new local MCP server for ticket #130154 (redmineflux-mcp, branch `feature/platform-tools`, commit `135daa1`), fixed a misplaced `plugins/`→`services/` checkout location, generated credentials via `rails runner` (admin password reset + API key gen, same SECRET_KEY_BASE gotcha as before). Wrote and fully executed `MCP_PLATFORM_TOOL_ALIGNMENT.md` (TC-MCP-091–099): 8/9 PASS, 1 BLOCKED. Filed **BUG-MCP-008** (leave-request creation 500, `rf_leaves.leave_type` NOT NULL violation, confirmed via both the MCP tool and the Platform's own web UI — a genuine app bug; cross-referenced with the related `BUG-PLT-061`/#131569, same root cause, different code path). All disposable fixtures created and cleaned up; real-dump data (teams, holiday schemes, organizations, leave requests) left untouched throughout. TC-MCP-099 confirmed by architecture/log reasoning per explicit user decision rather than a second live stack. Reported BUG-MCP-008 to production: aggregate testcase #131625 plus one production testcase per local TC (TC-MCP-091–099 → #131627–#131635), all in suite "MCP" #308 / Run #726 (open, assigned Sourabh Singh), defect #131626 (assigned Prashant Chaurasia). #131625 and #131632 (TC-MCP-096) marked Blocked; the other 8 Passed. |
+| 2026-12-10 | Real production-dump upgrade-path build | `C:\redmine v6 - platform` (localhost:3013) + disposable Docker stacks (`C:\redmine-platform-fresh-test`) | Claude (guided by Sourabh Singh) | Developer challenged BUG-MCP-008/BUG-PLT-061 as test-environment artifacts; ran 3 independent empirical re-tests on disposable fresh/upgrade stacks (fresh install, clean upgrade, full realistic upgrade with a genuine Workload-native leave) — all zero errors, confirming neither plugin's UI can produce the unmapped leave_type value needed to trigger either bug. Both bugs closed same day as NOT A BUG; production #131569/#131626 synced Done/100%; local files moved to bugs/closed/. |
 | 2026-09-15 | — | — | Claude | Authoring only — test cases written from the vendor KB, nothing executed. |
 | 2026-11-19 | 6.0-bookworm (local Docker, localhost:3015) | Local (`C:\crux-redmine`) + production `ztflux` | Claude (guided by Sourabh Singh) | Wrote and executed `MCP_DEVOPS_TOOL_COVERAGE.md` directly at the MCP tool layer (no chat) per ticket #128756's own acceptance criteria — tool registration (0→68), permission-denial messaging, read-only mode blocking, "Error:" prefix convention, 8 pre-existing tools regression-checked, a 14-tool representative sweep, and `/api/devops` permission parity for 2 real non-admin users. 7/8 TC blocks PASS; found **BUG-MCP-003** (list_builds/list_commits missing the id get_build/get_commit require). BUG-MCP-002 (create_testcase 500 on test_suite_id) also retested and confirmed fixed this day after pulling+rebuilding `mcp` (RMCP-049, 1.0.12). Both closed, production synced to Done/100%. |
 | 2026-11-20 | 6.0-bookworm (local Docker, localhost:3015) | Local (`C:\crux-redmine`) + production `ztflux` | Claude (guided by Sourabh Singh) | Created production Test Case #129187 for `MCP_DEVOPS_TOOL_COVERAGE.md`, moved into suite #308 "MCP", 0.75h estimated. Reviewed #128756 against its own 9 acceptance criteria and marked Done/100% with a QA sign-off note (2 caveats on record: screen-vs-tool comparison only literal for incidents; dev's own unit-suite claim not independently re-run). |

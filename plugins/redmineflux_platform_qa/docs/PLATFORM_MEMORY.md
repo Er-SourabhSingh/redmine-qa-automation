@@ -870,6 +870,50 @@ lt WHERE rf_leaves.leave_type_id = lt.id AND rf_leaves.leave_type IS NULL`), the
 ... SET NOT NULL` to restore the original constraint. Safe for continuing QA work, but does not substitute for an
 actual dev fix to migration 027 — left open as `BUG-PLT-061`.
 
+**2026-12-10 — developer challenged BUG-PLT-061/BUG-MCP-008 as real-dump test-environment artifacts; settled
+with a genuine fresh-install test, not argument.** Developer's claim: the real-dump's source server already had
+Platform's migrations 1-35 applied before the dump was taken, and on a true fresh install migration 026 drops
+`leave_type` before 027 runs, so no customer hits this — pointed to their own Redmine 7 (port 8091) instance,
+never had Platform, 44 leaves created with zero errors.
+
+Built a disposable stack (`C:\redmine-platform-fresh-test`, empty Postgres volume, zero plugins at first),
+hand-seeded 3 real Shift Management leave applications into a legacy `rf_leave_applications` table (schema from
+the migration's own test fixtures), then added `redmineflux_platform` and ran all 65 migrations fresh, in true
+order, for the first time. **Result: zero errors** — `26 DataMigrateLeaveTypeToId: "already removed — nothing
+to do"`, `27 DataMergeShiftLeaveApplications: "moved 3 of 3 leave application(s)"`.
+
+**Root cause of the scope gap**: migration `023_create_rf_leaves.rb` never creates a `leave_type` varchar
+column on a fresh install — only `leave_type_id`, from day one. So the developer is right that a brand-new
+install never has this problem. But the real-dump stack's `leave_type` column is a genuine leftover from an
+older, no-longer-present plugin version predating the current codebase (`redmineflux_workload`'s current
+migration folder has no `create_table :rf_leaves` at all) — a real upgrade scenario, not a fabricated one.
+Combined with a genuinely pre-existing unmapped row (`rf_leaves#23`, `leave_type='sick'`, `leave_type_id NULL`,
+`created_at` 2026-09-16, untouched by any QA session), 026 can never drop that column on that stack.
+
+**Verdict: both bugs are real, scope corrected to "upgrade from an older/pre-consolidation schema," not "every
+install."** Not closed as false positives. Full writeup in `BUG-PLT-061.md` and `BUG-MCP-008.md`'s own "Scope
+clarified by a genuine fresh-install test" sections. Lesson for future disputes like this: when a developer
+disputes an environment's realism, build the counter-scenario and run it rather than re-arguing from the
+existing (possibly contaminated) stack — it settles the question either way, faster than more analysis of data
+already collected.
+
+**Superseded the same day by a stronger, fully empirical finding — both bugs actually closed as NOT A BUG.**
+The developer pushed back a second time, more sharply: 44 leaves created with zero errors on their own
+never-had-Platform Redmine 7 instance. Rather than re-arguing, ran 3 increasingly rigorous tests on disposable
+Docker stacks per the developer's/user's own explicit instructions — pure fresh install, a genuine upgrade path
+with real Shift Management leave applications filed through the actual UI, and the same again but also seeding
+a genuine Workload-native leave replicating the real dump's exact unmapped-row shape. **All three completed
+with zero errors.** The decisive discovery that settled it for good: reading `RfLeave::LEAVE_TYPES` in both
+plugins' models showed neither standard "apply leave" UI can *ever* submit an unmapped `leave_type` value — both
+only ever use the 5 hardcoded codes migration 025 seeds. That means migration 026's column-drop and 027's merge
+will always succeed on any real customer's genuine upgrade; the one unmapped row on the real-dump stack was
+specific to that one stack's own unusual, non-reproducible history. **Both `BUG-PLT-061` and `BUG-MCP-008`
+closed 2026-12-10 as NOT A BUG — test-environment artifact**, superseding the "scope corrected, still open"
+verdict above. **Lesson, refined: a developer's challenge deserves escalating rigor, not just one counter-test
+— if the first counter-test still leaves open a narrower "but it's real on upgrades" claim, check whether the
+*model/validation layer itself* can ever produce the disputed data shape at all before accepting that narrower
+claim as the final word.**
+
 ## ⚠️ This real-dump environment has pre-existing `demo_seed` data (2026-09-03) that can coincidentally look like a migration defect — always check the `action`/`created_at` provenance before filing
 
 Twice this session, a surface-level "duplicate" or "orphaned" finding was traced back to harmless pre-existing

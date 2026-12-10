@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-MCP-008
-- Production Redmine Issue ID: <!-- not yet reported to production -->
+- Production Redmine Issue ID: #131626
 - Title: Creating any leave request fails with a 500 Internal Server Error — `rf_leaves.leave_type` NOT NULL column never populated
 - Redmine version: 6.x (real production-dump upgrade path, see `PLATFORM_DATA_MIGRATION_INTEGRITY.md`)
 - Plugin name: Redmineflux Platform (`redmineflux_platform`) — surfaced while testing the MCP tool alignment ticket #130154's `redmineflux_platform_create_leave` tool, but reproduced independently through the plugin's own web UI, so this is a Platform plugin bug, not an MCP-layer bug

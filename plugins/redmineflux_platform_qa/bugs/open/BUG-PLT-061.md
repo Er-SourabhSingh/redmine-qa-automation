@@ -75,7 +75,8 @@ DETAIL:  Failing row contains (27, 36, 2026-09-16, 2026-09-17, 2.00, Attending a
 
 ## Related bug (cross-plugin, same root cause, different code path)
 
-Found later the same day, same stack: **`BUG-MCP-008`**
+Found later the same day, same stack: **`BUG-MCP-008`** (production `#131626`, reported 2026-12-10, assigned
+Prashant Chaurasia — same as this bug)
 (`plugins/redmineflux_mcp_qa/bugs/open/BUG-MCP-008.md`) — the identical `rf_leaves.leave_type` NOT NULL
 violation, but hit through the **live application code path**
 (`RedminefluxPlatform::Api::V1::RecordsController#create`, used by both the web UI's "New Leave Request" form

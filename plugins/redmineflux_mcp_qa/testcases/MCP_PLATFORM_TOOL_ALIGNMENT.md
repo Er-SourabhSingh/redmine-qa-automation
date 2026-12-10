@@ -1,7 +1,9 @@
 # Test Suite — MCP Server: Redmineflux Platform Tool Alignment (production #130154)
 
 > **Status: EXECUTED 2026-12-10 — 8 of 9 TCs PASS, 1 BLOCKED by `BUG-MCP-008` (a genuine Platform app bug, not
-> an MCP-layer bug — see TC-MCP-096). Not yet reported to production; see this file's bottom section.**
+> an MCP-layer bug — see TC-MCP-096). Reported to production the same day: testcase #131625 (suite "MCP" #308,
+> Run #726, assigned Sourabh Singh), defect #131626 (assigned Prashant Chaurasia) — see this file's bottom
+> section.**
 >
 > Source: production ticket **#130154** ("Redmineflux MCP Server: align all tools with the Redmineflux Platform
 > (shared records through Platform tools)"), status In QA, done 95%. Depends on **#130153** (the Platform
@@ -420,6 +422,10 @@ TC given the confidence already available).
   Band #1, Band Assignment #1, user `mcp.leavetest` #475, and the temporary API token generated for #475).
   Nothing was left behind in the real-dump environment beyond the new audit-trail entries those operations
   themselves created (expected and correct, not cleanup debt).
-- Not yet done: reporting this suite's results and `BUG-MCP-008` to production (`REDMINEFLUX-MCP-SETUP.md` §4
-  write-approval workflow) — awaiting explicit instruction, per this repo's standing "never report/close
-  without permission" rule.
+- **Reported to production 2026-12-10**, per explicit user approval and `REDMINEFLUX-MCP-SETUP.md` §4:
+  Testcase `#131625` ("MCP_PLATFORM_TOOL_ALIGNMENT — MCP Platform tool alignment (#130154)") created in suite
+  "MCP" #308, assigned to Sourabh Singh; Run `#726` created (state=2, left open, per the standing "never close
+  a run without permission" rule), environment "Win + Chrome + Ver6", assigned to Sourabh Singh; defect
+  `#131626` created via `report_defect` (Bug tracker, Priority High, Defect Type Functional, Defect Severity
+  High-severity, Defect priority High), assigned to Prashant Chaurasia (same assignee as the related
+  `BUG-PLT-061`/#131569), linked to testcase #131625, which is now marked **Blocked**.

@@ -1,9 +1,10 @@
 # Test Suite — MCP Server: Redmineflux Platform Tool Alignment (production #130154)
 
 > **Status: EXECUTED 2026-12-10 — 8 of 9 TCs PASS, 1 BLOCKED by `BUG-MCP-008` (a genuine Platform app bug, not
-> an MCP-layer bug — see TC-MCP-096). Reported to production the same day: testcase #131625 (suite "MCP" #308,
-> Run #726, assigned Sourabh Singh), defect #131626 (assigned Prashant Chaurasia) — see this file's bottom
-> section.**
+> an MCP-layer bug — see TC-MCP-096). Reported to production the same day: one production testcase per local
+> TC (TC-MCP-091…099 → production #131627…#131635) plus an aggregate overview testcase (#131625), all in suite
+> "MCP" #308 / Run #726 (assigned Sourabh Singh), defect #131626 (assigned Prashant Chaurasia) — see this
+> file's bottom section for the full ID map.**
 >
 > Source: production ticket **#130154** ("Redmineflux MCP Server: align all tools with the Redmineflux Platform
 > (shared records through Platform tools)"), status In QA, done 95%. Depends on **#130153** (the Platform
@@ -77,6 +78,8 @@
 organizations/contacts, holiday schemes/holidays, leave types/bands/band assignments/leave requests, audit
 events, and settings — not spread thinly across the 7 consumer plugins' own groups.
 
+**Production testcase:** #131627, suite "MCP" (#308), Run #726.
+
 **Result (2026-12-10, CONFIRMED via setup log, no manual tool call needed):** **PASS.** Server log:
 `Loaded plugin: platform — 90 tools (Shared records every app uses: teams and memberships, departments,
 organizations, contacts, who works where, products, holiday schemes and holidays, working days, leave types,
@@ -99,6 +102,8 @@ live duplicates.
 
 **Expected Result:** No plugin's default tool list independently duplicates a Platform-owned entity; each
 says so explicitly in its own description, with a documented legacy-tool escape hatch, not a silent removal.
+
+**Production testcase:** #131628, suite "MCP" (#308), Run #726.
 
 **Result (2026-12-10, CONFIRMED via setup log):** **PASS, for all 6 installed plugins.**
 - `timesheet` — "team tools: use the Platform group (39 tools; 7 older team tools listed only with
@@ -136,6 +141,8 @@ be left returning 404s" requirement — see TC-MCP-096.
 
 **Expected Result:** Every operation succeeds and is reflected identically on the Platform's own web UI.
 
+**Production testcase:** #131629, suite "MCP" (#308), Run #726.
+
 **Result (2026-12-10, LIVE EXECUTION):** **PASS.**
 - `redmineflux_platform_list_departments()` → 3 existing departments confirmed (#9 Engineering, #8 [Demo]
   Customer Support, #7 [Demo] Engineering) — baseline read correct before mutating anything.
@@ -168,6 +175,8 @@ be left returning 404s" requirement — see TC-MCP-096.
    `PLATFORM_DATA_MIGRATION_INTEGRITY.md` TC-PLT-364) reads identically through the MCP tool and the web UI.
 
 **Expected Result:** CRUD succeeds on disposable fixtures; reads of existing real data match the web UI exactly.
+
+**Production testcase:** #131630, suite "MCP" (#308), Run #726.
 
 **Result (2026-12-10, LIVE EXECUTION):** **PASS.**
 - `redmineflux_platform_create_organization(name="MCP-Org-Test", email="mcp-org-test@example.invalid")` →
@@ -207,6 +216,8 @@ be left returning 404s" requirement — see TC-MCP-096.
 
 **Expected Result:** All operations succeed and match the web UI; recurring-holiday expansion and the
 working-day check are both correct.
+
+**Production testcase:** #131631, suite "MCP" (#308), Run #726.
 
 **Result (2026-12-10, LIVE EXECUTION):** **PASS**, with one deliberate scope adjustment (documented below).
 - `redmineflux_platform_list_holiday_schemes()` → 3 schemes confirmed: #28 Helpdesk (imported), #26 [Demo]
@@ -258,6 +269,8 @@ lifecycle with the Platform's own visibility rules).
 **Expected Result:** Full lifecycle works; visibility and band-gating match the Platform's own web behavior
 exactly; non-authorized actions are refused with the same message class the web UI gives.
 
+**Production testcase:** #131632, suite "MCP" (#308), Run #726 — marked Blocked, linked to defect #131626.
+
 **Result (2026-12-10, LIVE EXECUTION):** **BLOCKED — BUG-MCP-008 found.**
 - Created a non-admin fixture user `mcp.leavetest` (#475, `redmineflux_core_create_user`) to exercise this and
   later TCs that need a non-admin identity.
@@ -305,6 +318,8 @@ exactly; non-authorized actions are refused with the same message class the web 
 **Expected Result:** Admin sees real audit data matching the web UI; non-admin is refused; settings read
 matches the web UI.
 
+**Production testcase:** #131633, suite "MCP" (#308), Run #726.
+
 **Result (2026-12-10, LIVE EXECUTION):** **PASS.**
 - `redmineflux_platform_list_audit_events(per_page=5)` → top 5 events (#172…#168) matched this very session's
   own actions exactly (e.g. "#172 ... Deleted MCP-Test-Leave-Type by Redmine Admin (#1)"), confirming the
@@ -345,6 +360,8 @@ returning 404s."
 
 **Expected Result:** Every legacy tool call is handled gracefully (alias or clear deprecation notice), none
 silently 404 as if the endpoint vanished.
+
+**Production testcase:** #131634, suite "MCP" (#308), Run #726.
 
 **Result (2026-12-10, LIVE EXECUTION):** **PASS.**
 - Restarted the `mcp` service (`docker-compose.yml`, `mcp` service) with `REDMINEFLUX_LEGACY_TOOLS: "true"`
@@ -387,6 +404,8 @@ silently 404 as if the endpoint vanished.
 **Expected Result:** The Platform group's presence/tool count is identical regardless of which consumer
 plugins are or are not also installed; no consumer-plugin tool ever requires a plugin that isn't installed.
 
+**Production testcase:** #131635, suite "MCP" (#308), Run #726.
+
 **Result (2026-12-10):** **CONFIRMED by architecture/code reasoning, not by a second live stack** (explicit
 user decision — building a Platform-only disposable stack was judged not worth the extra infra for this one
 TC given the confidence already available).
@@ -423,9 +442,23 @@ TC given the confidence already available).
   Nothing was left behind in the real-dump environment beyond the new audit-trail entries those operations
   themselves created (expected and correct, not cleanup debt).
 - **Reported to production 2026-12-10**, per explicit user approval and `REDMINEFLUX-MCP-SETUP.md` §4:
-  Testcase `#131625` ("MCP_PLATFORM_TOOL_ALIGNMENT — MCP Platform tool alignment (#130154)") created in suite
-  "MCP" #308, assigned to Sourabh Singh; Run `#726` created (state=2, left open, per the standing "never close
-  a run without permission" rule), environment "Win + Chrome + Ver6", assigned to Sourabh Singh; defect
-  `#131626` created via `report_defect` (Bug tracker, Priority High, Defect Type Functional, Defect Severity
-  High-severity, Defect priority High), assigned to Prashant Chaurasia (same assignee as the related
-  `BUG-PLT-061`/#131569), linked to testcase #131625, which is now marked **Blocked**.
+  one production testcase per local TC, plus an aggregate overview testcase, all in suite "MCP" #308 / Run
+  `#726` (state=2, left open per the standing "never close a run without permission" rule), environment
+  "Win + Chrome + Ver6", all assigned to Sourabh Singh:
+
+  | Local TC | Production testcase | Result |
+  |---|---|---|
+  | (aggregate overview) | #131625 | Blocked (defect #131626) |
+  | TC-MCP-091 | #131627 | Passed |
+  | TC-MCP-092 | #131628 | Passed |
+  | TC-MCP-093 | #131629 | Passed |
+  | TC-MCP-094 | #131630 | Passed |
+  | TC-MCP-095 | #131631 | Passed |
+  | TC-MCP-096 | #131632 | Blocked (defect #131626) |
+  | TC-MCP-097 | #131633 | Passed |
+  | TC-MCP-098 | #131634 | Passed |
+  | TC-MCP-099 | #131635 | Passed |
+
+  Defect `#131626` created via `report_defect` (Bug tracker, Priority High, Defect Type Functional, Defect
+  Severity High-severity, Defect priority High), assigned to Prashant Chaurasia (same assignee as the related
+  `BUG-PLT-061`/#131569), linked to both #131625 and #131632.

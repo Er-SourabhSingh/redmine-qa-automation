@@ -53,6 +53,7 @@
 | BUG-PLT-058 | Team member's "Manage workload" / "Approve leave" permission checkboxes cannot be unchecked via Edit member — reports "Successful update" but silently retains the old checked value. Fixed 2026-10-17 (commit `4f40f18`) — CONFIRMED FIXED | Closed | Medium | 6 | #123877 | bugs/closed/BUG-PLT-058.md |
 | BUG-PLT-059 | Contacts list page's "Organization name" column always shows "—" even for contacts with a real linked organization — the detail page and CSV export (`company_id`) both correctly resolve it, confirming the list reads a separate, never-populated `company_name` field instead. Fixed 2026-10-17 (commit `4f40f18`) — CONFIRMED FIXED | Closed | Medium | 6 | #123882 | bugs/closed/BUG-PLT-059.md |
 | BUG-PLT-060 | One-time CRM Company→Organization merge migration can never catch legacy companies created after it already ran — 2 real companies/contacts permanently orphaned on a real old-dump upgrade test; contact page shows raw ID "Organization: 57" instead of a safe fallback. Fixed 2026-10-17 (commit `fbade94` + CRM commit `695141d`) — CONFIRMED FIXED | Closed | High | 6 | #123491 | bugs/closed/BUG-PLT-060.md |
+| BUG-PLT-061 | Shift Management legacy leave-application merge crashes on upgrade — migration 027's INSERT into `rf_leaves` never populates the NOT NULL `leave_type` column, so the entire migration rolls back and legacy leave history is stranded, unmerged | Open | High | 6 | #131569 | bugs/open/BUG-PLT-061.md |
 
 ## Retracted
 

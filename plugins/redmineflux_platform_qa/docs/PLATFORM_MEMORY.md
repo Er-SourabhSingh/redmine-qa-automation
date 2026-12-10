@@ -828,3 +828,64 @@ This instance has real SMTP delivery configured (`config/configuration.yml`: `sm
 - URL: `http://localhost:3013`
 - Plugin drop-in path: `C:\redmineflux palform\plugins\<plugin_folder>`
 - After dropping/updating plugin source: `docker compose restart redmine` (from `C:\redmine-docker-6-platform`) to re-run `bundle install`, then `docker exec -it redmine-docker-6-platform-redmine-1 bundle exec rake redmine:plugins:migrate RAILS_ENV=production` (migrations are manual, never automatic — see root MEMORY.md).
+
+## ⚠️ A separate, dedicated environment restored from a real production `pg_dump` exists for ticket #130153 (2026-12-10)
+
+For the real-dump upgrade-path verification requested in ticket #130153, a different isolated stack —
+`C:\redmine v6 - platform`, same port `localhost:3013` but a **different** docker-compose project from the
+fixture-based `redmine-docker-6-platform` environment described above — was restored directly from a production
+`pg_dump` (Postgres, not the fixture environment's MySQL). Do not confuse the two: this real-dump stack has
+genuine legacy/pre-consolidation data (orphaned users, `demo_seed` rows from 2026-09-03, real historical leave
+applications) that the fixture environment never had, and is the only place where migration bugs tied to *real*
+legacy data shape (as opposed to a hand-built fixture) can be found — `BUG-PLT-061` only ever reproduces here.
+
+## ⚠️ A migration's `schema_migrations` row claiming "applied" does NOT prove its body ran to completion — only a rollback+rerun or a guarded-only-column check proves it
+
+Migration `027_data_merge_shift_leave_applications.rb` was marked applied, but its INSERT into `rf_leaves` never
+populates the NOT NULL `leave_type` column (only `leave_type_id`), so a real run against actual legacy data hits a
+`PG::NotNullViolation` that rolls back the whole transaction. Two ways this was conclusively proven, both reusable
+patterns for future migration-integrity investigations:
+
+1. **Direct rollback + forward re-run** against the live real-dump data: `bundle exec rake
+   redmine:plugins:migrate NAME=redmineflux_platform VERSION=<n-1> RAILS_ENV=production` then migrate forward
+   again, inside the container, with full (not `tail`-truncated) output redirected to a file. A `tail -N` on a
+   failing migration's output can look like normal progress — always redirect the full log and check the exit
+   code, don't trust a truncated preview.
+2. **The guarded-vs-unconditional column test**: when a migration's `up` method has an early `return` guard, a
+   column it declares *unconditionally* elsewhere (e.g. `source_leave_application_id`, added by migration 023
+   regardless of upgrade path, by deliberate design) proves nothing about whether a *later* migration's guarded
+   block ran — but a column that ONLY exists inside that later migration's own code, after its guard
+   (`source_leave_adopted`, added only inside 027's `up`, only reachable past its guard), is airtight: if it's
+   missing, that migration's body genuinely never completed, no matter what `schema_migrations` says.
+
+**Env var gotcha for direct `rake` calls inside this Docker setup**: the container's entrypoint script translates
+`REDMINE_SECRET_KEY_BASE` for the app server automatically, but a raw `bundle exec rake` invocation needs
+`SECRET_KEY_BASE` explicitly set — prefix with `SECRET_KEY_BASE=$REDMINE_SECRET_KEY_BASE bundle exec rake ...` or
+it fails with `Missing secret_key_base for 'production' environment`.
+
+**Repair technique used to unblock the environment (not a fix for the underlying plugin bug)**: temporarily
+`ALTER TABLE ... ALTER COLUMN ... DROP NOT NULL`, re-run the now-passing migration, backfill the correct value via
+a join against the already-populated foreign key (`UPDATE rf_leaves SET leave_type = lt.name FROM rf_leave_types
+lt WHERE rf_leaves.leave_type_id = lt.id AND rf_leaves.leave_type IS NULL`), then `ALTER TABLE ... ALTER COLUMN
+... SET NOT NULL` to restore the original constraint. Safe for continuing QA work, but does not substitute for an
+actual dev fix to migration 027 — left open as `BUG-PLT-061`.
+
+## ⚠️ This real-dump environment has pre-existing `demo_seed` data (2026-09-03) that can coincidentally look like a migration defect — always check the `action`/`created_at` provenance before filing
+
+Twice this session, a surface-level "duplicate" or "orphaned" finding was traced back to harmless pre-existing
+seed/demo data rather than a genuine migration bug: a "possible duplicate organization" (Contact consolidation
+check) and a same-date "Diwali" holiday appearing in two different holiday schemes (Holiday de-dup check) both
+turned out to be `demo_seed`-tagged rows created 2026-09-03, unrelated to the actual migrated data created
+2026-12-10. **Lesson: on this environment specifically, always check a suspicious row's `action`/`created_at`
+provenance (audit events, or a row's own timestamp) before concluding it's a migration defect — this environment
+has real pre-existing demo data mixed in with the genuinely migrated data, unlike the clean fixture
+environment.**
+
+## ⚠️ Writing formal test cases is part of the verification work itself, not a step that can be deferred past production reporting
+
+This session initially did the full real-dump verification (7 consolidation claims, the `BUG-PLT-061` root-cause
+investigation) without writing the corresponding TCs into `PLATFORM_DATA_MIGRATION_INTEGRITY.md` first — the user
+caught this directly before the bug was reported to production. **Lesson: write/update the suite `.md` file's TCs
+as verification work happens, not after, and never defer it past the point of reporting a bug to production** —
+TC-PLT-360–367 were written retroactively this session to close the gap, which worked, but is strictly worse
+than writing them as each check was performed.

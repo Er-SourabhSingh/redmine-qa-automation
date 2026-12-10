@@ -222,9 +222,152 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 
 ---
 
+---
+
+## Real Production Dump Upgrade Path (ticket #130153, second wave)
+
+> TC-PLT-040 … TC-PLT-050 above verified the upgrade against **fabricated** `PLT-BASELINE-*` fixtures in an earlier cycle (2026-09-29/30). The cases below re-verify the same consolidation claims against a **genuine production pg_dump** (`dump/redmine-db-2026-12-10.dump`, restored into a fresh isolated stack, `C:\redmine v6 - platform`, before `redmineflux_platform` was ever added), specifically because ticket #130153 itself promises "upgrade from old plugin versions... nothing lost or duplicated" — a claim a hand-built fixture can look correct on while still missing a real-world data shape a live production database actually contains.
+
+### TC-PLT-360: Organization dedup survives a real-dump upgrade (BUG-PLT-006 fix re-verified against production data)
+
+**Verifies:** Ticket #130153 Key Features — Organization/Company merge; regression check for `BUG-PLT-006`.
+**User Role:** Admin (DB-level verification).
+
+**Steps:**
+1. Restore the real production dump, confirm Organization/Company data renders correctly pre-upgrade.
+2. Add `redmineflux_platform`, let migrations run.
+3. Query `rf_organizations` for any duplicate names (case-insensitive) and confirm the unique index from `BUG-PLT-006`'s fix is present and enforced.
+4. Confirm every `rf_crm_companies` row is correctly linked via `source_crm_company_id`, and the legacy table is dropped.
+
+**Expected Result:**
+- Zero duplicate organization names; all legacy CRM companies correctly linked; legacy table dropped.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** Case-insensitive unique index present and enforced; 0 duplicate names across all 11 `rf_crm_companies`, every one correctly linked via `source_crm_company_id`; `rf_crm_companies` dropped. `BUG-PLT-006`'s fix holds on real data.
+
+---
+
+### TC-PLT-361: Team leadership consolidation survives a real-dump upgrade (BUG-PLT-037/038/039 fix re-verified against production data)
+
+**Verifies:** Ticket #130153 Key Features — Team consolidation; regression check for `BUG-PLT-037`/`038`/`039`.
+**User Role:** Admin (DB-level + code verification).
+
+**Steps:**
+1. Post-upgrade, for every `rf_teams` row with a `lead_id` set, confirm `can_approve_leave`/`team_role` on that member's `rf_team_memberships` row are correctly auto-synced from `lead_id` (per `platform_team_patch.rb`'s "single source of truth" logic).
+2. Confirm zero duplicate team names.
+
+**Expected Result:**
+- `lead_id` is the source of truth; derived fields never drift from it; no duplicate team names.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** 0 inconsistencies across all 5 teams with a lead set; 0 duplicate team names. `BUG-PLT-037`/`038`/`039`'s fix holds on real data.
+
+---
+
+### TC-PLT-362: Helpdesk holiday merge survives a real-dump upgrade
+
+**Verifies:** Ticket #130153 Key Features — Holiday consolidation (Helpdesk → Platform).
+**User Role:** Admin (DB-level verification).
+
+**Steps:**
+1. Record `rf_helpdesk_holidays` and `rf_holidays` row counts pre-upgrade.
+2. Post-upgrade, confirm every `rf_helpdesk_holidays` row is now present in `rf_holidays`, and the legacy table is dropped.
+
+**Expected Result:**
+- All legacy Helpdesk holidays merged in; legacy table dropped; no data loss.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** `rf_helpdesk_holidays` (2 legacy rows) correctly merged into `rf_holidays` (7→9); legacy table dropped.
+
+---
+
+### TC-PLT-363: Shift Management leave-application merge survives a real-dump upgrade
+
+**Verifies:** Ticket #130153 Key Features — Leave consolidation (Shift Management → Platform), migrations `027_data_merge_shift_leave_applications.rb`/`028_drop_rf_leave_applications.rb`.
+**User Role:** Admin (DB-level verification).
+
+**Steps:**
+1. Record `rf_leave_applications` and `rf_leaves` row counts pre-upgrade (6 genuine legacy rows, dated 2026-09-10, confirmed not test-session fixtures).
+2. Post-upgrade, confirm every `rf_leave_applications` row is now present in `rf_leaves` (directly or adopted into an identical existing row), and the legacy table is dropped.
+
+**Expected Result:**
+- All 6 legacy leave applications merged in or adopted; legacy table dropped; no data loss, per the ticket's own "nothing lost or duplicated" criterion.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **FAIL — migration 027 crashes on real data and never completes.** `rf_leave_applications` (6 rows) remained un-merged and un-dropped after the standard upgrade; `rf_leaves` stayed unchanged at 7 rows. Re-ran the migration directly (`bundle exec rake redmine:plugins:migrate NAME=redmineflux_platform`) and captured the exact failure: `PG::NotNullViolation: null value in column "leave_type"` — migration 027's INSERT never populates the NOT NULL `leave_type` varchar column (only `leave_type_id`). 100% reproducible on this real data, not a test-environment artifact. Filed as **`BUG-PLT-061`** — see `bugs/open/BUG-PLT-061.md`. (Test DB subsequently repaired via a manual SQL backfill to continue testing — the underlying migration code bug remains unfixed.)
+
+---
+
+### TC-PLT-364: Contact consolidation survives a real-dump upgrade — no duplicates, no orphaned organization links
+
+**Verifies:** Ticket #130153 Key Features — Contact consolidation (CRM/Invoice `rf_crm_contacts` is the single canonical Contact table, per `005_create_rf_contacts.rb`'s own design — no separate legacy table to merge/drop for Contact itself).
+**User Role:** Admin (DB-level + live UI verification).
+
+**Steps:**
+1. Query `rf_crm_contacts` for duplicate emails and duplicate (first_name, last_name) pairs.
+2. Query for any contact whose `company_id` points at a non-existent `rf_organizations` row (the same defect class as `BUG-PLT-060`, applied to the Contact side).
+3. Live UI: open a real organization from the dump (`Harborview Health Partners`, id 2) on Platform's own Organization detail screen and confirm its Contacts tab shows the correct linked people, and the "Read by" badge lists all consuming plugins.
+
+**Expected Result:**
+- Zero duplicate contacts, zero orphaned `company_id` references, correct live cross-plugin visibility.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** All 18 `rf_crm_contacts` rows: 0 duplicate emails, 0 duplicate (first_name, last_name) pairs, all 18 `company_id` values resolve to a real `rf_organizations` row (0 orphans). Live UI (`/redmineflux_platform/list/organizations/2`) confirmed "Harborview Health Partners" correctly shows 2 real contacts (Dr. Amara Okafor, Ethan Walsh) with real CRM deals and activity, and a "Read by: CRM, Helpdesk, Invoice" badge confirming genuine cross-plugin consumption of the one shared row.
+- **Noted, not a bug:** `rf_organization_contact_links` (the separate "who works where" role-link feature from migration 037/052) is empty (0 rows) on this dataset — expected per the already-closed `BUG-PLT-026` ("fully built data model but zero UI... to actually create one"); every contact's simpler `company_id` link is correct and populated, which is the field this ticket's consolidation claim actually depends on.
+- **Noted, not a bug:** Platform's own "Organizations that look the same" duplicate-detector flagged 1 group of 3 ("[Demo] Northwind Traders"/"[Demo] Contoso Support Ltd"/"[Demo] Private Holdings") — checked live at `/redmineflux_platform/organizations/duplicates`; these are grouped only because they share a generic `@demo.invalid` email domain (pre-existing demo/seed data, unrelated to the real production dump), and are genuinely different companies with different names/industries. The detector is working as designed (same-domain heuristic), not misfiring.
+
+---
+
+### TC-PLT-365: Timesheet audit-log merge survives a real-dump upgrade (migrations 030/031)
+
+**Verifies:** Ticket #130153 Key Features — Audit consolidation (Timesheet → Platform), migrations `030_data_merge_timesheet_audit_logs.rb`/`031_drop_timesheet_audit_logs.rb`.
+**User Role:** Admin (DB-level + live UI verification).
+
+**Steps:**
+1. Post-upgrade, count how many `rf_audit_events` rows trace back to the legacy `timesheet_audit_logs` table via `source_timesheet_audit_log_id`, and confirm the legacy table itself is dropped.
+2. Check for any duplicate `source_timesheet_audit_log_id` (would indicate the merge ran more than once and double-counted).
+3. Spot-check merged row content (action type, dates, performed_by) for sanity.
+4. Live UI: filter Platform's own Audit log (`/redmineflux_platform/list/audit_events`) and confirm real Timesheet submission history (Submit/Approve/Reject/Resubmit/Withdraw) renders correctly.
+
+**Expected Result:**
+- Every legacy Timesheet audit row merged in, legacy table dropped, no duplicates, correct content, genuinely visible through the unified live Audit log.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** 63 of 71 `rf_audit_events` rows trace back to a real `source_timesheet_audit_log_id` (not a trivial empty-table case); 0 duplicates; `timesheet_audit_logs` confirmed dropped. Spot-checked rows show genuine, varied legacy actions (submit/approve/reject/resubmit/withdraw) with real dates spanning July–October 2026. Live UI (`/redmineflux_platform/list/audit_events?search=submit`) correctly renders 17 real Timesheet submission events with correct action/record/date.
+- **Noted, not a bug:** several merged rows show a blank ("—") User column in the UI despite a non-null `performed_by` (ids 27, 28, 30) in the DB — checked directly: these user ids simply don't exist in this restored dump's `users` table (orphaned references to accounts that existed on the original production server this dump came from, but aren't part of the restored user set). The migration correctly preserved the original `performed_by` value as-is, and the UI gracefully shows a blank rather than crashing or fabricating a name — correct handling of a missing-user reference, not a merge defect.
+
+---
+
+### TC-PLT-366: Shift Management's own data (attendance, shift assignments, leave balances) keeps working after a real-dump upgrade
+
+**Verifies:** Ticket #130153 — "Old data must keep working: ... Workload allocations, Shift assignments, attendance and leave balances."
+**User Role:** Admin (DB-level + live UI verification).
+
+**Steps:**
+1. Confirm `rf_attendance`, `rf_attendance_punches`, `rf_shift_assignments`, `rf_leave_balances` all retain their real pre-upgrade row counts (these are owned solely by Shift Management, not consolidated/merged like Organization/Leave/Audit — the claim here is "keeps working," not "merges").
+2. Check every `user_id` and `leave_type_id` foreign key in these tables still resolves to a real row (the same orphan-reference risk class as `BUG-PLT-061`, applied to Shift Management's own tables).
+3. Live UI: open Shift Management's own Leave balances and Attendance screens and confirm real data renders without error.
+
+**Expected Result:**
+- No data loss, zero orphaned foreign keys, screens render real pre-upgrade data correctly.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS.** 6 attendance rows, 1 attendance punch, 7 shift assignments, 21 leave balances all present, zero orphaned `user_id`/`leave_type_id` references across all four tables. Live UI (`/shift_management/leave_balances`) correctly renders real balances for 7 real users (John Anderson, Claire Dubois, James Harrison, Michael Johnson, David Kowalski, Sarah Mitchell, Thomas Walker) with correct opening/accrued/used/available math (e.g. 3.0 + 6.0 − 1.0 = 8.0). `/shift_management/attendance` loads without error (shows "No data" only because the default view is for the current admin user/month, which has no attendance rows in this dataset — not a defect). As a side effect, also reconfirmed `BUG-PLT-061`'s fix is now live: the consolidated Leave list (`/redmineflux_platform/list/leaves?from=redmineflux_shift_management`) correctly shows **13** leave requests (7 original + 6 now-merged Shift Management rows), matching the manually-backfilled DB state exactly.
+
+---
+
+### TC-PLT-367: Holiday de-duplication — "same holiday on the same date kept once" on real-dump upgrade data
+
+**Verifies:** Ticket #130153 — "Holiday calendars from several plugins must merge into the one active calendar (the same holiday on the same date kept once)."
+**User Role:** Admin (DB-level verification).
+
+**Steps:**
+1. Query `rf_holidays` for duplicate `(name, date, rf_holiday_scheme_id)` triples (would mean the Helpdesk-holiday merge migration itself inserted a duplicate — a real bug).
+2. Investigate any same-date overlap across different schemes to determine whether it's a genuine upgrade-merge gap or unrelated coincidental data.
+
+**Expected Result:**
+- Zero duplicates within the real migrated data itself.
+
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **PASS — 0 duplicate `(name, date, scheme)` triples.** One same-date overlap was found and investigated: `rf_holiday_scheme_id` 26 has "[Demo] Diwali (optional)" on 2026-11-08, and `rf_holiday_scheme_id` 28 has the real migrated "Diwali" (`source_helpdesk_holiday_id=1`) on the same date. Traced to the root cause: scheme 26 (`[Demo] India 2026`) and scheme 27 (`[Demo] US 2026`) were created on **2026-09-03 via a `demo_seed` audit action** — pre-existing synthetic demo data baked into this environment, unrelated to the real production dump. Scheme 28 (`Helpdesk (imported)`) was created **2026-12-10**, exactly when this session's upgrade migration ran — the genuine real-dump merge target. The overlap is a coincidence between unrelated demo content and real migrated data, not something the upgrade migration could or should have checked against (demo data isn't another plugin's pre-upgrade data). Within the real upgrade path itself (Helpdesk's 2 legacy holidays → scheme 28), there is no duplication — already confirmed in `TC-PLT-362`.
+
+---
+
 ## Evidence Map
 
-- Case ID: TC-PLT-040 … TC-PLT-050
+- Case ID: TC-PLT-040 … TC-PLT-050, TC-PLT-360 … TC-PLT-367
 - Screenshot: (bugs only)
 - Log: —
-- Bug reference: —
+- Bug reference: BUG-PLT-061 (TC-PLT-363)

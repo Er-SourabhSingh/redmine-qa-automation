@@ -2,9 +2,9 @@
 
 ## Last Session
 
-- Date: 2026-10-15
+- Date: 2026-12-10
 - Redmine Version: 6
-- Environment: `redmine v6 - platform`, `redmine-docker-6-platform` (localhost:3013), freshly rebuilt Docker image with the dev's Team/Leave/Holiday consolidation fixes pulled in
+- Environment: `redmine v6 - platform`, dedicated isolated Docker stack (`localhost:3013`) restored from a real production `pg_dump`, for ticket #130153 upgrade-path verification
 
 ## Session 2026-10-15 — retested all 11 In-QA PLT bugs after platform rebuild
 
@@ -532,6 +532,7 @@ real working page. The one place the "+" icon doesn't track `manage?` is Leaves 
 
 | 2026-10-16 | 6 | `redmine v6 - platform` (`redmine6platform-redmine-1`, localhost:3013) | Sourabh Singh | **The user's direct follow-up ("tume one by one platform ki sari permission de kar overview page test nhi kiya he") caught that the Overview sweep only tested 9 of Platform's 24 total permissions (every `view_*`, none of the `manage_*`) — completing the sweep found and filed `BUG-PLT-055`.** 7 of 11 "Create, edit and delete X" permissions (Departments/Organizations/Contacts/Contact Links/Leave Types/Leave Policy Bands/Leave Band Assignments) are completely non-functional on their own: `Entry#manage?` requires `visible_to?` as a precondition, and manage alone never satisfies it for these 7, producing a full 403 on both Overview and each entity's own dedicated screen. Teams is deliberately exempt via a documented `holder:` permission door; Holiday Schemes/Holidays/Leaves are only incidentally exempt via the already-filed `BUG-PLT-052`/`054`. TC-PLT-340 added, suite now 9/10 PASS. |
 | 2026-10-17 | 6 | `redmine v6 - platform` (localhost:3013) + `redmine-upgrade-test` (localhost:3016) | Sourabh Singh | **Full regression pass since `bugs/open/` emptied (CLAUDE.md §10/§13), scoped to the actual diff of the fix commits (`4f40f18`, `fbade94` on Platform; `695141d` on CRM) rather than all 17 suites — plan agreed with the user after they pointed out `PLATFORM_CROSS_PLUGIN_CRUD_MATRIX.md`'s own premise is now obsolete (native per-plugin create screens redirect to Platform).** `git pull` first retested and CONFIRMED FIXED all 4 open bugs: `BUG-PLT-057` (permission labels), `BUG-PLT-058` (member checkbox uncheck), `BUG-PLT-059` (Contacts Organization column) on :3013; `BUG-PLT-060` (CRM merge catch-up) on :3016 — DB confirmed both orphaned companies now merged (27→29 orgs), UI confirmed no more raw ids. Then ran the scoped regression: **Full** — Entity CRUD (Organizations search/duplicate-validation/tags all unchanged, Holiday Schemes control entity clean); Data Migration Integrity (TC-PLT-040's exact fixture no longer exists on this rebuilt environment, already covered by the BUG-PLT-060 retest on :3016 instead). **Spot-check** — Permissions report (already verified during the BUG-PLT-057 retest), Team Cross-Plugin Flow (Workload's Team Availability view renders Aurora Wren cleanly), Organization/Contact Cross-Plugin Flow (CRM's `/contacts` still redirects to Platform correctly). **Excluded** — Cross-Plugin CRUD Matrix (obsolete premise), Holiday/Leave Cross-Plugin Flow, Security, Performance, Filters, Overview, Vocabulary & Labels, Installation & Upgrade, Known Gaps, Old Architecture Baseline (all unrelated to this diff). Zero new regressions found anywhere. `bugs/open/` is empty. Still pending before `Complete`: production sync for all 4 closed bugs (#123877/#123878/#123882/#123491 → Done/100%). |
+| 2026-12-10 | 6 | `redmine v6 - platform` (dedicated isolated Docker stack, `localhost:3013`, restored from a real production `pg_dump`) | Sourabh Singh | **Real production-dump upgrade-path verification for ticket #130153 — 1 new High bug found and reported end-to-end to production; 6 other consolidation claims verified clean.** New TCs TC-PLT-360–367 added to `PLATFORM_DATA_MIGRATION_INTEGRITY.md` under "Real Production Dump Upgrade Path (ticket #130153, second wave)": Organization dedup (PASS), Team leadership consolidation (PASS), Helpdesk holiday merge (PASS), **Shift Management leave-application merge (FAIL — `BUG-PLT-061`)**, Contact consolidation (PASS), Timesheet audit-log merge (PASS), Shift Management's own data carryover (PASS), Holiday cross-scheme de-duplication (PASS). `BUG-PLT-061` root-caused via a direct migration rollback (`VERSION=26`) and forward re-run against the live real-dump data, isolating a genuine `PG::NotNullViolation` on `rf_leaves.leave_type` that silently rolled back migration 027's entire transaction, confirmed definitively (not an environment artifact) via the absence of `source_leave_adopted` (a column only ever added inside that migration's guarded block). Repaired the local test DB around the bug (temporarily dropped the NOT NULL constraint, re-ran the migration, backfilled `leave_type` from `rf_leave_types` via the id already populated, restored the constraint) — the underlying plugin defect itself was left unfixed, for the dev team. Filed `BUG-PLT-061` locally, then end-to-end on production: testcase created and added to the existing "Redmineflux Platform" suite (#397), Run #724 created (In Progress → Done after logging), defect reported as **#131569** (assigned Prashant Chaurasia; Run assigned to Sourabh Singh per user instruction), custom fields set (Defect Type=Functional, Defect Severity=High-severity, Defect priority=High). `bugs/open/` count: 0 → **1**. `STATUS.md` moved back from `Complete` to `In Progress` (CLAUDE.md §10 requires `bugs/open/` empty). `reports/PLT-Functional-2026-12-10.md` generated. Automation-spec coverage note: this session's TCs are DB/migration-level verifications (direct `rails runner`/SQL checks plus Playwright spot-checks of the resulting UI state), not routine browser-driven UI flows — no `automation/tests/*.spec.ts` was added for TC-PLT-360–367 this session; flagged as an open item for a future session rather than silently skipped. |
 
 ## Next Session Start Point (2026-10-16, continued — full 24-permission sweep complete, `BUG-PLT-055` found)
 
@@ -591,3 +592,43 @@ simultaneously for the first time this cycle, and `STATUS.md`'s Platform row has
 3. Whether to formally retire/rewrite `PLATFORM_CROSS_PLUGIN_CRUD_MATRIX.md` now that its own premise (testing
    creation from each consumer plugin's native screen) is obsolete — still an open question from 2026-10-17,
    not yet decided.
+
+## Next Session Start Point (2026-12-10 — real-dump upgrade verification, `BUG-PLT-061` open, `STATUS.md` back to `In Progress`)
+
+Ticket #130153 ("Redmineflux Platform: one shared core for all Redmineflux plugins") required testing the upgrade
+path against a **real production `pg_dump`**, not fixture data — a new, isolated Docker stack (`redmine v6 -
+platform`, `localhost:3013`) was stood up from that dump specifically for this. Verified 7 of the ticket's
+consolidation claims directly against this real data, each via independent DB query plus a live UI confirmation,
+not by trusting the migration's own "applied" record:
+
+1. **Organization dedup** (TC-PLT-360) — PASS, re-verifies `BUG-PLT-006`'s fix on real data.
+2. **Team leadership consolidation** (TC-PLT-361) — PASS, re-verifies `BUG-PLT-037`/`038`/`039`'s fixes.
+3. **Helpdesk holiday merge** (TC-PLT-362) — PASS.
+4. **Shift Management leave-application merge** (TC-PLT-363) — **FAIL.** Migration `027_data_merge_shift_leave_applications.rb`'s INSERT into `rf_leaves` populates `leave_type_id` but never the NOT NULL `leave_type` varchar column. Confirmed as a genuine, reproducible bug (not an environment artifact) by directly rolling the migration back (`VERSION=26`) and re-running it forward against the live real-dump data inside the container — it fails with a real `PG::NotNullViolation`, silently rolling back the whole transaction. The airtight proof this isn't just a stale-container illusion: `source_leave_adopted` (a column only ever added inside migration 027's own guarded code path, unlike `source_leave_application_id` which migration 023 adds unconditionally) is absent from the schema, meaning 027's body genuinely never completed on this install, regardless of what `schema_migrations` claims. Filed **`BUG-PLT-061`** (High), reported to production as **#131569** (Testcase added to suite #397, Run #724, assignee Prashant Chaurasia; Run itself assigned to Sourabh Singh). The local test DB was repaired (NOT NULL constraint dropped → migration re-run → `leave_type` backfilled from `rf_leave_types` via the already-populated `leave_type_id` → constraint restored) purely to unblock further testing — the underlying plugin bug itself is untouched, left for the dev team to fix.
+5. **Contact consolidation** (TC-PLT-364) — PASS. 0 duplicate emails/names, 0 orphaned `company_id`, live UI confirmed the "Read by: CRM, Helpdesk, Invoice" badge. Not-a-bug notes: `rf_organization_contact_links` stays empty by design (migration 052 only backfills `company_id` by name match, matching already-closed `BUG-PLT-026`); one "possible duplicate organization" false positive traced to pre-existing `demo_seed` data, not the real migration.
+6. **Timesheet audit-log merge** (TC-PLT-365) — PASS. 63 of 71 `rf_audit_events` rows genuinely traced to the legacy table, 0 duplicates, legacy table correctly dropped post-merge, live UI confirmed 17 real submission events. Not-a-bug note: a blank "—" User column traced to orphaned `performed_by` ids (27/28/30) legitimately absent from this dump's restored `users` table, not a migration defect.
+7. **Shift Management's own data carryover** (TC-PLT-366) — PASS. 0 orphaned FKs across attendance/shift-assignments/leave-balances/leave tables; live UI confirmed correct balances for 7 real users, and confirmed the `BUG-PLT-061` manual DB fix is correctly reflected (Leave list now shows 13 rows).
+8. **Holiday de-duplication across schemes** (TC-PLT-367) — PASS. 0 duplicate `(name, date, scheme)` triples in the real migrated data. Investigated and explained a coincidental same-date "Diwali" overlap between pre-existing `demo_seed` data (schemes 26/27, created 2026-09-03) and the genuine migrated Helpdesk holiday (scheme 28, created 2026-12-10) — not a bug, just two unrelated holidays sharing a date.
+
+All 8 new TCs (`TC-PLT-360`–`367`) added to `PLATFORM_DATA_MIGRATION_INTEGRITY.md`'s new "Real Production Dump
+Upgrade Path (ticket #130153, second wave)" section — this closed a process gap the user caught mid-session (the
+real-dump verification work had been done but not yet captured as formal, suite-level test cases before reporting
+to production).
+
+**`bugs/open/` now has 1 bug (`BUG-PLT-061`)** — `STATUS.md` moved back from `Complete` to `In Progress`
+(CLAUDE.md §10 requires `bugs/open/` empty, which is no longer true). `reports/PLT-Functional-2026-12-10.md`
+generated for this session.
+
+**Still outstanding for next session:**
+1. `BUG-PLT-061` needs an actual dev fix (the plugin's migration itself, not just this session's local DB
+   workaround) before it can be retested and closed.
+2. Once `BUG-PLT-061` is confirmed fixed, a regression scoped to its fix diff (at minimum the Shift
+   Management leave-application merge path) is required before `bugs/open/` can be considered empty again,
+   and a full-plugin regression is required before `STATUS.md` can return to `Complete` (CLAUDE.md §10/§13).
+3. No automation spec exists yet for TC-PLT-360–367 — these were DB/migration-level checks, not routine
+   browser-driven flows, so they don't map cleanly onto the standard Playwright pattern; worth deciding whether
+   a lightweight spec asserting final DB/row-count state is worthwhile, or whether this TC class is a
+   documented exception to CLAUDE.md §13's "every TC needs a spec" rule.
+4. This session's time was not logged live against `TIME_LOG.md` as it happened (per §14's own rule) — a
+   single consolidated entry was added retroactively at session-end instead, flagged transparently rather than
+   fabricating precise timestamps; log time to production next session only if/when the user explicitly asks.

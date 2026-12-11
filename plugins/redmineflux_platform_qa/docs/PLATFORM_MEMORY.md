@@ -1013,3 +1013,19 @@ SQLite, MySQL and MariaDB, so it is very unlikely to be an engine-specific quirk
 gated on a condition that a genuinely fresh install never satisfies. **Lesson: if a future suite expects a table
 named `rf_helpdesk_holidays` to exist, check the live schema first — on a fresh install it will still be
 `rf_holidays`, and queries/fixtures should target that name.**
+
+## ✅ The Platform-deferral UI pattern is consistently implemented via one shared `rf_platform_rail_link` nav helper — check that helper's call sites first, not each plugin's screens from scratch
+
+The 2026-12-11 UI-pattern audit (`PLATFORM_UI_PATTERN_AUDIT.md`) confirmed every consumer plugin's nav partial
+(CRM, Helpdesk, Shift Management, Timesheet, Workload) that links to a Platform-owned shared entity
+(Teams/Departments/Organizations/Contacts/Holiday Schemes/Holidays/Leaves) uses the same shared
+`rf_platform_rail_link` helper, and several call sites carry a comment citing the exact bug number
+(`BUG-PLT-037/038/040/042/045/046`) that originally drove the fix. **Lesson: when auditing a consumer plugin's
+screens for Platform-entity duplication in the future, grep that plugin's sidebar/nav partial for
+`rf_platform_rail_link` first — its presence (or absence where it should be) is a much faster signal than
+reading every screen from scratch, and its surrounding comment usually already documents the history.** A
+genuine plugin-owned extension living alongside a shared entity (Helpdesk's Prepaid Support Hours, Shift
+Management's Leave Balances, Workload's Skills/capacity, Timesheet's Approval Schema assignment, Invoice's
+Team Rates) is expected and not itself a violation — the test is whether the entity's own CRUD (create/edit/
+delete the Team/Organization/Holiday/etc. record itself) is duplicated, not whether a plugin has its own
+related feature built on top of it.

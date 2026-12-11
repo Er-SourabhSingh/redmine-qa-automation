@@ -1029,3 +1029,24 @@ Management's Leave Balances, Workload's Skills/capacity, Timesheet's Approval Sc
 Team Rates) is expected and not itself a violation — the test is whether the entity's own CRUD (create/edit/
 delete the Team/Organization/Holiday/etc. record itself) is duplicated, not whether a plugin has its own
 related feature built on top of it.
+
+## ⚠️ A ticket's own "known defects" list and its deeper Sections (shared-rules consolidation, Unified UI) are easy to miss if you test only the headline acceptance line — always read the full description before calling a broad ticket "tested"
+
+For ticket #130153, the combo matrix (`PLATFORM_COMBO_MATRIX.md`) and the UI-pattern audit
+(`PLATFORM_UI_PATTERN_AUDIT.md`) both genuinely passed, and it was tempting to treat the ticket as Done at that
+point. Re-reading the full description (not just the "Acceptance criteria" bullet list at the bottom) revealed
+the ticket also names: (1) a 7-item known-defects list from its own prior audit, and (2) a whole Section 5
+"Unified UI" requirement (icon rail, colour tokens, page header pattern) with its own sub-bullets. **Lesson:
+for a broad architecture/consolidation ticket, read every numbered section of the description, not only the
+final "Acceptance criteria" list — a ticket's criteria list is often a summary, and a section buried in the
+middle (here, Section 4's known-defects bullet and Section 5 in full) can carry real, separately-testable
+claims the summary doesn't restate.** The known-defects list (7/7) turned out to be already fixed — verified
+fast via source-code reads: grep each defect's described symptom (e.g. "holidays API error", "member removal
+deleting planned work") across the relevant plugin, and look for a code comment or dedicated test file naming
+the same defect; a genuine fix almost always leaves exactly this kind of comment trail in this codebase (see
+the `rf_platform_rail_link` lesson above for the same pattern). Section 5's "Unified UI" was NOT fully done —
+a quantifiable gap (shared `--rf-*` CSS tokens: 1/30 Timesheet files, 4/16 Workload files, vs. full adoption in
+CRM/Helpdesk/Invoice) was found by simply grepping every plugin's `assets/stylesheets/*.css` for the token
+names and counting hits vs. total files — a two-command check that settled a whole ticket section definitively.
+Full writeup: `testcases/PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md`, `PLATFORM_TRACEABILITY_MATRIX.md` row 42
+/ gap #4.

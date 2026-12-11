@@ -6,6 +6,47 @@
 - Redmine Version: 6 and 7
 - Environment: Redmine 6 disposable `C:\redmine6-combo-test`; Redmine 7 three disposable stacks, one per DB engine (SQLite `C:\redmine7-sqlite-platform`, MySQL `C:\redmine7-mysql-platform`, MariaDB `C:\redmine7-mariadb-platform`)
 
+## Session 2026-12-11 (addendum) — Feature #130153 Sections 4/5: known-defects list, shared-rules consolidation, UI unification
+
+User asked whether #130153 could now be marked Done (combo matrix + UI-pattern audit were both complete at this
+point). Re-read the full ticket description and found its real acceptance criteria is far broader than what had
+been tested — Section 4 ("remove what is still separate in the plugins", including a 7-item known-defects list
+named in the ticket itself) and Section 5 ("Unified UI") had not been touched. User asked to test both.
+
+Conducted a source-code audit against the real-dump stack's checkout (`C:\redmine v6 - platform\plugins\`) —
+new suite `PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md` (TC-PLT-411–424):
+
+- **Known-defects list (7/7 confirmed FIXED)**: Shift holidays API 500 (`holiday_json` now reads
+  `h.holiday_scheme`, comment cites the exact old bug), Workload member-removal data loss (dedicated test file
+  `workload_members_removal_test.rb` proves planned work survives removal), Workload "who is away" showing
+  pending leave (`Leave.taking_time_off` scope = `approved` only, `BUG-WKL-003` comment), private orgs in
+  Helpdesk lists (`Organization.visible(User.current)` added, `BUG-HLP-064` comment), CRM lead-conversion
+  validation bypass (comment confirms `save!(validate: false)` replaced with validated save, custom-field
+  errors only excused), leave decidable twice (`with_lock`/re-check `pending?` in `approve!`/`reject!`), and
+  Shift Management leave-balance race (`lock_balances_for` takes `.lock` inside a transaction, `SEC-SM-005/006`
+  comments).
+- **Section 4 (shared rules consolidation): confirmed** — org name normalization/case-insensitive uniqueness
+  lives only in the Platform model, settings (working hours/day) read via `SettingsService` with a documented
+  per-app override (not an independent copy), shared `Concerns::Paginatable`/`Concerns::Authorizable` used
+  directly by Helpdesk and CRM controllers instead of re-implemented.
+- **Section 5 (Unified UI): a genuine, confirmed gap found.** The shared `--rf-*` design-token CSS file is
+  fully adopted in CRM/Helpdesk/Invoice (byte-identical token blocks, each file's own comment stating this
+  identity is deliberate), explicitly partial in Shift Management (own comment: "existing untouched CSS keeps
+  its hardcoded values until migrated on next touch, rsm-088" — a tracked, open item), and barely started in
+  Timesheet (1 of 30 CSS files reference the tokens) and Workload (4 of 16). The icon-rail/sidebar visual
+  pattern itself is already consistent across plugins (confirmed via the plugins' own
+  `PLUGIN_UI_DESIGN_SYSTEM.md`, a dated draft spec doc, v1.1, explicitly "not yet applied") — but colour-token
+  consolidation, part of the same Section 5 bullet, is not finished.
+- **0 new bugs filed** — every known-defect claim was already fixed; the UI-unification gap is a real,
+  self-documented development item (dev's own `rsm-088`, the design-system doc's own draft status), not a
+  previously-unknown defect, so it was not filed as a bug — it was recorded as a Traceability Matrix gap
+  instead (row 42, gap #4).
+- **Verdict given to the user: #130153 should NOT be marked Done yet** — the combo matrix, migration integrity,
+  and this session's known-defects/Section-4 consolidation are all genuinely complete, but Section 5's UI
+  unification is not, and that is part of the ticket's own stated acceptance criteria. Updated
+  `PLATFORM_TRACEABILITY_MATRIX.md` row 42 (`Partial`) and added gap #4 documenting exactly what remains and
+  that it needs development work, not further QA.
+
 ## Session 2026-12-11 — Feature #130153 plugin-combination matrix, Redmine 6 + Redmine 7 × 3 DB engines
 
 Executed the full acceptance-criteria matrix from ticket #130153 ("verify on a clean Redmine 6 and 7: each
@@ -213,6 +254,7 @@ All three linked to production Testcase #121473 ("Installation & Branch Upgrade"
 |------|-----------------|-------------|-----------|---------|
 | 2026-09-28 | 6 | `redmine-docker-6-platform` (localhost:3013) | Sourabh Singh | Environment setup only — new dedicated container created and running; no plugin installed yet, no testing performed. |
 | 2026-09-28 | 6 | `redmine-docker-6-platform` (localhost:3013) | Sourabh Singh | Test case authoring only, no execution — 61 TCs (TC-PLT-001–093) written across 6 suites from production ticket #120043, covering the old-architecture baseline, install/branch-upgrade, data-migration integrity, cross-plugin consistency, vocabulary, and the ticket's own admitted known gaps (esp. Shift Management pre-platform data survival, TC-PLT-090). |
+| 2026-12-11 | 6 (source audit) | `C:\redmine v6 - platform\plugins\` source checkout | Sourabh Singh | #130153 Sections 4/5 source-code audit — new suite `PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md` (TC-PLT-411–424). 7/7 known-defects list items confirmed FIXED at source; Section 4 (shared rules/settings/helpers consolidation) confirmed; Section 5 (Unified UI) found to have a genuine, confirmed gap — shared `--rf-*` design tokens fully adopted in only 3 of 6 consumer plugins. 0 new bugs; verdict given: #130153 should not yet be marked Done. |
 | 2026-09-28 | 6 (`master` branch, all 6 consumer plugins) | `redmine-docker-6-platform` (localhost:3013) | Sourabh Singh | Old-architecture baseline suite executed in full — TC-PLT-001–010, all PASS. Installed all 6 consumer plugins at `master`; created full fixture data set (`PLT-BASELINE-*` across CRM, Helpdesk, Invoice, Workload, Shift Management, Timesheet). Found: Contact/Customer and Team are already pre-consolidated independent of the platform plugin (changes migration-integrity scope); 2 candidate bugs found initially (Workload leave-modal, Timesheet weekly-view permission error) — not yet filed, pending user decision. |
 | 2026-09-29 | 6 (`master` branch, all 6 consumer plugins) | `redmine-docker-6-platform` (localhost:3013) | Sourabh Singh | Bug candidates re-verified at user's request. Workload leave-modal candidate **retracted** — was my own testing artifact (probed the modal's default-hidden slide-in-drawer state without a real open click first); real click-to-open works cleanly, no bug. Timesheet candidate **confirmed real and root-caused**: `Setting.rest_api_enabled?` was `false` (Redmine default), and Timesheet's save action posts to Redmine core's own `/time_entries.json`, which refuses session-auth on JSON-format requests when REST API is off — arrives as anonymous, 403. Enabled REST API via Administration → Settings → API (persisted, survived a container recreate); retested live, `201 Created`. Plugin source bind-mount also moved to `./plugins` inside the docker project folder (user relocated it). |
 | 2026-09-29 | 6 (`master` branch, all 6 consumer plugins) | `redmine-docker-6-platform` (localhost:3013) | Vaishnavi Bhawsar | Fixture enrichment pass, no new TCs executed — every PLT-BASELINE fixture from TC-PLT-003–009 was edited to fill in its remaining optional fields (per explicit request, not just the required ones used originally). Created 4 small supporting fixtures along the way, purely to give existing optional relation fields something real to point at: Helpdesk Product `PLT-BASELINE-Product`, Helpdesk SLA `PLT-BASELINE-SLA`, Helpdesk Support Level `PLT-BASELINE-L1`, Workload Skill `PLT-BASELINE-Skill`. CRM Contact, Helpdesk Customer, Workload Team member (Redmine Admin), and 2 Timesheet time entries all now have their full field sets populated; Helpdesk Organization and both Holiday/Leave pairs were already complete. One UI quirk noted (not filed as a bug): the CRM Contact's "Products Purchased" multiselect doesn't persist across Save — see `PLATFORM_MEMORY.md`. |

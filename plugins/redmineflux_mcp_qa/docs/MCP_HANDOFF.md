@@ -96,9 +96,12 @@
   row was repaired (same as migration 026 would do on a clean upgrade — no code change), fresh fixtures built,
   and all 4 remaining steps (file+visibility, approve/reject/cancel+authorization, calculate-days, band
   gating) retested and confirmed PASS. See this file's Run History (2026-12-11 row) and
-  `MCP_PLATFORM_TOOL_ALIGNMENT.md`'s own updated TC-MCP-096 entry for full detail. **Still pending: move
-  production testcase #131632/#131625 result from Blocked to Passed** (not yet done — write-approval not yet
-  requested this session).
+  `MCP_PLATFORM_TOOL_ALIGNMENT.md`'s own updated TC-MCP-096 entry for full detail. **Production sync done
+  2026-12-11, per explicit user approval: testcase #131632 (TC-MCP-096) and the aggregate #131625 both updated
+  to Passed (#131625 needed a second Passed result filed — an older Blocked result happened to carry a higher
+  internal result-ID, so the run matrix kept surfacing it as current; re-filing with a fresh result fixed it).
+  Run #726 now 10/10 Passed and closed to Done (`update_run(state=3)`, confirmed via `get_run`: State 3,
+  Closed: True).**
 - Two non-bug tool-gap notes worth raising with the developer if a future round touches these tools again:
   (1) a *non-CI* run has no MCP path to link to a testcase milestone — only `ci_bootstrap_run`'s own
   `milestone` parameter can set one; (2) `get_run_testcases`'s formatted output doesn't surface the per-result

@@ -646,8 +646,20 @@ Verification — 2026-12-10 (Consolidation checks, 7 TCs)"), state In Progress, 
 Ver6", assignee Sourabh Singh, linked to suite #397 with all 7 testcases (#131571–#131577). Logged a Passed
 status result against all 7 via `bulk_create_status_results`. **Left the run in In Progress state — not closed
 to Done** — per the user's explicit new standing instruction (see `PLATFORM_MEMORY.md` and root `MEMORY.md`):
-a production run must never be closed without the user's explicit permission, each time. Do not close Run #725
-(or any other production run) without asking first.
+a production run must never be closed without the user's explicit permission, each time.
+
+**Addendum (2026-12-11) — Run #725's 8th testcase (#131568, Shift Management Leave-Application Merge) updated
+Failed → Passed, and the run closed to Done, both per explicit user instruction this session.** #131568 was
+still carrying its original Failed result (linked to defect #131569/`BUG-PLT-061`) even after that bug was
+closed as NOT A BUG on 2026-12-10 — the user caught this by reviewing the run directly (`runs/725`) and asking
+"is run ke andar ek testcase pass nahi kiya?". Logged a fresh Passed result (ID 29845) with the NOT-A-BUG
+writeup in the notes; run now shows 8/8 Passed. User then explicitly said "haan close kar do, Done kar do" —
+`update_run(state=3)` applied, confirmed via `get_run`: State 3, Closed: True. (Run #726, the MCP equivalent,
+was closed the same way this session after its own two Blocked testcases — #131625 the aggregate, #131632
+TC-MCP-096 — were updated to Passed; note one aggregate-testcase result had to be re-asserted a second time
+because an older Blocked result happened to carry a higher internal result-ID than the first new Passed one,
+so the run matrix kept surfacing the older result as current — worth remembering if a status update doesn't
+visibly take on the first try: re-file it rather than assuming the call failed.)
 
 **Addendum (same day, continued further still) — `BUG-PLT-061` challenged by the developer, retested three
 times on disposable stacks, closed as NOT A BUG, `bugs/open/` empty again.** The developer pushed back a second

@@ -933,3 +933,42 @@ caught this directly before the bug was reported to production. **Lesson: write/
 as verification work happens, not after, and never defer it past the point of reporting a bug to production** —
 TC-PLT-360–367 were written retroactively this session to close the gap, which worked, but is strictly worse
 than writing them as each check was performed.
+
+## ⚠️ On a bare fresh Redmine install, 0 trackers/statuses/priorities is normal — run `rake redmine:load_default_data` before concluding anything is broken
+
+Every disposable combo stack built 2026-12-11 showed 0 trackers, 0 issue statuses, 0 priorities (only the 2
+built-in roles) immediately after boot and a clean migration log — this is standard Redmine behavior, not a
+plugin defect: the official Docker image does not run `rake redmine:load_default_data` automatically, that's a
+separate manual step. Running it once per fresh stack produced the expected 3/6/5 counts every time. **Lesson:
+before investigating "missing default data" as a bug on any freshly-booted (not real-dump-restored) Redmine
+stack, run this rake task first** — it's cheap and rules out the single most common false alarm on a brand-new
+install.
+
+## ⚠️ `redmineflux_platform`'s shared-entity screens 404 (not 403) when no consumer plugin is installed to own the underlying table — by design, confirmed from source comments
+
+Confirmed across all 9 combinations of the 2026-12-11 combo matrix: Teams, Departments, and Organizations each
+404 when no plugin that reads/owns them is installed (e.g. Teams needs Workload/Timesheet/Shift Management;
+Organizations needs CRM or Helpdesk), and 200 the moment any qualifying plugin is added — read directly from the
+controllers' own documented reasoning (`teams_controller.rb`: "Teams mean nothing without a plugin that reads
+them... so 404 rather than 403: it is not a permission anybody could grant"; `entities_controller.rb`: "An entity
+nothing installed reads does not exist on THIS machine"). Departments is the one exception worth remembering —
+migration 042 adopted its table into Platform itself, so it's available in every combination regardless of
+whether Shift Management (its heaviest reader) is installed. **Lesson: a 404 on one of these screens during
+combination testing is very likely by design, not a bug — always check the entry's own `shared_entities.rb`
+comment and the controller's `authorize_view`/`find_entry` logic before filing it.**
+
+## ⚠️ A plugin folder pulled from a different/unrelated stack can still be fully compatible — verify branch/commit and route namespace before assuming a conflict
+
+The all-7-plugins-together combo (2026-12-11) needed `redmineflux_knowledgebase`, which didn't exist in this
+plugin's usual `C:\redmine v6 - platform` source checkout; it was copied in from a completely different stack
+(`C:\crux-redmine`, branch `master`). The container then restart-looped on a Bundler error that looked like a
+dependency conflict from the mismatched source — but a manual `bundle install` inside the container resolved
+cleanly (just a harmless duplicate `puma` Gemfile declaration), confirming it was a stale-lockfile boot race, not
+a real conflict. Separately, a crawl of what looked like "the Knowledgebase plugin's routes" (`/rf_knowledgebase_pages`,
+`/rf_kb_permissions`) 404'd/errored — traced to those routes actually belonging to `redmineflux_helpdesk`'s own,
+much older, separate project-scoped KB sub-feature, a different route namespace entirely from the standalone
+plugin's real (and correctly working) `/projects/:project_id/knowledgebase` routes. **Lesson: before concluding a
+plugin pulled from an unfamiliar source conflicts with the others, (1) actually run the failing step manually to
+see the real error rather than trusting a truncated boot-log message, and (2) read the plugin's own
+`config/routes.rb` to confirm which controller/namespace a failing URL really belongs to before assuming it's
+that plugin's own route.**

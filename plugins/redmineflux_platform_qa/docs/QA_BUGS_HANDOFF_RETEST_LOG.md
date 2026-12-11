@@ -186,22 +186,74 @@ reverted immediately after use, consistent with the methodology). `retest_target
 memberships, password reset to `RetestTarget#2026`) was reused from the `platform_api_permissions` folder as the
 "outsider with no invoice permission anywhere" fixture for PI-501/PI-502.
 
+### platform_shift (27/27 retested — all PASS) — COMPLETE
+
+| Bug ID | Title | Result | Evidence |
+|---|---|---|---|
+| BUG-PS-101 | Edit Shift timezone select resets to GMT-12 instead of the stored zone | **PASS** | "Morning Shift" stored as `"Asia/Kolkata"` (per `/shifts.json`). Edit Shift dialog's Timezone `<select>` correctly preselects value `"Chennai"` / text "(GMT+05:30) Chennai" — not the old default "(GMT-12:00) International Date Line West". |
+| BUG-PS-102 | Editing an assignment's dates via the HTML form didn't split/adjust an overlapping assignment | **PASS** | Edited ps_emp's Day assignment's Effective From (via UI) to 12/17, overlapping an existing 12/15–12/20 Night assignment. The Night assignment was correctly shortened to 12/15–12/16, avoiding the overlap — matching the API path's split behavior. |
+| BUG-PS-104 | A shift-change requester could approve/reject their own request | **PASS** | ps_lead submitted a request for themselves; UI showed only View Details/Edit/Revoke (no Approve/Reject); direct `PATCH .../approve` as ps_lead → `403 {"error":"Forbidden"}`. |
+| BUG-PS-105 | Edit Shift dialog's action buttons/errors could be pushed off-screen | **PASS** | At 1440×860, dialog's Update/Cancel buttons measured within the viewport (Cancel y=756.8–792.2) — no scroll needed. |
+| BUG-PS-106 | Approver's Employee/Team filters on the Shift Requests tab listed every user/team system-wide | **PASS** | As ps_lead, Employee filter lists only the 4 "Retest PS Team" members; Team filter lists only "Retest PS Team" — not every user/team. |
+| BUG-PS-201 | Editing a clocked day's times got silently overwritten by the next clock-in/out | **PASS** | Admin edited ps_emp's short punch session to 09:00–18:00 (8h); ps_emp then clocked in/out again (short ~1.5s session) → DB confirms a **second** punch row was appended (not replacing the edit), and the attendance summary row kept the manager's 8.00h/Present, not reverted. |
+| BUG-PS-202 | A punch-out in the future was accepted | **PASS** | `PATCH .../attendance/10` with a future punch_out → `422 {"errors":["Punch out cannot be later than the current time"]}`. |
+| BUG-PS-203 | An approved/rejected correction could be re-decided, silently reverting the attendance row | **PASS** | Approved correction #1 as ps_lead, then a second reject attempt → `"This regularization request has already been decided and can no longer be approved or rejected."`; DB confirms the attendance row kept its approved status/hours. (Blank-reject-reason requirement confirmed web-controller-only per source — not a gap, matches documented Fix scope.) |
+| BUG-PS-204 | Attendance edits/deletes/correction-rejects left no audit trail | **PASS** | `reject_attendance_correction` logged (ids 119, 121); `delete_attendance` (via API) logged a full snapshot including correction history; `update_attendance` (via the web edit form, matching the Fix's named controller) logged before/after values (`punch_out`, `work_hours`). |
+| BUG-PS-205 | "Absent" count included today before the shift's window had even ended | **PASS** | Viewed PS Nightworker's (22:00 IST shift start) December calendar at ~18:03 IST (shift not started) → Absent tile shows 10 (today, 11 Dec, correctly excluded), not 11. |
+| BUG-PS-206 | A leave balance created/recreated mid-year started with Used = 0, ignoring already-filed leave | **PASS** | Created an approved 2-day leave for ps_emp2 (fixture inserted directly in DB due to a pre-existing legacy-column issue, see Notes below), deleted and recreated the Planned Leave balance → new balance immediately shows `"used":"2.0"` (opening 10 + accrued 2 + carried 1 = 13, available 11), not Used=0. |
+| BUG-PS-208 | Attendance CSV export wrote punch times in UTC, internal status codes, no zone/BOM | **PASS** | Downloaded CSV shows UTF-8 BOM (bytes `EF BB BF`), a `Time Zone` column (`Asia/Kolkata`, `UTC`), punch times in the record's own shift zone (PS Nightworker "22:05 → 06:40" matching the screen), and status labels ("Present", "Half Day", "Absent") not codes. |
+| BUG-PS-209 | Shift Management buttons had inconsistent heights | **PASS** | Attendance page header buttons ("My Corrections"/"Pending Regularizations"/"+ Manual Entry") all measured 40px; month-nav "←" and "Today" both 38px. |
+| BUG-PS-301 | API-path shift assignment create/update didn't split a conflicting assignment (HTML path already did) | **PASS** | Created an overlapping Night assignment via the API for a user with an open-ended Day assignment → the Day assignment was correctly split into two rows around the new Night assignment, matching the HTML controller's behavior. |
+| BUG-PS-302 | MCP's generic "ask your administrator" hint on a 403 masked the real reason; `my_corrections` missed corrections filed for someone else | **PASS** | Source review of `_fail()` in `shift_management.py` confirms the API's specific reason is now returned, not generic boilerplate; live test: self-approval of a correction filed by admin for ps_emp → `"You filed this correction, so another approver must decide it."` (exact reason, not generic advice); `my_corrections` API scope correctly includes corrections filed *for* someone else by the caller. |
+| BUG-PS-303 | Shift Dashboard "Today's Attendance" showed the browser/user's zone instead of the record's own clock | **PASS** | Admin (no shift, UTC) clocked in at 12:33:19 UTC → dashboard showed "12:33:19 PM" (exact UTC, no shift), matching the record. |
+| BUG-PS-304 | An orphaned/unknown leave_type_id crashed leave-balance creation or the index page | **PASS** | `POST` with a nonexistent `leave_type_id` → clean `422 "Leave type was not found"` (no 500). A balance whose leave type was subsequently deleted (orphaned) still renders correctly on the index page, showing `#8` as a fallback label instead of crashing. |
+| BUG-PS-305 | My Attendance page showed raw UTC times instead of the shift's own clock | **PASS** | Overnight attendance record for ps_night (22:05 IST → 06:40 IST) shown on `/my_attendance` as "10:05 PM (Asia/Kolkata)" → "06:40 AM", not raw UTC. |
+| BUG-PS-306 | Balance screen roundings broke totals; MCP gave no "over-drawn" indication for a negative balance | **PASS** | Screen: Opening "2.0" (1 decimal) and Accrued "1.25" (2 decimals, quarter-day preserved) shown correctly in the same row. MCP: source review of `_balance_line()` confirms `available_balance < 0` appends "— over-drawn by X day(s)"; live data (`available_balance: -2.0`) matches. |
+| BUG-PS-307 | Approving a shift change request with remarks silently dropped them | **PASS** | Approved a request with `{"remarks":"PS307 ok, approved with remarks"}` → response correctly stored and returned the remarks. |
+| BUG-PS-309 | MCP `delete_shift`'s 409 hint pointed at the wrong fix (end/delete assignments) when the real blocker was change-request history | **PASS (source review)** | `shift_management.py` lines ~617–628 confirm the documented fix: a "change request" 409 now gets "...Retire it instead with update_shift active=False" instead of the generic assignment-ending hint. |
+| BUG-PS-501 | Auto punch-out closed a late-started session with punch-out before punch-in, day stuck Present/0h | **PASS** | ps_emp2 clocked in after the AutoOut shift's end (12:43 UTC vs. 09:00 end). After the job ran: punch_in unchanged, `punch_out: null` (left open, not force-closed earlier than punch-in), `status: "missing_punch"` (not stuck "Present"). |
+| BUG-PS-502 | A forgotten clock-out from a prior day was never auto-closed once the date rolled over | **PASS** | A 4-day-old open session (12/07, AutoOut shift) was correctly closed on today's job run: punch_out "09:00 UTC" (shift end), work_hours 7.42, status "present", source "auto" — not left open forever. |
+| BUG-PS-503 | Running year-end carry-forward twice doubled the carried days | **PASS** | 9 available days, cap 5: first `carry_forward` run → 2027 balance carried_forward 5.0; second run (same FROM_YEAR) → unchanged at 5.0 (`updated_at` unchanged), not doubled to 10.0. |
+| BUG-PS-504 | Monthly accrual gave leave for months before the user's account existed | **PASS** | ps_night (created today): accrual run for November 2026 (before account existed) → no balance created; accrual run for December 2026 (month of creation) → correctly accrued +1.0. Matches the documented 2026-12-09 Decision (who accrues is unchanged; only the "months before joining" part was fixed). |
+| BUG-PS-505 | Accrual/carry-forward jobs left closing_balance stale (API/MCP disagreed with the screen) | **PASS** | Confirmed via the PS-503 and PS-504 evidence above: after carry-forward, `closing_balance:"5.0"` = `available_balance:5.0`; after accrual, `closing_balance:"1.0"` = `available_balance:1.0` — no longer stuck at 0.0. |
+| BUG-PS-506 | A day actually worked that was also a holiday/leave day hid the punches/hours, showing only "Holiday"/"Leave" | **PASS** | A worked day (ps_lead, Present 09:00–18:00) that was also declared a holiday ("PS506 Test Holiday") still shows "Present / 09:00 → 18:00 / PS506 Test Holiday" on the calendar — punches and hours shown with the holiday named as a marker beneath, not hidden. |
+
+**platform_shift is now complete: 27/27 RESOLVED bugs retested, all PASS.** CANCEL (no retest needed, per the
+Scope table): PS-103, PS-207, PS-308, PS-401, PS-402, PS-403, PS-507 (7 bugs).
+
+**Fixtures used:** team "Retest PS Team" (id 97) with 4 users — `ps_lead` (477, approver), `ps_emp` (478),
+`ps_emp2` (479), `ps_night` (480) — 3 shifts (Day/Night/AutoOut covering IST, overnight and UTC-auto-punch-out
+cases) and shift assignments. Built as one shared, reusable fixture set for the whole folder rather than
+per-bug teardown, since nearly every bug in this folder exercises the same shift/attendance/leave-balance
+surface. Per-bug test data (overlapping assignments, change requests, attendance edits, leave balances, holidays)
+was created and cleaned up as each bug was verified; the shared team/users/shifts/assignments were left in place
+for the whole folder and not yet torn down.
+
+**Side observation, not a defect in this folder:** this retest stack's `rf_leaves` table carries a legacy
+NOT-NULL `leave_type` string column (no default) that the current leave-creation code path (both the Platform's
+own API and Shift Management's) never populates — any attempt to file a leave for a user with no leave-policy
+band raises a raw `ActiveRecord::NotNullViolation` / 500 instead of a clean validation error. This was first
+flagged in the `platform_api_permissions` section and hit again blocking PS-206's fixture setup; worked around
+here by inserting the PS-206 fixture leave directly via SQL with a placeholder `leave_type` value. Still not
+filed as its own bug — needs a decision on whether this is a genuine unfixed defect or an artifact of this
+retest stack's own migration history before closing out the whole handoff folder.
+
 ### Remaining folders (not yet started)
 
-platform_helpdesk (53), platform_shift (27), platform_solo (8), platform_timesheet (51), platform_workload (32) —
-171 bugs still to retest. `platform_solo`'s bugs were found on single/partial-plugin-install containers
+platform_helpdesk (53), platform_solo (8), platform_timesheet (51), platform_workload (32) —
+144 bugs still to retest. `platform_solo`'s bugs were found on single/partial-plugin-install containers
 (`rf-solo-a`/`rf-solo-b`), which this all-plugins-installed stack cannot reproduce directly — those 8 will likely
 need their own throwaway stack(s) with a subset of plugins, same as the developer used.
 
 ## Next session start point
 
 `platform_crm` is done (32/36 PASS, 4 BLOCKED on a dedicated upgrade-harness session — PC-401, 601, 602, 603).
-`platform_invoice` is **done** (23/23 PASS). Continue with **`platform_shift`** next (27 bugs), then
-`platform_workload`, `platform_timesheet`, `platform_helpdesk` (largest), `platform_solo` last (needs its own
-separate stack(s)). Revisit the 4 BLOCKED platform_crm bugs once an upgrade harness (legacy `customers` table +
-`rake redmine:plugins:migrate`) exists. **Use only direct `curl`/Playwright against `localhost:3014` for all
-remaining work — do not use the `redmineflux-platform-local` or `redmineflux` MCP tools, which are wired to the
-live 3013 stack, not this retest stack (see platform_invoice note above).**
+`platform_invoice` is **done** (23/23 PASS). `platform_shift` is **done** (27/27 PASS). Continue with
+**`platform_workload`** next (32 bugs), then `platform_timesheet`, `platform_helpdesk` (largest),
+`platform_solo` last (needs its own separate stack(s)). Revisit the 4 BLOCKED platform_crm bugs once an upgrade
+harness (legacy `customers` table + `rake redmine:plugins:migrate`) exists. **Use only direct `curl`/Playwright
+against `localhost:3014` for all remaining work — do not use the `redmineflux-platform-local` or `redmineflux`
+MCP tools, which are wired to the live 3013 stack, not this retest stack (see platform_invoice note above).**
 
 **Open risk flagged, not yet acted on:** BUG-PC-301 through PC-307 were verified via a mix of REST/MCP-tool calls
 *before* the live-3013-vs-retest-3014 MCP mixup was discovered during platform_invoice testing. It is not fully

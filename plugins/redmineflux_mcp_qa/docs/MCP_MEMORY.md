@@ -138,3 +138,27 @@ before accepting that narrower claim as final.** Closed 2026-12-10 as NOT A BUG,
   support packages) even when the finding has nothing to do with the plugin actually under test. Check which
   plugin a validation error actually originates from (grep the message text across `plugins/*/app`,
   `plugins/*/lib`) before assuming it belongs to the plugin you're testing.
+
+## ⚠️ As of 2026-12-11, the production and local-dev MCP connectors are on different versions for ticket #130154 — check which one before trusting a duplicate-tool claim
+
+The `redmineflux-platform-local` connector (dev server behind `C:\redmine v6 - platform`, localhost:3013) runs
+the dev's `feature/platform-tools` branch: the Platform tool group, plus every old shared-record tool in
+Timesheet/Invoice/CRM/Helpdesk/Workload either removed or turned into a documented thin alias of a
+`redmineflux_platform_*` tool. The production `redmineflux` connector (`flux.zehntech.com`) is still on the
+**old, pre-#130154** tool set — confirmed directly: `redmineflux_workload_holiday_create`, `_leave_action`,
+`_member_add/update/remove`, `_create_team_or_skill` and similar duplicate tools are still live there, with no
+Platform-forwarding docstring at all. This is expected while the branch sits "In QA"/unmerged (dev's own
+journal on #130154: "Remaining: Review, then commit and push") — **not** a regression or an incomplete fix.
+**Lesson: before testing or reporting on anything #130154-related (a duplicate tool, a Platform tool, a
+legacy-alias claim), confirm which connector is in play** — `redmineflux-platform-local` for the actual branch
+implementation, `redmineflux` for current production/released behavior — since they give different,
+both-correct answers until the branch ships. Full audit: `testcases/MCP_TOOL_DUPLICATE_AUDIT.md` (TC-MCP-100–106).
+
+**Reusable audit technique** (used for the above, worth repeating for any future tool-set audit): for each
+plugin's keyword set (e.g. "timesheet team", "crm contact company", "shift_management team department holiday
+leave band"), run `ToolSearch` with `"+<connector> <keywords>"` to list that plugin's live tool group, then read
+each tool's own docstring for forwarding/alias language ("use redmineflux_platform_X instead", "still works and
+does the same as...") rather than guessing from the tool name alone — the docstrings turned out to state the
+forwarding behavior explicitly and were the fastest way to confirm a tool was a genuine alias vs. a leftover
+duplicate vs. fully removed (a direct `select:<tool_name>` lookup returning "No matching deferred tools found"
+is the clean signal for full removal, as with `redmineflux_invoice_list_customers`).

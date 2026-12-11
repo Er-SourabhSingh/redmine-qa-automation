@@ -46,6 +46,9 @@ new suite `PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md` (TC-PLT-411–424):
   unification is not, and that is part of the ticket's own stated acceptance criteria. Updated
   `PLATFORM_TRACEABILITY_MATRIX.md` row 42 (`Partial`) and added gap #4 documenting exactly what remains and
   that it needs development work, not further QA.
+- **Reported to production, per explicit user approval**: posted the finding as a journal comment on #130153
+  itself (journal id `646985`, 2026-12-11) — ticket is assigned to Prashant Chaurasia, so this surfaces it to
+  the right developer directly, naming the exact adoption gap for Timesheet and Workload specifically.
 
 ## Session 2026-12-11 — Feature #130153 plugin-combination matrix, Redmine 6 + Redmine 7 × 3 DB engines
 

@@ -2,9 +2,28 @@
 
 ## Last Session
 
-- Date: 2026-12-10
-- Redmine Version: 6
-- Environment: `redmine v6 - platform`, dedicated isolated Docker stack (`localhost:3013`) restored from a real production `pg_dump`, for ticket #130153 upgrade-path verification
+- Date: 2026-12-11
+- Redmine Version: 6 and 7
+- Environment: Redmine 6 disposable `C:\redmine6-combo-test`; Redmine 7 three disposable stacks, one per DB engine (SQLite `C:\redmine7-sqlite-platform`, MySQL `C:\redmine7-mysql-platform`, MariaDB `C:\redmine7-mariadb-platform`)
+
+## Session 2026-12-11 — Feature #130153 plugin-combination matrix, Redmine 6 + Redmine 7 × 3 DB engines
+
+Executed the full acceptance-criteria matrix from ticket #130153 ("verify on a clean Redmine 6 and 7: each
+plugin alone with the Platform, the shared-data combinations, and all plugins together: boot, migrations,
+Redmine default data, the plugin's test suite and a browser crawl with no server errors"). Per the user's
+explicit scope decision, Redmine 7 was run as **three separate stacks, one per database engine** (SQLite,
+MySQL, MariaDB), each running the full 9-combination matrix, rather than a single Postgres pass.
+
+**Result: 18 combinations × both Redmine versions = 36 TCs, 100% PASS, 0 bugs found.** Full detail is in
+`PLATFORM_COMBO_MATRIX.md` (TC-PLT-368–403) and the Run History row below. Key takeaway: the
+Redmine-6-era plugin code (CRM, Helpdesk, Invoice, Shift Management, Timesheet, Workload, Knowledgebase, all
+running against `redmineflux_platform`) is fully Redmine-7-compatible, on SQLite, MySQL and MariaDB alike,
+with zero code changes needed. This closes Row 40 of `PLATFORM_TRACEABILITY_MATRIX.md` (moved Partial →
+Covered) and resolves the Redmine 7 gap that had been explicitly deferred in the prior session.
+
+Three new lessons captured in `PLATFORM_MEMORY.md` for future Docker-based QA work on this plugin: the
+MySQL/MariaDB healthcheck-budget-during-migration false-unhealthy pattern, the DB-adapter-gem auto-install
+behavior of the official Redmine 7 image, and the `RenameRfHolidaysToRfHelpdeskHolidays` no-op migration.
 
 ## Session 2026-10-15 — retested all 11 In-QA PLT bugs after platform rebuild
 
@@ -233,6 +252,7 @@ All three linked to production Testcase #121473 ("Installation & Branch Upgrade"
 | 2026-10-16 | 6 | `redmine v6 - platform` (`redmine6platform-redmine-1`, localhost:3013) | Sourabh Singh | **`BUG-PLT-057` found and filed while answering the user's own question about leave permissions — a pasted Permissions-report screenshot showed Organization Contact Links' two checkboxes reading the raw, unhumanized "View/Manage rf platform organization contact links" instead of a proper label, the only entity among 11 missing its `permission_*` locale keys.** The user then asked to broaden this into fixing all Platform permission naming — "Create, edit and delete X" shortened to "Manage X" for 9 entities, matching Redmine core's own convention on the same page (Manage members, Manage versions, etc.). 2 entities (Leave Band Assignments' "Assign people to a leave band", Leave Requests' "File and decide leave requests") were deliberately left unrenamed, since their current wording conveys something a generic "Manage" would lose. Full before/after table written into the bug file. `bugs/_index.md`, `STATUS.md` updated. | 2026-12-10 | 6 | `redmine v6 - platform` (dedicated Docker, localhost:3013, real production-dump upgrade-path stack, ticket #130153/#130154) + disposable Docker stacks (`C:\redmine-platform-fresh-test`) | Sourabh Singh | Real-dump upgrade-path verification for ticket #130153 (TC-PLT-360-367, 1 FAIL found: `BUG-PLT-061`) and MCP Platform tool alignment for ticket #130154 (TC-MCP-091-099, found `BUG-MCP-008`, same root cause). Both bugs reported to production (#131569, #131626). Developer challenged both as test-environment artifacts; 3 independent empirical re-tests on disposable fresh/upgrade stacks (built, then fully torn down via `docker compose down -v`) all completed with zero errors — neither plugin's standard UI can produce the unmapped `leave_type` value needed to trigger either bug. Both closed same day as NOT A BUG, production synced Done/100%, local files moved to `bugs/closed/`. |
 
 Not yet reported to production. |
+| 2026-12-11 | 6 and 7 | Redmine 6: disposable `C:\redmine6-combo-test`. Redmine 7: three disposable stacks, one per DB engine — SQLite `C:\redmine7-sqlite-platform`, MySQL `C:\redmine7-mysql-platform`, MariaDB `C:\redmine7-mariadb-platform` | Sourabh Singh | **Feature #130153 acceptance-criteria plugin-combination matrix fully executed across both Redmine versions — 18 combinations, 36 TCs, 0 bugs.** Redmine 6 (9 combos, TC-PLT-368–376): each of the 6 consumer plugins alone with Platform, both shared-data combinations, and all 7 together — all PASS. Redmine 7 (9 combos × 3 DB engines, TC-PLT-377–403): the same 9-combination matrix run independently on SQLite, MySQL and MariaDB — all 27 PASS, confirming the Redmine-6-era plugin code is fully Redmine-7-compatible on every engine tested, with the single-shared-table claim (`rf_organizations`/`rf_crm_contacts`/`rf_holidays`/`rf_teams`/`rf_departments`/`rf_leaves`/`rf_leave_types`) holding identically across engines. No application bugs found on any combination. Methodology notes: none of `sqlite3`/`mysql2`/`pg` are pre-bundled in the base `redmine:7.0-bookworm` image (installed automatically at boot via `bundle check || bundle install`); MariaDB shares MySQL's `REDMINE_DB_MYSQL` env var (wire-compatible, no separate var exists); MySQL/MariaDB intermittently showed Docker `unhealthy` purely from the healthcheck retry budget expiring during long migrations, never a real failure (confirmed via logs/curl each time); the `RenameRfHolidaysToRfHelpdeskHolidays` migration is a no-op on a fresh install on all three engines (live table stays `rf_holidays`). `PLATFORM_COMBO_MATRIX.md`, `PLATFORM_TRACEABILITY_MATRIX.md` (row 40 → Covered), `PLATFORM_MEMORY.md`, `STATUS.md`, `TIME_LOG.md` all updated. Session time was not captured live during this long multi-hour Docker-heavy phase — see `TIME_LOG.md`'s entry for this date, which discloses the gap explicitly rather than reconstructing times after the fact. |
 
 ## Next Session Start Point (2026-10-16, continued — all 3 plugins simultaneously at 0 open bugs)
 

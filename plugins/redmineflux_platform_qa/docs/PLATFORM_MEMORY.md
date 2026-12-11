@@ -972,3 +972,44 @@ plugin pulled from an unfamiliar source conflicts with the others, (1) actually 
 see the real error rather than trusting a truncated boot-log message, and (2) read the plugin's own
 `config/routes.rb` to confirm which controller/namespace a failing URL really belongs to before assuming it's
 that plugin's own route.**
+
+## ⚠️ MySQL/MariaDB "unhealthy" during a long migration is often just the healthcheck retry budget expiring, not a real failure
+
+Seen repeatedly during the Redmine 7 × 3-engine combo matrix (2026-12-11) — combos 3, 7, 8 and 9 all showed
+`redmine7mysql-redmine-1`/`redmine7mariadb-redmine-1` sitting at Docker status `unhealthy` for an extended
+period (up to ~19+ minutes "Up") while a multi-plugin migration chain or Puma's own boot sequence was still
+genuinely in progress. Every single time, `docker logs --tail 25` showed active migration/boot progress (never
+a stall or crash), and a `curl /login` retried after the work actually finished returned a clean `HTTP:200`.
+**Lesson: before treating an `unhealthy` MySQL/MariaDB Redmine container as a real problem, check `docker logs`
+for genuine progress and retry `curl` once the log shows the work has finished — the default healthcheck retry
+budget (40 retries × 10s + 180s start_period ≈ 580s) is simply too short for this stack's full core + multi-plugin
+migration chain, especially under MySQL/MariaDB's heavier transactional overhead vs. SQLite.**
+
+## ⚠️ None of `sqlite3`/`mysql2`/`pg` are pre-bundled in the base `redmine:7.0-bookworm` image — they install automatically at boot
+
+Confirmed by reading `/docker-entrypoint.sh` and `bundle list` inside the base image: the official Redmine 7
+Docker image ships with zero database-adapter gems pre-installed. The entrypoint generates `config/database.yml`
+from whichever `REDMINE_DB_*` env var is set (`REDMINE_DB_MYSQL` → `mysql2`, `REDMINE_DB_POSTGRES` →
+`postgresql`, neither set → automatic `sqlite3` fallback), then runs `bundle check || bundle install` at every
+boot, which installs whichever adapter gem the Gemfile's `case adapter.strip` block declares for the active
+adapter. **Lesson: building a Redmine 7 stack for a different DB engine needs no custom Dockerfile or
+image-level gem changes — only `docker-compose.yml`/`.env` need to differ per engine; the same base image and
+Dockerfile work for all three.**
+
+## ⚠️ MariaDB uses the same `REDMINE_DB_MYSQL` env var as MySQL — no separate MariaDB-specific var exists
+
+Confirmed from the same entrypoint-script read: there is no `REDMINE_DB_MARIADB` variable. MariaDB is wire-
+compatible with the `mysql2` adapter, so a MariaDB-backed stack sets `REDMINE_DB_MYSQL: db` exactly like a
+MySQL-backed stack, just pointing at a `mariadb:11` service instead of `mysql:8.0`. **Lesson: don't go looking
+for a MariaDB-specific env var when building a MariaDB Redmine stack — reuse `REDMINE_DB_MYSQL`.**
+
+## ⚠️ `RenameRfHolidaysToRfHelpdeskHolidays` is a no-op on a fresh install — the live table stays `rf_holidays`
+
+Observed consistently across all three Redmine 7 DB engines in the "all together" and CRM+Helpdesk+Invoice
+combos (2026-12-11): the migration named `RenameRfHolidaysToRfHelpdeskHolidays` runs and reports success in the
+migration log, but `ActiveRecord::Base.connection.tables.select { |t| t =~ /holiday/i }` consistently shows only
+`rf_holiday_schemes`/`rf_holidays` — never `rf_helpdesk_holidays` — on every engine. This is consistent across
+SQLite, MySQL and MariaDB, so it is very unlikely to be an engine-specific quirk; more likely the migration is
+gated on a condition that a genuinely fresh install never satisfies. **Lesson: if a future suite expects a table
+named `rf_helpdesk_holidays` to exist, check the live schema first — on a fresh install it will still be
+`rf_holidays`, and queries/fixtures should target that name.**

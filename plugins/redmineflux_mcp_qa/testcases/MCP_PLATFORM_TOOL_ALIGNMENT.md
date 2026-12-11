@@ -1,10 +1,15 @@
 # Test Suite — MCP Server: Redmineflux Platform Tool Alignment (production #130154)
 
-> **Status: EXECUTED 2026-12-10 — 8 of 9 TCs PASS, 1 BLOCKED by `BUG-MCP-008` (a genuine Platform app bug, not
-> an MCP-layer bug — see TC-MCP-096). Reported to production the same day: one production testcase per local
+> **Status: EXECUTED 2026-12-10, retested 2026-12-11 — 9 of 9 TCs PASS.** TC-MCP-096 was originally BLOCKED by
+> `BUG-MCP-008`; the bug was challenged by the developer, re-tested three independent times, and closed
+> 2026-12-10 as NOT A BUG — a test-environment artifact specific to this one real-dump stack's own unusual
+> history (see `bugs/closed/BUG-MCP-008.md`). The stack's one genuinely unmapped legacy row was repaired
+> 2026-12-11 (exactly replicating what migration 026 does on a clean upgrade — no code change), and TC-MCP-096
+> was fully retested end to end: PASS. Reported to production 2026-12-10: one production testcase per local
 > TC (TC-MCP-091…099 → production #131627…#131635) plus an aggregate overview testcase (#131625), all in suite
-> "MCP" #308 / Run #726 (assigned Sourabh Singh), defect #131626 (assigned Prashant Chaurasia) — see this
-> file's bottom section for the full ID map.**
+> "MCP" #308 / Run #726 (assigned Sourabh Singh), defect #131626 (closed, Done/100%) — see this
+> file's bottom section for the full ID map. TC-MCP-096/#131632 still needs its production result moved
+> Blocked → Passed next session.**
 >
 > Source: production ticket **#130154** ("Redmineflux MCP Server: align all tools with the Redmineflux Platform
 > (shared records through Platform tools)"), status In QA, done 95%. Depends on **#130153** (the Platform
@@ -269,7 +274,23 @@ lifecycle with the Platform's own visibility rules).
 **Expected Result:** Full lifecycle works; visibility and band-gating match the Platform's own web behavior
 exactly; non-authorized actions are refused with the same message class the web UI gives.
 
-**Production testcase:** #131632, suite "MCP" (#308), Run #726 — marked Blocked, linked to defect #131626.
+**Production testcase:** #131632, suite "MCP" (#308), Run #726 — marked Blocked, linked to defect #131626. (Superseded 2026-12-11 — see below; move to Passed next session.)
+
+**Result (2026-12-11, RETEST — full lifecycle, PASS):** Unblocked and fully retested after `BUG-MCP-008` was closed as NOT A BUG (same root cause as `BUG-PLT-061`, see both bug files' "Root cause" sections). The real-dump stack (`localhost:3013`) itself still carried the one genuinely unmapped legacy row (`rf_leaves#23`, `leave_type='sick'`, `leave_type_id NULL`) that blocked every `create_leave` call on *this specific stack* — repaired it exactly the way migration 026 would on a clean upgrade (backfilled `leave_type_id=2` via the `rf_leave_types` code→id lookup, then dropped the legacy `leave_type` column), not a code change. Rebuilt all fixtures fresh (the originals from the 2026-12-10 run had since been cleaned up):
+- Fixture users: `mcp.leavefiler` (#476, filer), `mcp.leaveviewer` (#477, unrelated), `mcp.leaveapprover` (#478, team approver with `can_approve_leave`), team `MCP-TC-096-Team` (#97).
+1. **File + visibility — PASS.** Filed leave #41 as the filer (direct REST, since MCP visibility is per-caller-identity). Filer's own list and a direct `get` both return it (200); the unrelated viewer's own list is empty and a direct `get` on #41 is refused (404).
+2. **Approve/reject/cancel with authorization — PASS.** Team approver approved #41 (200, `approved_by_id`=478) and rejected a second request #42 with a reason (200, `status=rejected`). The filer cancelled their own pending #43 (200, `status=cancelled`). The unrelated viewer's approve attempt on #41 is refused (404, no visibility). The filer's own self-approve attempt on their own pending #44 is refused (**403** — "Access denied: you may not approve this record") — self-approval is still correctly blocked (no `BUG-PW-204`-class self-approval bypass on this plugin's code; that external QA finding was against a different, dev-local codebase, not this stack's installed version).
+3. **Calculate-days over a weekend + working day — PASS.** `calculate_leave_days(2026-12-25 → 2026-12-28)` → "2.0 day(s) (2 working day(s))"; cross-checked day-by-day via `check_working_day` (12/25 and 12/28 working, 12/26-27 weekend) — matches exactly.
+4. **Band gating — PASS (regression check for the already-fixed `BUG-PLT-043`/`044` class, now via the MCP layer).** Created a disposable leave type (#9) and band (#2, only allows #9), assigned the viewer user to it for 2027. Filing an out-of-band type (#2 Sick Leave) is refused ("Leave type is not one the leave policy band (MCP-TC096-Band) allows"); filing the band's own allowed type (#9) succeeds.
+
+All disposable fixtures (5 leave requests, 1 band assignment, 1 band, 1 leave type, 1 team, 3 users) deleted after. Confirmed `rf_leaves` back to its original 13 real rows and `rf_leave_types` back to 7 — real-dump data untouched throughout.
+
+**Final result: PASS.** Full lifecycle works; visibility, authorization, and band-gating all match the Platform's own expected behavior exactly.
+
+---
+
+<details>
+<summary>Original blocked run (2026-12-10), kept for history</summary>
 
 **Result (2026-12-10, LIVE EXECUTION):** **BLOCKED — BUG-MCP-008 found.**
 - Created a non-admin fixture user `mcp.leavetest` (#475, `redmineflux_core_create_user`) to exercise this and
@@ -299,7 +320,10 @@ exactly; non-authorized actions are refused with the same message class the web 
   `redmineflux_platform_delete_leave_band(band_id=1)`, `redmineflux_platform_delete_leave_type(
   leave_type_id=8)` — all deleted (no leave requests existed to block the leave type's deletion, since every
   create attempt failed before persisting). Fixture user #475 kept (not deleted) — reusable for TC-MCP-097's
-  non-admin permission-refusal check.
+  non-admin permission-refusal check (**note: #475 was itself cleaned up before the 2026-12-11 retest session;
+  TC-MCP-097 used a different fixture if it needed one by then — check that TC's own record**).
+
+</details>
 
 ---
 

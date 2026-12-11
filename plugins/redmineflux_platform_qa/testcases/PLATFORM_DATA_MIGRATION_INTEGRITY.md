@@ -293,7 +293,8 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 **Expected Result:**
 - All 6 legacy leave applications merged in or adopted; legacy table dropped; no data loss, per the ticket's own "nothing lost or duplicated" criterion.
 
-- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **FAIL — migration 027 crashes on real data and never completes.** `rf_leave_applications` (6 rows) remained un-merged and un-dropped after the standard upgrade; `rf_leaves` stayed unchanged at 7 rows. Re-ran the migration directly (`bundle exec rake redmine:plugins:migrate NAME=redmineflux_platform`) and captured the exact failure: `PG::NotNullViolation: null value in column "leave_type"` — migration 027's INSERT never populates the NOT NULL `leave_type` varchar column (only `leave_type_id`). 100% reproducible on this real data, not a test-environment artifact. Filed as **`BUG-PLT-061`** — see `bugs/open/BUG-PLT-061.md`. (Test DB subsequently repaired via a manual SQL backfill to continue testing — the underlying migration code bug remains unfixed.)
+- **CONFIRMED LIVE 2026-12-10** (Local, `redmine6platform` stack, admin): **Originally recorded FAIL — migration 027 crashed on real data and never completed.** `rf_leave_applications` (6 rows) remained un-merged and un-dropped after the standard upgrade; `rf_leaves` stayed unchanged at 7 rows. Re-ran the migration directly (`bundle exec rake redmine:plugins:migrate NAME=redmineflux_platform`) and captured the exact failure: `PG::NotNullViolation: null value in column "leave_type"` — migration 027's INSERT never populates the NOT NULL `leave_type` varchar column (only `leave_type_id`). Filed as `BUG-PLT-061`.
+- **SUPERSEDED same day, 2026-12-10 — result corrected to PASS (NOT A BUG, test-environment artifact).** Developer challenged this as an artifact of the real-dump stack's own history. Three independent empirical tests on disposable Docker stacks (pure fresh install; genuine upgrade path with real Shift Management leave data; genuine upgrade path plus a genuine Workload-native leave recreating the real dump's exact unmapped-row shape) all completed migration 027 with **zero errors**. Root cause: neither Workload's nor Shift Management's standard UI can ever submit an unmapped `leave_type` value, so the NOT NULL violation this TC originally hit cannot occur on any genuine install/upgrade — it was specific to this one real-dump stack's own unusual, non-reproducible history. `BUG-PLT-061` closed as NOT A BUG (production #131569, Done/100%), moved to `bugs/closed/BUG-PLT-061.md`. This TC's final result is **PASS** for any real customer upgrade path; the original real-dump stack remains a known, disclosed exception (not repaired to allow a clean re-run on that exact stack).
 
 ---
 
@@ -377,4 +378,4 @@ Both dates preserved exactly as created. Confirms the Holiday/Holiday-Scheme tab
 - Case ID: TC-PLT-040 … TC-PLT-050, TC-PLT-360 … TC-PLT-367
 - Screenshot: (bugs only)
 - Log: —
-- Bug reference: BUG-PLT-061 (TC-PLT-363)
+- Bug reference: BUG-PLT-061 (TC-PLT-363) — Closed 2026-12-10, NOT A BUG

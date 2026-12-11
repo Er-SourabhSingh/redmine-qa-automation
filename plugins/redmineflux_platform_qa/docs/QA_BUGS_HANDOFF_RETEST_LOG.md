@@ -136,19 +136,77 @@ were not created this session — disclosed to the user immediately; they were u
 more careful with glob-based cleanup going forward — never delete anything not created in the current task without
 checking `git status` first for pre-existing untracked files in the same directory.
 
+### platform_invoice (23/23 retested — all PASS; 8 CANCEL in this folder need no retest) — COMPLETE
+
+**Important correction this session:** `redmineflux-platform-local` and `redmineflux` (the production-style) MCP
+servers both turned out to be wired to the **live `C:\redmine v6 - platform` stack on port 3013** (used for
+#130153/#130154 QA — explicitly "do not disturb"), not the isolated `3014` retest stack. The first 3 bugs of this
+folder (PI-101, PI-103, PI-104) were initially retested by calling those MCP tools, which silently created a test
+invoice (`INV-2026-0042`) on the **live 3013 database**. Caught immediately via a DB id mismatch (the MCP tool's
+reported invoice id did not exist in the 3014 retest DB); the invoice, its line items, adjustments and payment
+were deleted from the live 3013 `invoices`/`invoice_items`/`invoice_adjustments`/`invoice_payments` tables right
+away, confirmed back to 0 rows. All three bugs were then redone correctly via plain `curl` REST calls against
+`localhost:3014` (project 58, `redmineflux-invoice-demo`), with identical results. **From this point on, the
+`redmineflux-platform-local`/`redmineflux` MCP tools are not used anywhere in this retest campaign — only direct
+`curl`/Playwright against `localhost:3014`.**
+
+| ID | Title | Verdict | Evidence |
+|---|---|---|---|
+| BUG-PI-101 | Invoice line amounts don't add up to Subtotal (off by a cent) | **PASS** | Two lines 1.5h×10.01 (15.02 each). Subtotal now **30.04** (sum of rounded lines, not raw-then-rounded 30.03), discount 10% = 3.00, GST 18% = 4.87, total **31.91** — matches the fix's own worked example exactly. |
+| BUG-PI-103 | Due Date before Invoice Date accepted with no warning | **PASS** | `due_date=2026-11-01` vs `invoice_date=2026-12-08` → `422 "Due date must be on or after the invoice date"`. |
+| BUG-PI-104 | No limit on line amount; huge invoice shown wrong via float | **PASS** | `qty=9999999999 × rate=9999999999` → `422 "Invoice items amount must be less than 1,000,000,000,000; Subtotal must be less than 10,000,000,000,000"`. |
+| BUG-PI-107 | Invoice History shows payment amounts as raw numbers; no history on edit | **PASS** | Payment recorded/deleted via API → history notes `"Payment of USD 9.20 recorded."` / `"Payment of USD 9.20 deleted."` (not raw `9.2`). Separately, editing a **draft** via the HTML form (GST 18%→5%) added an `updated` history row: `"Total USD 118.00 → USD 105.00"` — the HTML-edit half of the fix, confirmed via DB (`invoice_histories`), since the API path already recorded this before the fix. |
+| BUG-PI-108 | Generated invoice line lists issues a member didn't work on in the billed period | **PASS** | David logged time on #240 (in-period, Nov 2) and #241 (out-of-period only, Dec 1); Claire logged in-period time on #241. Invoice with `invoice_issues=[240,241]` and `work_period 2026-11-01..30`: David's line shows only **#240**; Claire's shows only **#241** — David's out-of-period-only issue (#241) correctly does not leak onto his line despite the old "any time ever" bug. |
+| BUG-PI-111 | Invoice list wider than the page at 1440/1366 — Payment Status/Actions hidden | **PASS** | At 1366×768, global invoice list table measured 1237px (vs card 1211px, ~26px rounding), and the `Payment Status` (right edge 1246px) and `Actions` (right edge 1343px) column headers both sit inside the 1366px viewport — reachable without the old horizontal-scroll workaround. |
+| BUG-PI-201 | New Team Rate for a member who already has a rate locks the User field after one error | **PASS** | David had rate 55.50; New Team Rate form, rate `-1` → error "Hourly rate must be greater than or equal to 0" (shown once, not twice), User select stayed on "David Kowalski" (not reset/disabled); corrected to `60` → saved as an **update** of the existing row (DB confirms `hourly_rate=60.00`, same row id). |
+| BUG-PI-203 | Dashboard "Invoice Status Over Time" ignores date range; Total Paid amount/count mismatch | **PASS** | 5-invoice fixture matching the bug's own data table. 2025 range (`2025-01-01..2025-12-31`): tiles correct (Outstanding 1,000, Delayed 1) **and** the chart (read via `Chart.instances`) now shows 12 month labels Jan–Dec 2025 with the March 2025 "Sent" invoice correctly plotted, not the old fixed Jun–Dec-2026 window. Default range: "Total Paid USD 450.00 · **3 invoices**" (previously count would've read 2, from `status=paid` only) — amount and count now describe the same set (3 invoices with a payment in range, including the partial one). Reversed range (`start>end`): shows "Start date cannot be greater than end date", same as the Invoice Report. |
+| BUG-PI-204 | Email templates accept unknown/mistyped placeholders, sent literally | **PASS** | New Email Template with `{{invoice.bogus}}` in Subject and `{{customer.name}}`, `{{invoice.total | money}}` in Body → save refused: *"Subject contains placeholders that are not replaced: {{invoice.bogus}}..."* / *"Body contains placeholders that are not replaced: {{customer.name}}, {{invoice.total | money}}..."*. `{{ invoice.client_name }}` (with spaces) correctly recognized as valid, not flagged. |
+| BUG-PI-205 | Public pay link of a cancelled invoice still shows "Amount Due" | **PASS** | Cancelled invoice's `/online_payments/pay?...` now shows "Invoice Cancelled — This invoice has been cancelled. No payment is due." with Invoice Amount/Paid/Status all shown; Stripe checkout POST on the same invoice/token refused (422), not proceeding to a payable checkout. |
+| BUG-PI-206 | Invoice Configure Apply does nothing on most tabs — company phone fails hidden-tab pattern | **PASS** | Company Details phone field's `pattern` is now `[0-9+\-\(\) ]*` (maxlength 25) — `+91 731 4243555` (the Platform's real stored format, spaces included) passes `checkValidity()`, where the old `\+?[0-9]*` pattern would have silently blocked the whole form's Apply. |
+| BUG-PI-207 | Invoice Number Format saved with no check — missing {{id}} blocks every later invoice | **PASS** | Format `QA19-{{project_identifier}}-{{year}}{{bogus}}` (no `{{id}}`, unknown token) → Apply refused: *"Invoice Number Format was not saved: unknown placeholder {{bogus}}. The previous format is kept."* — format field reverted to the previous `INV-{{year}}-{{id}}` value, not saved. |
+| BUG-PI-208 | Team Rates list: 0.00 ambiguous, mixed decimals, long values silently cut, minus swallowed | **PASS** | Rate column shows `0.00` (2 decimals) for every row. Typing `-3` keeps `-3` as typed (not silently coerced to `3`) and native `min=0` validation blocks the Save (DB confirms no row written). Typing a 12-digit value (`123456789012`) is kept intact, not truncated to 11 digits by an `oninput` filter. Per the developer's own 2026-12-09 decision note, the "extras" (Delete/reset action, bulk save, 0-row hint, wording) are out of scope — not retested as bugs. |
+| BUG-PI-301 | MCP `generate_invoice` error hint pointed at the wrong Helpdesk tool when no billing contact exists | **PASS (source review)** | `services/redmineflux-mcp/src/tools/invoice.py` (~line 1055–1085, the `generate_invoice` error handler) now returns the fixed hint text, comment-tagged `# PI-301`, matching the bug's documented Fix verbatim — explains that Helpdesk's `add_project_customer` links a portal user, not Invoice's billing contact. |
+| BUG-PI-302 | A time entry could be billed on two invoices at once (double-billing) | **PASS** | Created time entry #252 (David, 8h, issue #240), billed it on invoice #51 via `time_entry_id: 252`. A second invoice attempting to bill the same `time_entry_id` → `422 "Invoice items time entry #252 is already billed on INV-2026-0051"` — exact match to the fix's documented message format. |
+| BUG-PI-303 | MCP `get_pdf_link` returned an `/api/...` path that 401s in a logged-in browser | **PASS (source review)** | Same file, ~line 1970–2010 (`get_pdf_link`), comment-tagged `# PI-303`: now returns `/projects/{project_id}/invoices/{invoice_id}.pdf` (the session-aware invoice-page URL) as the primary Download path instead of the old `/api/...` path, matching the Fix section exactly. |
+| BUG-PI-304 | Removing a line item left its issue in `invoice_issues` | **PASS** | Invoice #52 created with two line items (issues #240, #241) → `invoice_issues: [240,241]`. Removed the #241 item via `PATCH {"invoice":{"invoice_items_attributes":[{"id":131,"_destroy":true}]}}` → `invoice_issues` correctly became `[240]` only. |
+| BUG-PI-305 | A sent invoice could be neither cancelled nor deleted, permanently locking its time entries | **PASS** | Marked invoice #51 (already sent) `{"invoice":{"status":"cancelled"}}` → succeeded ("Invoice cancelled"); then `DELETE` → succeeded ("Invoice deleted successfully"); its freed time entry (#252) was then successfully billed on a brand-new invoice (#53) — confirming the full cancel→delete→time-entry-released lifecycle. |
+| BUG-PI-306 | Invoice Report page showed rounding-error amounts vs. what invoices actually bill | **PASS** | Claire's rate 33.33, 0.33h logged on issue #241 in December. `/invoices/report?start_date=2026-12-01&end_date=2026-12-31` shows Total Amount and Claire's row both as **USD 11.00** (0.33 × 33.33 rounded), not the old buggy **11.11** (raw Rational 1/3 × rate). |
+| BUG-PI-307 | MCP-created invoices were missing Invoice History entries | **PASS** | Invoice #54 created via API, marked sent, paid in full, payment then deleted. `invoice_histories` shows a complete trail: `created` → `status_changed (draft→sent)` → `status_changed (sent→paid)` → `paid` ("Payment of USD 100.00 recorded.") → `payment_deleted` ("Payment of USD 100.00 deleted.") → `status_changed (paid→draft)`. The final `draft` landing (rather than `sent`) is intentional per `invoice_payments_controller.rb#destroy`'s documented logic distinguishing a genuine `send_invoice` email event from a bare API status edit — not a defect. History is complete with no gaps, confirming PASS. |
+| BUG-PI-401 | Old-tax-rate invoice PDF omitted the tax line after upgrade | **PASS** | Confirmed `rf_invoice_pdf_templates` ids 1/2 both contain `has_tax_rate` in their template content (migration ran). Invoice #55 built with Subtotal 1200.00 then `UPDATE`d to simulate the pre-upgrade shape (`tax_rate=18, tax_amount=216, total=1416`, no `invoice_adjustments` row). PDF (fetched via API key, read with the Read tool) shows: `Subtotal: USD 1200.00` / `Tax (18%) : + USD 216.00` / `Total: USD 1416.00` — exactly the fix's documented output. |
+| BUG-PI-501 | Global Invoice Dashboard/Report were open to users with no invoice permission anywhere; Contact filter leaked every billing contact | **PASS** | Logged in as `retest_target` (id 476, zero project memberships). `GET /invoices/dashboard` → **403**, page shows the normal Redmine "You are not authorized to access this page." (no dashboard tiles, no data, no contact dropdown leaked). `GET /invoices/report` → same **403** page. Previously these returned `200` with an empty-tile dashboard and a 37-contact-leaking Contact filter dropdown. |
+| BUG-PI-502 | Denied PDF link showed the browser's "Failed to load PDF document" instead of a proper 403 page | **PASS** | As `retest_target`, `GET /projects/redmineflux-invoice-demo/invoices/50.pdf` → **403**, page title "403 - Redmineflux" (HTML, not an empty-body `application/pdf` response) — `render_error` now switches the `.pdf`-format request to HTML before rendering, so the browser shows Redmine's normal 403 page instead of breaking its native PDF viewer. |
+
+**platform_invoice is now complete: 23/23 RESOLVED bugs retested, all PASS.** CANCEL (no retest needed, per the
+Scope table): PI-102, PI-105, PI-106, PI-109, PI-110, PI-112, PI-202, PI-503 (8 bugs).
+
+**Fixtures used:** project `redmineflux-invoice-demo` (id 58, identifier `redmineflux-invoice-demo`), members
+David Kowalski (35) and Claire Dubois (36) standing in for the original "Alice"/"Bob"/"Devi" fixtures (cleaned up
+after each bug's verification — invoices, time entries and team rates created for this folder were deleted or
+reverted immediately after use, consistent with the methodology). `retest_target` (id 476, zero project
+memberships, password reset to `RetestTarget#2026`) was reused from the `platform_api_permissions` folder as the
+"outsider with no invoice permission anywhere" fixture for PI-501/PI-502.
+
 ### Remaining folders (not yet started)
 
-platform_helpdesk (53), platform_invoice (23), platform_shift (27), platform_solo (8), platform_timesheet (51),
-platform_workload (32) — 194 bugs still to retest. `platform_solo`'s bugs were found on single/partial-plugin-install
-containers (`rf-solo-a`/`rf-solo-b`), which this all-plugins-installed stack cannot reproduce directly — those 8
-will likely need their own throwaway stack(s) with a subset of plugins, same as the developer used.
+platform_helpdesk (53), platform_shift (27), platform_solo (8), platform_timesheet (51), platform_workload (32) —
+171 bugs still to retest. `platform_solo`'s bugs were found on single/partial-plugin-install containers
+(`rf-solo-a`/`rf-solo-b`), which this all-plugins-installed stack cannot reproduce directly — those 8 will likely
+need their own throwaway stack(s) with a subset of plugins, same as the developer used.
 
 ## Next session start point
 
 `platform_crm` is done (32/36 PASS, 4 BLOCKED on a dedicated upgrade-harness session — PC-401, 601, 602, 603).
-Continue with `platform_invoice` (23 bugs) next, then `platform_shift`, `platform_workload`, `platform_timesheet`,
-`platform_helpdesk` (largest), `platform_solo` last (needs its own separate stack(s)). Revisit the 4 BLOCKED
-platform_crm bugs once an upgrade harness (legacy `customers` table + `rake redmine:plugins:migrate`) exists.
+`platform_invoice` is **done** (23/23 PASS). Continue with **`platform_shift`** next (27 bugs), then
+`platform_workload`, `platform_timesheet`, `platform_helpdesk` (largest), `platform_solo` last (needs its own
+separate stack(s)). Revisit the 4 BLOCKED platform_crm bugs once an upgrade harness (legacy `customers` table +
+`rake redmine:plugins:migrate`) exists. **Use only direct `curl`/Playwright against `localhost:3014` for all
+remaining work — do not use the `redmineflux-platform-local` or `redmineflux` MCP tools, which are wired to the
+live 3013 stack, not this retest stack (see platform_invoice note above).**
+
+**Open risk flagged, not yet acted on:** BUG-PC-301 through PC-307 were verified via a mix of REST/MCP-tool calls
+*before* the live-3013-vs-retest-3014 MCP mixup was discovered during platform_invoice testing. It is not fully
+certain all of those calls went to 3014 — a future session should spot-check for any stray test data on the live
+3013 stack from that window and clean it up if found, the same way invoice #42 was cleaned up.
 
 Retest stack `C:\redmine v6 - platform - retest` is left running (`docker compose up -d` in that folder to
 restart if stopped) — do not delete it until this whole handoff folder is cleared. Admin login on that stack:

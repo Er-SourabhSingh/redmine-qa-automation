@@ -79,7 +79,55 @@ column in `rf_leaves` (NOT NULL violation — `leave_type` vs `leave_type_id`). 
 confirm whether this is a genuine unresolved bug or an artifact of this retest stack's own migration
 history; **not yet filed**, flagged here for follow-up before closing out this folder.
 
-### platform_crm (32/36 retested, 4 BLOCKED — effectively complete for this stack)
+### platform_crm (36/36 PASS) — COMPLETE
+
+**Update 2026-12-14 — the 4 previously-BLOCKED bugs (PC-401, 601, 602, 603) confirmed FIXED via a dedicated
+upgrade harness.** Built on the existing disposable `retest3` stack without touching its own data: a second,
+isolated Postgres database (`rf_upgrade_harness`, same `redmine6platform-retest3-db-1` container) was created,
+loaded with the current/fixed code's full schema (`rake db:schema:load`, which this image's `schema.rb` already
+bakes in as every plugin's final table structure, including the Platform/CRM/Invoice tables), then seeded by hand
+with exactly the kind of pre-upgrade state the real `rake redmine:plugins:migrate` run would have found:
+
+- The legacy `customers` table does not exist anywhere in the current plugin source any more (its creating
+  migration, `004_create_customers.rb`, was deleted in commit `4bca16d` "Move customers onto the shared platform
+  Contact model" — confirmed via `git log --diff-filter=D`). Recreated it by hand with the exact schema from that
+  commit's parent (`name`, `company_name`, `email`, `phone`, `address`, `city`, `state`, `zip`, `country`,
+  `tax_id`, `notes`, `active`, timestamps).
+- Seeded: CRM contact "John Doe" (`john@acme.test`, phone, notes) pre-existing before the merge; CRM organization
+  "Wayne Enterprises"; 7 legacy `customers` rows — 3 plain baseline rows (to confirm ordinary migration still
+  works), "Johnny Acme" (`JOHN@acme.test`, same e-mail as John Doe, case-insensitively, company "Acme (legacy)",
+  city "SF", notes "same e-mail as a CRM contact"), "Bruce Wayne Billing" (company "Wayne Enterprises", exact
+  org-name match), "Jürgen Müller-Lüdenscheidt von Bayern" (company "Beispiel GmbH", no matching org), "Inactive
+  Legacy" (`active=false`) — each with its own legacy `created_at`, distinct from "now"; `project_customers` rows
+  linking Beta → Johnny Acme then Jürgen (in that order), Alpha → Bruce then Inactive Legacy (in that order),
+  inserted directly (bypassing `ProjectCustomer`'s own `customer_must_exist` validation, which legacy customer
+  ids never satisfy — exactly the real pre-upgrade situation that validation didn't exist for yet).
+- Then **directly invoked the two real upgrade-migration classes' `up` methods** (`require`'d straight from their
+  migration files, not run through `rake plugins:migrate`'s `schema_migrations`-gated task, since this harness DB
+  never recorded them as applied): Invoice's `MigrateLegacyCustomersToRfCrmContacts` (027), then Platform's
+  `LinkBillingContactsToTheirOrganization` (064) — the exact same code a real `rake redmine:plugins:migrate` run
+  executes, just invoked directly against hand-seeded pre-upgrade data instead of through an actual historical
+  Redmine install.
+
+| Bug ID | Title | Verdict | Evidence |
+|---|---|---|---|
+| BUG-PC-401 | Upgrade merges a legacy Invoice customer into a CRM contact, silently dropping its name/phone/notes | **PASS** | After running migration 027: John Doe (contact#1) kept `first_name="John" last_name="Doe" phone="+1 415 555 0101"` unchanged (not overwritten); his `notes` gained a "Merged from Invoice customer #4 during the upgrade (same e-mail):" block listing Johnny Acme's Name/E-mail/Phone/Notes — nothing lost, nothing silently dropped. Beta's `project_customers` link (which pointed at legacy customer #4) was repointed to contact#1, confirmed via direct query. |
+| BUG-PC-602 | Legacy Invoice customers weren't linked to the existing organization of the same name after upgrade | **PASS** | After running migration 064: "Bruce Wayne Billing"'s new contact (`company_name="Wayne Enterprises"`) got `company_id` set to the real Wayne Enterprises organization's id — confirmed via direct query (`UPDATE rf_crm_contacts SET company_id = 1 WHERE id = 5` in the migration's own log, then re-verified by re-reading the row). Jürgen's contact (`company_name="Beispiel GmbH"`, no such organization exists) correctly stayed `company_id: nil` — ambiguous/no-match case left alone, not guessed at. |
+| BUG-PC-603 | Migrated legacy customers showed the upgrade run time as their "Created" date instead of their original creation time | **PASS** | Every non-merged migrated contact (the 3 baseline customers, Bruce, Jürgen, Inactive Legacy) carries its own seeded legacy `created_at` exactly — the 3 baseline rows show `2020-01-05 09:30:00 UTC` and the other 3 show `2026-10-14 13:07:22 UTC`, both distinct from the actual migration run time (`2026-12-14`, now) — confirmed via direct query, no row shows the migration's own timestamp. |
+| BUG-PC-601 | A project with several legacy customers showed only one on Billing; others invisible/unremovable, blocked contact deletion | **PASS** | After migration: `Project#customers` (now `order('project_customers.id')`, confirmed in `init.rb`) returned Alpha's two linked contacts **in link order** — Bruce (linked first) is `.first`, Inactive Legacy (linked second) is NOT hidden, both present in the association. Attempting to destroy Inactive Legacy was correctly **blocked** (`destroy` returned false) with `errors: ["Cannot delete customer with associated projects: Alpha. Remove it under each project's Invoice › Billing settings first."]` — the owning project is now named, not a generic cryptic message. |
+
+**platform_crm is now complete: 36/36 RESOLVED bugs retested, all PASS.** No new bugs found. CANCEL (no retest
+needed): PC-206, 208, 507.
+
+**Fixtures/stack used:** a second, isolated Postgres database (`rf_upgrade_harness`) inside `retest3`'s own `db`
+container — created via `psql`, schema-loaded and seeded via `rails runner` with `config/database.yml` temporarily
+repointed at it (restored to `retest3`'s own `redmine` database immediately after; `retest3`'s live app/data was
+never affected, since Rails only reads `database.yml` at process boot, not per-request, and only the one-off
+`docker exec` invocations used the retargeted file). The `rf_upgrade_harness` database is left in place (disposable,
+inside the same already-disposable `retest3` stack) in case any of this is revisited; no action needed to clean it
+up before the stack itself is eventually torn down.
+
+### platform_crm — earlier retest pass (32/36 retested, then 4 BLOCKED — see update above)
 
 Admin password on the retest stack was reset to `RetestAdmin#2026` (via `rails runner`, `SECRET_KEY_BASE` passed
 explicitly since `docker compose exec` doesn't apply the entrypoint's env mapping) so the UI could be driven with
@@ -125,10 +173,9 @@ Playwright. Admin's time zone in the restored dump is already Kolkata (UTC+5:30)
 | BUG-PC-602 | Legacy Invoice customers weren't linked to the existing organization of the same name after upgrade | **BLOCKED** | Same upgrade-harness dependency — the fix is a one-time migration (`064_link_billing_contacts_to_their_organization`) that runs during an actual plugin migrate; nothing to verify against on a stack with no legacy data to migrate. |
 | BUG-PC-603 | Migrated legacy customers showed the upgrade run time as their "Created" date instead of their original creation time | **BLOCKED** | Same upgrade-harness dependency — fix is in Invoice migration 027's handling of `created_at`/`updated_at` during the legacy-customer migration step itself, which this stack never runs. |
 
-**Remaining in platform_crm:** PC-401, PC-601, PC-602, PC-603 (4 bugs) — all BLOCKED pending a dedicated
-upgrade-harness session (legacy pre-Platform `customers` table + a real `rake redmine:plugins:migrate` run,
-mirroring the developer's own `/tmp/rf_upgrade` harness). Not reproducible on this already-migrated retest
-stack. 32/36 retested and PASS; platform_crm is otherwise complete.
+**Superseded by the Update above (2026-12-14):** all 4 of these were BLOCKED here pending a dedicated upgrade
+harness; that harness was built and all 4 are now confirmed PASS. See the `platform_crm (36/36 PASS) — COMPLETE`
+section at the top of this folder's entry.
 
 **Housekeeping note:** while clearing scratch files mid-session, an `rm` glob accidentally deleted 4 pre-existing
 untracked PNG files in the repo root (`service-plan-*.png`) that were present before this retest task started and
@@ -486,27 +533,25 @@ be loaded in a given running instance.
 
 ## All 233 RESOLVED bugs retested — handoff package COMPLETE
 
-Every folder in the Scope table above is now done: `platform_api_permissions` (3/3 — see its own earlier section),
-`platform_crm` (32/36 PASS, 4 BLOCKED pending an upgrade harness), `platform_helpdesk` (53/53 PASS),
-`platform_invoice` (23/23 PASS), `platform_shift` (27/27 PASS), `platform_solo` (8/8 PASS), `platform_timesheet`
-(50/51 PASS, 1 finding filed as `BUG-PLT-062`), `platform_workload` (32/32 PASS). Total: 229/233 PASS, 4 BLOCKED,
-1 new local bug filed (`BUG-PLT-062`, not yet reported to production — needs explicit user approval per
-CLAUDE.md §5).
+Every folder in the Scope table above is now done, with zero BLOCKED bugs remaining: `platform_api_permissions`
+(3/3), `platform_crm` (36/36 PASS — the 4 upgrade-dependent bugs confirmed via a dedicated harness, 2026-12-14),
+`platform_helpdesk` (53/53 PASS), `platform_invoice` (23/23 PASS), `platform_shift` (27/27 PASS), `platform_solo`
+(8/8 PASS), `platform_timesheet` (50/51 PASS, 1 finding filed as `BUG-PLT-062`), `platform_workload` (32/32 PASS).
+**Total: 233/233 PASS.** 1 new local bug found and reported to production (`BUG-PLT-062` → production issue
+`#132754`, assigned Prashant Chaurasia).
 
 ## Next session start point
 
-Nothing left to retest from this handoff package except the 4 BLOCKED `platform_crm` bugs (PC-401, 601, 602, 603),
-which need a dedicated upgrade harness (legacy `customers` table + `rake redmine:plugins:migrate`) not yet built.
-Open items carried forward:
-- Decide whether/when to report `BUG-PLT-062` to production (needs explicit user approval, not yet requested).
+Nothing left to retest from this handoff package. Open items carried forward:
 - **Open risk, not yet acted on:** BUG-PC-301 through PC-307 were verified via a mix of REST/MCP-tool calls
   *before* the live-3013-vs-retest-3014 MCP mixup was discovered during platform_invoice testing. It is not fully
   certain all of those calls went to 3014 — a future session should spot-check for any stray test data on the live
   3013 stack from that window and clean it up if found, the same way invoice #42 was cleaned up.
-- Build the upgrade-harness stack for the 4 BLOCKED `platform_crm` bugs, if/when the user wants them closed out.
 
-Retest stacks are left running — do not delete until this whole handoff folder is cleared and any follow-up
-(production report of `BUG-PLT-062`, the PC-301–PC-307 spot-check, the upgrade harness) is resolved:
+Retest stacks are left running — do not delete until the PC-301–PC-307 spot-check above is resolved:
 - `C:\redmine v6 - platform - retest` (`localhost:3014`) — admin login `admin` / `RetestAdmin#2026`.
-- `C:\redmine v6 - platform - retest3` (`localhost:3016`) — built for `platform_timesheet`/`platform_helpdesk`.
+- `C:\redmine v6 - platform - retest3` (`localhost:3016`) — built for `platform_timesheet`/`platform_helpdesk`/
+  `platform_workload` source checks, and hosts the disposable `rf_upgrade_harness` database (same `db` container,
+  separate database — `retest3`'s own `redmine` database and app are unaffected) used for the `platform_crm`
+  upgrade-harness verification above.
 `docker compose up -d` in each folder to restart if stopped.

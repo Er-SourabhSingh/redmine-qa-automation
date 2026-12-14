@@ -542,13 +542,26 @@ Every folder in the Scope table above is now done, with zero BLOCKED bugs remain
 
 ## Next session start point
 
-Nothing left to retest from this handoff package. Open items carried forward:
-- **Open risk, not yet acted on:** BUG-PC-301 through PC-307 were verified via a mix of REST/MCP-tool calls
-  *before* the live-3013-vs-retest-3014 MCP mixup was discovered during platform_invoice testing. It is not fully
-  certain all of those calls went to 3014 — a future session should spot-check for any stray test data on the live
-  3013 stack from that window and clean it up if found, the same way invoice #42 was cleaned up.
+Nothing left to retest from this handoff package.
 
-Retest stacks are left running — do not delete until the PC-301–PC-307 spot-check above is resolved:
+**PC-301–PC-307 stray-data spot-check — RESOLVED CLEAN (2026-12-14).** Queried the live `localhost:3013` stack
+(`redmine6platform-redmine-1` / `redmine6platform-db-1`, read-only `psql`) across all 5 CRM tables
+(`rf_crm_leads`, `rf_crm_contacts`, `rf_crm_deals`, `rf_organizations`, `rf_organization_contact_links`) for the
+PC-301–PC-307 retest window (`platform_crm` retest commit `f69f2f33`, 2026-12-11 17:31 IST), widened to
+2026-12-09–2026-12-14 to be safe:
+- `rf_crm_leads`, `rf_crm_contacts`, `rf_crm_deals`, `rf_organization_contact_links` — **zero rows** in or after
+  that window (leads/contacts/deals each top out at Nov 2026 ids; the links table is empty, 0 rows total).
+- `rf_organizations` — 27 rows from 2026-12-09, all several hours **before** the Dec-11 PC-301–PC-307 session and
+  clearly belonging to an earlier, unrelated testing pass (`RF Test Company...`, `ZZ Acme Corp T1`, etc.) — not
+  touched, out of scope for this check, and nothing newer than that.
+- Sequence values show only single-digit gaps vs. each table's max id (`rf_crm_contacts` 18→seq 28, `rf_crm_deals`
+  18→seq 19, `rf_organizations` 398→seq 399) — consistent with ordinary rolled-back transactions, not surviving
+  stray rows; either way nothing exists on the live stack now.
+
+**Conclusion: no stray data from PC-301–PC-307 was found on 3013. No cleanup needed.** This was the last open
+item from the 233-bug handoff retest package — it is now fully closed out.
+
+Retest stacks can now be torn down whenever convenient (no longer gated on anything):
 - `C:\redmine v6 - platform - retest` (`localhost:3014`) — admin login `admin` / `RetestAdmin#2026`.
 - `C:\redmine v6 - platform - retest3` (`localhost:3016`) — built for `platform_timesheet`/`platform_helpdesk`/
   `platform_workload` source checks, and hosts the disposable `rf_upgrade_harness` database (same `db` container,

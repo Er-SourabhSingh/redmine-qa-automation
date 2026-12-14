@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-PLT-062
-- Production Redmine Issue ID: <!-- not yet reported to production — leave blank, see CLAUDE.md §5 -->
+- Production Redmine Issue ID: #132754 (reported 2026-12-14, assigned Prashant Chaurasia, status New)
 - Title: Timesheet settings' `allowed_past_days_timelog` has no upper-bound validation — admin can configure the "restrict backdated time logging" feature to a value that defeats its own purpose
 - Redmine version: 6
 - Plugin name: redmineflux_timesheet

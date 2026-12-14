@@ -2,9 +2,9 @@
 
 ## Last Session
 
-- Date: 2026-12-11
-- Redmine Version: 6 and 7
-- Environment: Redmine 6 disposable `C:\redmine6-combo-test`; Redmine 7 three disposable stacks, one per DB engine (SQLite `C:\redmine7-sqlite-platform`, MySQL `C:\redmine7-mysql-platform`, MariaDB `C:\redmine7-mariadb-platform`)
+- Date: 2026-12-14
+- Redmine Version: 6
+- Environment: `redmine-platform-fresh-test` (disposable Docker stack, `http://localhost:3018`) — safe for free CRUD testing, not the production dump stacks
 
 ## Session 2026-12-11 (addendum) — Feature #130153 Sections 4/5: known-defects list, shared-rules consolidation, UI unification
 
@@ -299,6 +299,7 @@ All three linked to production Testcase #121473 ("Installation & Branch Upgrade"
 Not yet reported to production. |
 | 2026-12-11 | 6 | `redmine v6 - platform` (`redmine6platform-redmine-1`, localhost:3013, real production-dump stack) | Sourabh Singh | **UI-pattern audit — new suite `PLATFORM_UI_PATTERN_AUDIT.md` (TC-PLT-404–410), all 7 consumer plugins, 0 new bugs — a verification pass, not a re-discovery.** Scope agreed with the user first (Platform-deferral pattern — every consumer screen touching a Platform-owned shared entity must redirect/consume rather than duplicate CRUD — covering all 7 plugins, not a visual/layout audit, which is already handled by the existing Header/Breadcrumb/Modal-Button suite). Read every plugin's own sidebar/nav partial for shared-entity references, read the matching controller's index action, then live-verified via authenticated `curl` against the real-dump stack: CRM's `/contacts`/`/companies`, Helpdesk's `/rf_organizations`, Shift Management's `/shift_management/{teams,departments,holidays,holiday_schemas,leave}`, Workload's `/rf_teams`/`/rf_leaves`, and Timesheet's `/timesheet/teams` all correctly 302-redirect to the matching `/redmineflux_platform/...` canonical screen with a `from=` origin param. Source itself confirms the pattern is deliberate and already fixed — every nav call site uses a shared `rf_platform_rail_link` helper, several with comments citing the exact bug number (037/038/040/042/045/046) that drove the original fix. Distinguished every genuine plugin-owned extension (Helpdesk Prepaid Support Hours, Shift Management Leave Balances, Workload Skills/capacity, Timesheet Approval Schema assignment, Invoice Team Rates) from a violation — none of them duplicate Platform's own CRUD. Knowledgebase confirmed out of scope (doesn't touch any Platform shared entity). `PLATFORM_TRACEABILITY_MATRIX.md` row 41 added (Covered). This closes the UI-pattern-audit phase that had been deferred behind the Redmine 6/7 combo matrix work. |
 | 2026-12-11 | 6 and 7 | Redmine 6: disposable `C:\redmine6-combo-test`. Redmine 7: three disposable stacks, one per DB engine — SQLite `C:\redmine7-sqlite-platform`, MySQL `C:\redmine7-mysql-platform`, MariaDB `C:\redmine7-mariadb-platform` | Sourabh Singh | **Feature #130153 acceptance-criteria plugin-combination matrix fully executed across both Redmine versions — 18 combinations, 36 TCs, 0 bugs.** Redmine 6 (9 combos, TC-PLT-368–376): each of the 6 consumer plugins alone with Platform, both shared-data combinations, and all 7 together — all PASS. Redmine 7 (9 combos × 3 DB engines, TC-PLT-377–403): the same 9-combination matrix run independently on SQLite, MySQL and MariaDB — all 27 PASS, confirming the Redmine-6-era plugin code is fully Redmine-7-compatible on every engine tested, with the single-shared-table claim (`rf_organizations`/`rf_crm_contacts`/`rf_holidays`/`rf_teams`/`rf_departments`/`rf_leaves`/`rf_leave_types`) holding identically across engines. No application bugs found on any combination. Methodology notes: none of `sqlite3`/`mysql2`/`pg` are pre-bundled in the base `redmine:7.0-bookworm` image (installed automatically at boot via `bundle check || bundle install`); MariaDB shares MySQL's `REDMINE_DB_MYSQL` env var (wire-compatible, no separate var exists); MySQL/MariaDB intermittently showed Docker `unhealthy` purely from the healthcheck retry budget expiring during long migrations, never a real failure (confirmed via logs/curl each time); the `RenameRfHolidaysToRfHelpdeskHolidays` migration is a no-op on a fresh install on all three engines (live table stays `rf_holidays`). `PLATFORM_COMBO_MATRIX.md`, `PLATFORM_TRACEABILITY_MATRIX.md` (row 40 → Covered), `PLATFORM_MEMORY.md`, `STATUS.md`, `TIME_LOG.md` all updated. Session time was not captured live during this long multi-hour Docker-heavy phase — see `TIME_LOG.md`'s entry for this date, which discloses the gap explicitly rather than reconstructing times after the fact. |
+| 2026-12-14 | 6 | `redmine-platform-fresh-test` (disposable, `localhost:3018`) | Sourabh Singh | **Exploratory CRUD/validation round for every remaining Platform shared entity — Holiday Calendar/Holiday/Leave Type/Leave Policy Band/Leave Band Assignment/Leave Request, Product, Audit log — plus permission checks and a 3-entity delete-dependency-handling comparison. 0 formal TCs (ad-hoc, not tied to any suite), 1 bug found and reported to production.** Full CRUD + validation + workflow (Approve/Reject/Cancel) all PASS for the Leave family, DB-verified throughout; confirmed editing an approved Leave Request correctly reverts it to Pending (re-approval-on-change, not a bug) and both `half_day_period` values work. Product CRUD + duplicate/required validation PASS, confirmed auto-uppercased product code. Audit log: found and filed **`BUG-PLT-064`** (Medium, reported to production as **#132770**) — `UserBandAssignment` never audited at all, and `LeavePolicyBand`'s own Update action never audited (only Create is). Built a new View-only role on `bob.qa` and confirmed Products/Audit log permissions correctly enforced both in-UI and server-side (403s). Compared delete-dependency handling across Holiday Scheme/Leave Policy Band (hard-block), Team (cascade with an explicit member-count warning), and Organization (cascades activities but keeps a linked Contact, only unlinking it) — all 3 confirmed correct by design, not an inconsistency. One finding (`BUG-PLT-063`, New Holiday form not inheriting a scheme filter) filed then retracted same session after user review — Holiday Scheme/Holiday are separate forms by design. No UI-testable trigger found yet for the 10th shared entity, `UserPreference` — flagged as an open question. `bugs/_index.md`, `bugs/open/BUG-PLT-064.md` updated; committed/pushed to `master` (`2821764a`, `775cc0f9`). |
 
 ## Next Session Start Point (2026-10-16, continued — all 3 plugins simultaneously at 0 open bugs)
 
@@ -787,6 +788,55 @@ image, fresh named volumes torn down between every combination), 9 new TCs added
 - `PLATFORM_TRACEABILITY_MATRIX.md` got a new row (40) for this acceptance-criteria line, marked `Partial`
   (Redmine 6 covered, Redmine 7 explicitly deferred — tracked as gap #7, not silently dropped).
 
-**Next session start point:** Redmine 7 half of the combination matrix (no Redmine 7 Platform-testing
-environment exists in this repo yet — needs to be stood up first), then the UI-pattern audit and the MCP
-tool duplicate-audit phases the user deferred behind "Redmine 6 combos first."
+**2026-12-14 — Exploratory CRUD/validation round of every Platform shared entity, on the disposable
+`redmine-platform-fresh-test` stack (localhost:3018), continuing the same methodology already used for
+Team/Department and Organization/Contact in earlier sessions on this stack ("ab holiday aur leave section bhi
+same tarike se test kar lo", then "ab aage ka testing continue karo" twice more).** Not tied to any formal
+suite/TC — ad-hoc Create/Edit/Delete + validation + context-retention (`?from=<plugin>`) + DB cross-verification
+for every remaining shared entity, from both Platform's own section and every consumer plugin's own section:
+
+- **Holiday Calendar / Holiday / Leave Type / Leave Policy Band / Leave Band Assignment / Leave Request**: full
+  CRUD + validation (required-field, duplicate-name, server-side-only-required dropdown) + workflow
+  (Approve/Reject/Cancel/Delete) all PASS, DB-verified field-for-field throughout. Confirmed editing an
+  **already-approved** Leave Request correctly reverts it to `Pending` (clears `approved_by`/`approved_at`,
+  visible in the status badge) — a deliberate re-approval-on-change rule, not a bug. Confirmed Leave Type
+  band-filtering on the New Leave Request form is dynamic/live (no page reload) and correctly scoped per the
+  selected user's own Leave Policy Band Assignment. Tested both `half_day_period` values (`second_half` then
+  `first_half`) — both correct.
+- **Product** (`rf_products`, per-project, read by CRM/Helpdesk) — full CRUD + duplicate-name validation (unique
+  per `(project_id, name)` / `(project_id, code)`) + required-field validation, all PASS; confirmed the Product
+  code field is auto-uppercased on save as its own help text promises.
+- **Audit log** (`rf_audit_events`) — confirmed coverage for 11 of the Platform's shared models; found and filed
+  **`BUG-PLT-064`** (Medium): `UserBandAssignment` is never audited at all (doesn't even appear as a filterable
+  Record type), and `LeavePolicyBand`'s own Update action is never audited (only Create is) — verified twice,
+  once via a detail-row day value and once via a plain top-level field. Reported to production as **#132770**
+  (standalone, no run/TC linkage, assigned Prashant Chaurasia, Medium priority/severity, Functional).
+- **Permission checks** — built a new `QA Products ViewOnly Role` (View products only, no Manage, no Audit log)
+  on `bob.qa`, confirmed both in-UI (New/Edit/Delete/Import links correctly hidden, only Export+View remain) and
+  server-side (`/products/new`, `/products/:id/edit`, `/audit_events` all correctly 403 for this role). No bugs.
+- **Delete-dependency handling, compared across 3 entities** — confirmed 3 different, all-correct strategies by
+  design, not inconsistency: Holiday Scheme/Leave Policy Band **hard-block** delete while a dependent exists
+  (disabled icon + explanatory tooltip); Team **cascade-deletes with an explicit warning** naming the exact
+  count of memberships it will also remove (team membership has no independent value); Organization
+  **cascade-deletes its own tagging/activities but explicitly keeps a linked Contact**, only unlinking it (a
+  Contact has independent value). No bugs — documented as 3 legitimate patterns, each fitted to what's actually
+  being deleted.
+- One finding (`BUG-PLT-063`, New Holiday form not pre-selecting a calendar from a scheme-filtered list) was
+  **filed then retracted same session** after the user judged Holiday Scheme and Holiday are separate
+  entities/forms by design, so no context-inheritance is actually expected here — see `bugs/_index.md`'s
+  Retracted section.
+- **No UI-testable surface found for the 10th consolidated shared entity, `UserPreference`**
+  (`rf_user_preferences`) — table stayed empty (0 rows) throughout the whole session despite trying a few
+  obvious candidates (e.g. `per_page` query param); docs only say it's used by "the platform's own screens,"
+  with no further detail. Flagged to the user as an open question, not pursued further this session.
+- Test fixtures left in place on this disposable stack (not cleaned up, matching precedent from earlier
+  rounds): `bob.qa`'s password was reset (for the permission test), `QA Products ViewOnly Role`, Product id 2
+  ("QA Permission Test Product"), Leave Request id 4 (Alice QA, half-day first-half Sick Leave), Organization id
+  3 ("Acme QA Corp", with its linked Contact "Priya Sharma"), Team id 1 ("QA Platform CRUD Team").
+- Session committed/pushed to `master` in 2 commits (`2821764a`, `775cc0f9`).
+
+**Next session start point:** Still outstanding from the 2026-12-11 handoff — the Redmine 7 half of the
+combination matrix (no Redmine 7 Platform-testing environment exists in this repo yet — needs to be stood up
+first), then the UI-pattern audit and the MCP tool duplicate-audit phases. Separately, if the exploratory CRUD
+methodology continues: find a concrete trigger for `UserPreference` (ask the user or grep live plugin source
+once available) and decide whether it's genuinely untestable via UI or just not yet found.

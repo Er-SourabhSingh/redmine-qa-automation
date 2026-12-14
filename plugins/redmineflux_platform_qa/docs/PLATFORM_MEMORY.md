@@ -1050,3 +1050,69 @@ CRM/Helpdesk/Invoice) was found by simply grepping every plugin's `assets/styles
 names and counting hits vs. total files — a two-command check that settled a whole ticket section definitively.
 Full writeup: `testcases/PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md`, `PLATFORM_TRACEABILITY_MATRIX.md` row 42
 / gap #4.
+
+## ⚠️ `BUG-PLT-064`: Audit log covers 11 of the Platform's shared models, but `UserBandAssignment` is never audited at all, and `LeavePolicyBand`'s own Update action is never audited either (only its Create is) — reported to production as #132770 (2026-12-14)
+
+Confirmed by exhaustively listing every `auditable_type` value that has ever appeared in `rf_audit_events`
+(exactly 11: `Contact, Department, Holiday, HolidayScheme, Leave, LeavePolicyBand, LeaveType, Organization,
+OrganizationContactLink, Product, Team`) and cross-checking against the Audit log's own Record-type filter
+dropdown, which lists the same 11 and nothing for a "Leave band assignment" option. Isolated the second gap by
+editing a Leave Policy Band's top-level Description field alone (not a detail-row value) and confirming no new
+audit event appeared, which rules out "only detail-row edits are missed" and confirms Update itself is never
+logged for this model — Create for the same model IS logged. **Lesson: when auditing an append-only log for
+coverage gaps, don't stop at "is this entity listed at all" — a model can appear in the log for one action
+(Create) and still be silently missing another (Update); test each CRUD action on the SAME record, not just
+presence/absence of the entity type.** Filed as a single combined bug (per explicit instruction — both gaps
+belong in one report, not two), environment `redmine-platform-fresh-test` (disposable, Redmine 6). Full detail:
+`bugs/open/BUG-PLT-064.md`.
+
+## ✅ Three distinct delete-dependency UX patterns coexist across Platform-owned entities, and all three are deliberate, correct-by-design — not an inconsistency to flag (2026-12-14)
+
+Compared Holiday Scheme / Leave Policy Band (hard-block: Delete renders as a disabled icon with a tooltip
+explaining the blocking dependency, re-enabling once it's gone — e.g. "This band cannot be deleted while 1
+person is assigned to it"), Team (cascade-with-explicit-warning: confirm dialog states the exact count that
+will also be destroyed, e.g. "This will also permanently delete 1 team member", because membership has no
+value independent of the team), and Organization (cascade-but-preserve-independent-data: confirm dialog states
+"1 contact will be kept but will no longer be linked to it" — tagging/activities cascade away but the Contact
+record itself survives, since Contacts have independent value outside any one Organization). **Lesson: don't
+assume a Platform entity's delete-confirmation UX should match another entity's just because both are
+"Platform-owned" — the correct pattern depends on whether the dependent data has value independent of the
+parent being deleted (preserve it) or not (cascade it), and whether the dependency can simply be removed first
+(hard-block) or must be destroyed together (cascade). All three were confirmed intentional; none is BUG-worthy.**
+
+## ✅ Products and Audit log permissions correctly enforced both in-UI and server-side for a View-only role (2026-12-14)
+
+Built a new role (`QA Products ViewOnly Role`, only "View products" checked) and assigned it to a non-admin
+test user (`bob.qa`) on a dedicated project. Confirmed New/Edit/Delete/Import links are hidden in the UI, and —
+more importantly — that direct URL navigation to `/products/new`, `/products/:id/edit` and `/audit_events`
+while logged in as that user returns genuine HTTP 403 Forbidden, not just a hidden link a user could still
+reach by URL. Audit log itself has only a single "View Audit Log" permission (no separate manage permission),
+consistent with it being append-only by design. **Lesson: when testing a view-only role, always also hit the
+restricted actions directly by URL — a hidden button proves nothing about server-side enforcement by itself.**
+No bugs found; both entities correctly gated.
+
+## ⚠️ `UserPreference` (`rf_user_preferences`) — one of the Platform's "Ten consolidated shared entities" per `PLATFORM_REQUIREMENTS.md` — has no discoverable UI surface anywhere in the app (2026-12-14, unresolved)
+
+Searched for a nav link, a settings-page reference, and tried plausible candidates (e.g. the `per_page` query
+param) across a full session of otherwise-thorough exploratory testing on `redmine-platform-fresh-test` — the
+table stayed at 0 rows throughout. The only documentation found (`PLATFORM_PLUGIN_NORTH_STAR.md`'s entity
+table) describes its purpose only as "the platform's own screens," with no further elaboration anywhere else.
+**Not filed as a bug** — this needs either the user's input on where it's meant to surface, or a source-code
+read once available, before concluding whether it's a genuine gap or just a screen this environment doesn't
+expose. **Next session: ask the user, or grep the plugin's own source for `UserPreference`/`rf_user_preferences`
+references, before spending more exploratory-testing time hunting for its UI blind.**
+
+## ⚠️ "New Holiday doesn't carry a calendar filter forward" was filed as `BUG-PLT-063`, then retracted the same session — Holiday Scheme and Holiday are genuinely separate forms by design, not a shared-context lapse (2026-12-14)
+
+Initial finding: reaching "New Holiday" from a Holidays list already filtered to one scheme (`?scheme=<id>`)
+left the New Holiday form's required Holiday calendar dropdown blank instead of pre-selecting the calendar the
+list was filtered to. This looked like a missing-context bug, reinforced by noticing the Leave Request form DOES
+smart-default its User dropdown to the current logged-in user. The user judged it not a valid bug: a Holiday
+Scheme's own detail page has no dedicated "Add Holiday" entry point distinct from the generic Holidays list (only
+a "View all" link to that same list), so the New Holiday form isn't expected to inherit filter context from
+whatever list it happened to be reached through — every required dropdown on it expects an explicit choice.
+**Lesson: a smart-default seen elsewhere in the app (like Leave Request's User field) doesn't automatically mean
+every other form "should" behave the same way — check whether the entity actually has a dedicated, context-
+carrying entry point before assuming a missing pre-fill is an inconsistency.** Local file and screenshot
+deleted; logged under "Retracted" in `bugs/_index.md` with this rationale, matching this plugin's established
+pattern for prior retracted bugs (`BUG-PLT-048`, `BUG-PLT-055`, `BUG-PLT-023`). Never reported to production.

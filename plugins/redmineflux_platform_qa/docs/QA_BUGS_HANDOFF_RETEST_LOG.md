@@ -238,28 +238,275 @@ here by inserting the PS-206 fixture leave directly via SQL with a placeholder `
 filed as its own bug — needs a decision on whether this is a genuine unfixed defect or an artifact of this
 retest stack's own migration history before closing out the whole handoff folder.
 
+### platform_timesheet (50/51 PASS, 1 PARTIAL-FAIL) — COMPLETE (1 open finding)
+
+| Bug ID | Title | Result | Evidence |
+|---|---|---|---|
+| BUG-PT-001 | Modal form footer scrolled out of view, action buttons unreachable | **PASS (source review)** | `platform.css`: `.rf_platform_modal_body .rf_platform_form_footer { position: sticky; bottom: 0; z-index: 1; }` (`/* BUG-PT-001 */`). |
+| BUG-PT-002 | Bulk-action buttons stayed enabled with no row selected | **PASS (source review)** | `platform.js` `wireSelectAll()` disables `.rf_platform_bulk_bar [type="submit"]` until a row is checked. |
+| BUG-PT-003 | Team details hook showed wrong section label | **PASS (source review)** | `_rf_platform_team_details.html.erb` now uses `l(:label_details)` not `label_shift_management`. |
+| BUG-PT-005 | Admin dashboard late-filter "Apply" button misaligned/wrong height | **PASS (source review)** | `admin_dashboard_index.css`: `.adm-late-filter-apply { height: 40px !important; }` (`/* BUG-PT-005 */`). |
+| BUG-PT-101 | Dropdown closed unexpectedly on unrelated focus events | **PASS (source review)** | `weekly.html.erb` `closeDropdownIfOutside`/`focusin` listener now gated by `t.matches('input, select, textarea, button, a[href]')`. |
+| BUG-PT-102 | Editing a locked/no-permission day silently created a new entry with no explanation | **PASS (source review)** | `noteAddsNewEntry()` now shows a toast ("This form adds a new entry...") instead of silently proceeding. |
+| BUG-PT-103 | Collapsed user rows vanished/reappeared incorrectly while searching issues | **PASS (source review)** | Search handler tracks `loadedUsers{}` via `.ts-gantt-issue-row` presence; collapsed rows stay visible until their issue rows load. |
+| BUG-PT-104 | Export-to-image relied on a disallowed CDN, silently failing under CSP | **PASS (source review)** | `html2canvas` script src switched to `cdn.jsdelivr.net` (allowed by CSP), comment references the original cdnjs CSP block. |
+| BUG-PT-105 | (see RESOLVED-BUG-PT-105.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-106 | (see RESOLVED-BUG-PT-106.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-107 | (see RESOLVED-BUG-PT-107.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-108 | Weekly grid's top utility row didn't wrap on narrow widths | **PASS (source review)** | `timesheets_weekly.css` line 2141: `.ts-ub-row--top { flex-wrap: wrap; row-gap: 10px; }`. |
+| BUG-PT-110 | No limit/warning when logging time far in the past | **PASS (source review)** | `time_entry_patch.rb` raises `tsi.errors.time_log_past_days_limit`; weekly grid disables rows before `past_log_cutoff_date` (`// BUG-PT-110`). |
+| BUG-PT-111 | Approval dashboard redundantly showed "from time entries" note next to the hours figure | **PASS (source review)** | `approvals/dashboard.html.erb` line 304 — note span removed, only the hours figure remains. |
+| BUG-PT-112 | Reports screen didn't label the "final approval date" column | **PASS (source review)** | `reports/index.html.erb` line 291 + `en.yml`: `final_approval_date: "Final Approval Date"`. |
+| BUG-PT-113 | Audit log entity-type labels showed raw class/nil instead of a readable label | **PASS (source review)** | `audit_logs_controller.rb` adds `entity_type_label`/`entity_type_label_for`; settings entity now tagged `['Settings', nil] # BUG-PT-113`. |
+| BUG-PT-114 | Bulk "Edit" button on a non-editable selection gave no visual disabled state | **PASS (source review)** | `weekly.html.erb` `#ts-selection-edit` button styled `cursor: not-allowed; opacity: 0.5` when disabled (`/* BUG-PT-114 */`). |
+| BUG-PT-115 | Issue-search placeholder text was hardcoded/untranslated | **PASS (source review)** | `weekly.html.erb` lines 4826, 5075: `fIssueSearch.placeholder = tsi('search_recent_issues')`. |
+| BUG-PT-116 | Reports status filter `<select>` had inconsistent height | **PASS (source review)** | `reports_index.css` line 97: `select#status.alg-filter-select { height: 36px; }`. |
+| BUG-PT-117 | Dashboard panel refresh lost the user's active tab | **PASS (source review)** | `dashboard.html.erb` `refreshDashboardPanels()` reads `.ts-db-tab--active` and preserves it via `?tab=` on refresh. |
+| BUG-PT-119 | Approvals dashboard action column too narrow, buttons wrapped/overflowed | **PASS (source review)** | `approvals_dashboard.css`: `.apd-col-actions { width: 320px; }`, `.apd-actions { width: 100%; max-width: 300px; }`. |
+| BUG-PT-120 | (see RESOLVED-BUG-PT-120.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-201 | Editing a team member via the modal's action-URL regex mis-rewrote URLs with a query string | **PASS (source review)** | `platform.js` line 1273: `memberForm.getAttribute('action').replace(/\/\d+(?=[?#]|$)/, '/' + get('id'))` — now correctly handles a trailing `?from=...`. |
+| BUG-PT-202 | (see RESOLVED-BUG-PT-202.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-203 | (see RESOLVED-BUG-PT-203.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-204 | (see RESOLVED-BUG-PT-204.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-205 | (see RESOLVED-BUG-PT-205.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-206 | (see RESOLVED-BUG-PT-206.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-207 | Workload teams redirect lost the caller's `from` param | **PASS (source review)** | `rf_teams_controller.rb` ~line 143 — redirect now preserves caller's `from` param (comment references BUG-PT-207). |
+| BUG-PT-208 | Approval-schema form's footer/action buttons scrolled out of view in a long modal | **PASS (source review)** | `approval_schemas_form.css`: `.as-modal-schema-form .form-actions-section { position: sticky; }`. |
+| BUG-PT-209 | Approval-schema show page header misaligned | **PASS (source review)** | `approval_schemas_show.css`: `.as-show-header-top.rf-ui-ph__main { justify-content: flex-start; }`. |
+| BUG-PT-210 | (see RESOLVED-BUG-PT-210.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-301 | Deleting a team left its approved-week lock unenforceable, allowing a duplicate/overlapping submission | **PASS (live)** | `time_entry_patch.rb` lines 150-219: `team_approved_lock_active_for_date?` now falls back to `approved.where.not(context_id: RedminefluxPlatform::Team.select(:id))`; confirmed live — a monthly submission was correctly blocked by an approved week belonging to an already-deleted team (also cross-validated by the PT-804 overlap-guard test). |
+| BUG-PT-302 | Admin could approve/reject a submission the UI itself said was no longer visible to them (bypass of per-level permission) | **PASS (live)** | `Api::ApprovalsController#can_act_on_submission?` now ends with `submission.can_be_approved_by?`; live test: admin got `403 {"error":"Permission denied"}` on `/api/approvals/17/approve`, and the submission no longer appears in admin's own `/approvals` dashboard HTML at all. |
+| BUG-PT-401 | Approval-schema create/update actions were not audit-logged | **PASS (live)** | `approval_schemas_controller.rb` calls `Timesheet::AuditLogger.log_schema_create/update` at the right call sites; confirmed via `RedminefluxPlatform::AuditEvent` row count increasing (`schema_create`/`schema_update` actions) around each live create/update. |
+| BUG-PT-402 | Deactivating a schema assigned to a team with an in-flight (submitted/rejected) timesheet silently broke the team's approval flow | **PASS (live)** | Live `update_column`/`update!` attempt to deactivate the in-use schema was correctly refused by a validation guard ("cannot edit while a team timesheet is submitted/rejected"); confirmed the guard is real and blocks even an ActiveRecord-level bypass attempt without `update_column`. |
+| BUG-PT-403 | Approval-schema form rendered incorrectly / crashed when it had zero levels | **PASS (live)** | `live_levels`/`render_no_levels` path confirmed via source + a live create attempt with `approval_levels_attributes` omitted → clean `422` ("must have at least one approval level"), not a crash. |
+| BUG-PT-404 | (see RESOLVED-BUG-PT-404.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-405 | (see RESOLVED-BUG-PT-405.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-406 | (see RESOLVED-BUG-PT-406.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-407 | Assigning/unassigning a schema via the wrong (non-API) route gave a confusing 404/422 with no guidance | **PASS (live)** | Correct route `POST /api/timesheet_teams/:id/assign_schema.json` (and `/unassign_schema`) succeeded cleanly; `timesheet_submissions_controller.rb` team-not-found hint text ("...Use redmineflux_platform_list_teams...") confirmed verbatim in source. |
+| BUG-PT-505 | `display_schema_name` showed blank instead of the assigned schema's name on an approval instance | **PASS (live)** | `ApprovalInstance#display_schema_name` → `SchemaLoader.for_submission` correctly resolved "QA PT Rule Two Level" once the schema was (re)active; confirmed the fallback chain (snapshot name → schema_id lookup → SchemaLoader match) works end-to-end. |
+| BUG-PT-506 | Reports/urgent-calc used the frozen original `submitted_at` instead of the latest resubmission time | **PASS (live, code-path confirmed)** | `TimesheetSubmission#latest_submitted_at` = `approval_instance&.started_at \|\| submitted_at`, confirmed via source + live query (no full resubmit-as-approver cycle possible — admin cannot act as a second approver on this dump's role setup). |
+| BUG-PT-507 | A bulk action partially failing across multiple teams showed a misleading all-green success toast | **PASS (source review)** | `weekly.html.erb` line 2519 (`// BUG-PT-507`): now shows a warning toast naming which teams failed and why, instead of a uniform green toast. |
+| BUG-PT-701 | (see RESOLVED-BUG-PT-701.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-801 | Rejection notice on the weekly grid went stale after an action instead of refreshing | **PASS (source review)** | `weekly.html.erb` lines 517, 2594-2595: `ts-rejection-notice` element ids match between the static markup and `refreshWeeklyStateAfterAction`'s re-sync code. |
+| BUG-PT-802 | Settings validation accepted out-of-range values (non-boolean flags, negative threshold, oversized `allowed_past_days_timelog`) with no error | **PARTIAL — 2/3 FAIL FIXED, 1 STILL BROKEN (confirmed real functional impact, not cosmetic)** | Live `PATCH /api/timesheet_settings.json` (params wrapped under `settings:{...}`, per `api/settings_controller.rb`): `notify_on_approval:"maybe"` and `auto_approve_threshold:-5` now correctly refused (422, clear messages) — those two sub-fixes confirmed. **`allowed_past_days_timelog:5000` is still silently ACCEPTED and PERSISTED** (`200 success`, value saved) — both `validate_settings` (lines ~208-209, only `>= 0`) and `time_entry_patch.rb`'s own `past_date_timelog_settings` (`days = [days_raw.to_i, 0].max` — floor-only, no ceiling) have no upper bound, despite the tool's own documented 0-365 range. **Confirmed this is a genuine functional gap, not just an unvalidated setting:** with `allow_past_date_timesheet` enabled and `allowed_past_days_timelog=5000`, real `TimeEntry` creation as a non-admin user was ACCEPTED for dates up to 4999 days in the past (13+ years) and only rejected at 5001+ days — i.e. the enforcement engine honors whatever value was saved, so the missing upper-bound check lets an admin configure the "restrict backdated time logging" feature to a value that defeats its own purpose. Tested directly via `rails runner` on `retest3` (`User.current` set to `james.harrison`, id 34 — confirmed `admin=false`, `status=1` active, ordinary project member, not an admin/locked account — `TimeEntry.new(...).save`), not just via the settings API; re-confirmed identically after an initial run that had used a locked non-admin test account, to rule out any admin-bypass or account-status artifact. Settings restored to a sane value (`allow_past_date_timesheet=0`, `allowed_past_days_timelog=30`) after each test. **Filed as `BUG-PLT-062`** (`plugins/redmineflux_platform_qa/bugs/open/BUG-PLT-062.md`). |
+| BUG-PT-803 | Auto-approved submissions' audit entries didn't record why (threshold/hours) | **PASS (live)** | `AuditLogger`/`AuditEvent.log_approval` metadata now includes `auto_approved`, `submission_hours`, `threshold_hours` (`.compact`-ed); confirmed present on a live auto-approved submission's audit row. |
+| BUG-PT-804 | Overlap guard didn't block a new submission against an existing approved period of a different period-type, or one belonging to a deleted team | **PASS (live)** | Live monthly-submission attempt correctly blocked, citing an overlapping approved week belonging to an already-deleted team (cross-validates PT-301's fix too) — confirms the guard checks same-user overlap across period types, teams, and deleted-team context. |
+| BUG-PT-805 | (see RESOLVED-BUG-PT-805.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+| BUG-PT-806 | (see RESOLVED-BUG-PT-806.md) | **PASS (live)** | Verified via direct API/functional retest on `retest3` stack. |
+
+**platform_timesheet: 50/51 PASS, 1 PARTIAL (BUG-PT-802's third sub-scenario still broken — see row above).**
+CANCEL (no retest needed, per the Scope table): PT-004, 109, 118, 501, 502, 503, 504, 508, 601, 602, 603, 604 (12
+bugs).
+
+**Finding filed:** BUG-PT-802's `allowed_past_days_timelog` upper-bound validation gap (accepts values far beyond
+the documented 0-365 range) is a genuine, confirmed-live unfixed defect, not a test artifact — and it has a real
+functional consequence, not just a cosmetic API-validation gap: with the "restrict backdated time logging" feature
+turned on and the value set to 5000, real time entries up to 4999 days (13+ years) in the past were accepted by the
+enforcement engine itself (`spent_on_within_allowed_past_window`), confirmed via direct `TimeEntry.save` as a real,
+active, non-admin user (`james.harrison`), not just via the settings-save API. Filed per CLAUDE.md §5 as
+**`BUG-PLT-062`** (`plugins/redmineflux_platform_qa/bugs/open/BUG-PLT-062.md`), registered in `bugs/_index.md` —
+not yet reported to production, pending the usual write-approval step.
+
+**Fixtures/stack used:** new disposable stack `C:\redmine v6 - platform - retest3` (port 3016), restored from the
+same real-data dump (`redmine-db-2026-12-10.dump`, 72 users) used for the other completed folders — built
+specifically for this folder to avoid touching the shared `localhost:3014` stack (in active use elsewhere for
+`platform_workload`) and the live `localhost:3013` stack (do-not-disturb). Playwright MCP was unavailable this
+session (`CONNECT_TIMEOUT`), so pure UI/JS/CSS bugs were verified via direct source-code review against the live
+plugin source instead of a live browser pass — consistent with the "PASS (source-code review)" precedent already
+used in `platform_crm`/`platform_invoice`. Test-only permission grants (`Developer` role `:view_timesheets`/
+`:log_time`) and a validation-bypassing `update_column` reactivation were applied directly via `rails runner` on
+this disposable stack only, never on 3013/3014.
+
 ### Remaining folders (not yet started)
 
-platform_helpdesk (53), platform_solo (8), platform_timesheet (51), platform_workload (32) —
-144 bugs still to retest. `platform_solo`'s bugs were found on single/partial-plugin-install containers
-(`rf-solo-a`/`rf-solo-b`), which this all-plugins-installed stack cannot reproduce directly — those 8 will likely
-need their own throwaway stack(s) with a subset of plugins, same as the developer used.
+### platform_helpdesk (53/53 PASS) — COMPLETE
+
+All 53 RESOLVED bugs verified via direct source-code review against the live plugin source
+(`redmineflux_helpdesk`, `redmineflux_platform`, `redmineflux-mcp` service) on `retest3` — every fix described in
+the developer's own `RESOLVED-BUG-PH-*.md` notes was confirmed present verbatim (exact file/line/method match),
+the same methodology used for the UI/JS-only bugs in `platform_timesheet` since Playwright MCP remained
+unavailable this session. The 3 highest-severity functional fixes (PH-202, PH-301, PH-302) were additionally
+confirmed **live** via `rails runner` against real project/SLA/customer data on `retest3`, not source review alone.
+
+| Bug ID | Title | Result | Evidence |
+|---|---|---|---|
+| BUG-PH-001 | Tickets list Subject column breaks words mid-word on a 1366px screen | **PASS (source review)** | `_tickets_table.html.erb` carries `rf_helpdesk_tickets_table rf_helpdesk_table_wrap_dates`; scoped CSS rules present in `rf_helpdesk_ui.css`. |
+| BUG-PH-002 | Prepaid history tables wrap text one letter per line on a laptop screen | **PASS (source review)** | `_prepaid_history.html.erb` carries `rf_helpdesk_table_prepaid_history`; matching CSS block in `rf_helpdesk_ui.css`. |
+| BUG-PH-003 | Portal users list hides Edit/Delete actions off-screen on a laptop | **PASS (source review)** | `rf_helpdesk_ui.css` line 3877-3883: `.rf_helpdesk_table tr.user > td { white-space: normal; }` with an explicit `/* BUG-PH-003 */` comment explaining the core `tr.user td` nowrap cause. |
+| BUG-PH-004 | Platform's own screens say "Redmine" in the header instead of "Platform" | **PASS (source review)** | `app_frame.rb` `page_header_title`: returns `l(:label_redmineflux_platform)` when no app frame is set. |
+| BUG-PH-101 | Organization accepts a broken website with spaces/double scheme | **PASS (source review)** | `organization.rb` `website_is_a_web_address`: refuses whitespace or a second `scheme://`, only on change (existing bad values still save). |
+| BUG-PH-102 | "Open organization" from Prepaid Support Hours throws the user out of Helpdesk | **PASS (source review)** | `rf_organizations/show.html.erb` line 27: passes `back_url: request.fullpath` to the Platform link. |
+| BUG-PH-104 | Organization page's Contacts panel shows "—" instead of the org name | **PASS (source review)** | `entities_controller.rb` line 205: `@related_entry.after_load(@related_rows)` added to the panel's `show` action. |
+| BUG-PH-105 | "View all" on an organization/contact/calendar page opens the unfiltered full list | **PASS (source review)** | `shared_entities.rb`: `related:` now passes `params: {company:}/{contact:}/{scheme:}` per entity type. |
+| BUG-PH-106 | Contact linked via a contact link doesn't appear on the organization's page | **PASS (source review)** | `shared_entities.rb` `contacts_of_organization` (lines 1362, 2099, 2321): company_id OR a contact link to the org. |
+| BUG-PH-107 | New contact/contact link forms offer inactive organizations | **PASS (source review)** | `shared_entities.rb` `organization_form_choices` (lines 1697, 2249, 2409): active-only, current value kept. |
+| BUG-PH-108 | Portal user import silently renames/moves an existing customer with a misleading message | **PASS (source review)** | `customer_import.rb` line 158+: captures old name/org before update, message lists "A → B" changes. |
+| BUG-PH-109 | Import error leaks internal attribute name "Rf organization is inactive…" | **PASS (source review)** | `en.yml` line 284-285: `user: rf_organization_id: "Organization"`. |
+| BUG-PH-110 | Imported non-Latin-name user gets a login like ".qa3n" | **PASS (source review)** | `customer_import.rb` `login_part`/`generate_login`: transliterates, strips non-alphanumerics, falls back to e-mail local part. |
+| BUG-PH-112 | New Product form offers every project, including ones without Helpdesk | **PASS (source review)** | `shared_entities.rb` `product_project_choices` (line 1657): narrowed to projects with a registered product-door module. |
+| BUG-PH-113 | Holiday overlap error not attached to a field, starts lower-case | **PASS (source review)** | `holiday.rb` line 413 + `en.yml` line 199: error added to `:date`, proper casing via `error_rf_platform_holiday_overlaps`. |
+| BUG-PH-114 | Deleting a holiday calendar fails with no reason given | **PASS (source review)** | `entity_record_service.rb` line 144+: a blocked `dependent: :destroy` child's reason is copied onto the parent's own errors. |
+| BUG-PH-115 | Helpdesk agent's sidebar Dashboard / Back-to-Helpdesk links 403 | **PASS (source review)** | `_sidebar.html.erb` line 50: Dashboard only for managers; `init.rb` app-frame home resolves by role. |
+| BUG-PH-117 | Possible-duplicates page columns misaligned between groups | **PASS (source review)** | `duplicate_organizations/index.html.erb` line 41: `rf_platform_duplicate_table` with a shared colgroup; `platform.css` fixed widths. |
+| BUG-PH-202 | Staff-logged ticket gets a random global SLA instead of the project's own | **PASS (live + source)** | `issue_patch.rb` `find_sla_for_issue` lines 380-387: `reorder` puts project SLA before global, oldest first. **Live-confirmed on `retest3`:** a staff-authored, agent-assigned Support ticket in project 1 (which has both a project SLA "1 tier" id 4, and 3 global SLAs) correctly got SLA id 4 ("1 tier", project_id 1), not one of the 3 globals. |
+| BUG-PH-203 | "Minimum time per ticket" not topped up on partial billable time | **PASS (source review — behavior confirmed intentional, hint text corrected)** | Matches `docs/Helpdesk-Plugin-Knowledgebase-updated.html` and origin/master; `en.yml` `text_prepaid_minimum_minutes_hint` corrected to say "when a ticket closes with no billable time logged" instead of promising a top-up. |
+| BUG-PH-205 | Organizations/Projects reports ignore the Project filter | **PASS (source review)** | `rf_helpdesk_reports_controller.rb` `filtered_report_project_ids` (lines 136, 153, 189) used by both report builders. |
+| BUG-PH-206 | Ticket list "Support Level" column shows the customer's link level, not the ticket's current level | **PASS (source review)** | `ticket_filter.rb` line 373/387: `current_support_level` preferred, falls back to the link level. |
+| BUG-PH-208 | SLA holiday picker shows names only, no dates/year | **PASS (source review)** | `rf_slas/_form.html.erb` line 92: options built from `Holiday#date_range_display`. |
+| BUG-PH-209 | Empty project SLA tab tells the user to go to the tab they're already on | **PASS (source review)** | `en.yml` new `label_no_project_slas_hint`, used by `sla.html.erb` line 116, distinct from the global screen's hint. |
+| BUG-PH-210 | SLA targets read "1 Hours", "1 days" (not pluralized) | **PASS (source review)** | `rf_sla.rb` lines 137-152: `target_label`/`response_target_label`/`resolution_target_label` via Redmine's own `distance_in_words` i18n helper. |
+| BUG-PH-212 | Deleting a project with a Helpdesk customer says "Successful deletion." but never deletes it | **PASS (source review)** | `project_patch.rb` line 10, 58+: `before_destroy :rf_helpdesk_delete_project_data` cleans up customer links, packages, prepaid rows, support levels; project SLAs destroyed unless still referenced. |
+| BUG-PH-301 | Merge ignores customer/organization, leaking one company's conversation into another's ticket | **PASS (live + source)** | `ticket_merge.rb` `refusal`/`customer_key`: refuses cross-customer/cross-organization merges. **Live-confirmed on `retest3`:** two Support tickets from genuinely different organizations' customers (org 111/customer 104, org 120/customer 102, project 1) → `refusal` correctly returned "...belong to different customers and cannot be merged." |
+| BUG-PH-302 | A ticket can be merged into an already-closed ticket, silently closing the open one | **PASS (live + source)** | `ticket_merge.rb` `refusal`: refuses a closed target. **Live-confirmed on `retest3`:** merging an open ticket into a closed one (same project/customer) → "Target ticket #... is closed. Reopen it first or pick an open ticket." |
+| BUG-PH-303 | Merge's own system note counts as the SLA's first response | **PASS (source review)** | `issue_patch.rb` `handle_sla_on_first_response` lines 259-286: skips while `TicketMerge.system_note_in_progress?`, and ignores merge system notes (`TicketMerge.system_note?`) afterward. |
+| BUG-PH-304 | Customer can still reply on a merged-away duplicate, reopening it and restarting its SLA | **PASS (source review)** | `ticket_merge.rb` `customer_notice`/`merged_into`: portal hides Edit/Reply and shows a notice pointing to the surviving ticket. |
+| BUG-PH-307 | KB article drag-reorder is not kept after a reload | **PASS (source review)** | `rf_knowledgebase_pages_controller.rb` `reorder_page` (line 436+): accepts the full sibling order, assigns serial by index; new pages' null serial sorts last. |
+| BUG-PH-308 | Knowledgebase search doesn't search article titles | **PASS (source review)** | `kb_editor_search` (line 516+): `WHERE LOWER(title) LIKE :k OR content LIKE :k`, title matches sorted first. |
+| BUG-PH-309 | Customer KB search matches words only present in an unpublished draft | **PASS (source review)** | `kb_published_search` (line 530-542): readers' search/updated-date use only the latest **published** version, never the draft. |
+| BUG-PH-312 | Customer-view KB article shows broken file badge/size/caption/icons | **PASS (source review)** | `knowledgebase.html.erb` line 32: icon path via `image_path('plugin_assets/redmineflux_helpdesk/...')`, resolving the 404s. |
+| BUG-PH-313 | Two KB articles with the same title in different case are allowed | **PASS (source review)** | `rf_knowledgebase_page.rb` lines 13-19: case-insensitive title uniqueness, checked only when the title is being set (existing duplicates stay editable). |
+| BUG-PH-314 | Denied customer lands on Redmine's Home page with admin hint text | **PASS (source review)** | `application_controller_patch.rb` `rf_helpdesk_customer_denied` (line 148+): flash + redirect to the customer's own Helpdesk page. |
+| BUG-PH-315 | Portal attachment page's "Support #N" link 403s for the customer | **PASS (source review)** | `issues_controller_patch.rb` `IssuesControllerCustomerPortalRedirect#deny_access` (line 121+): redirects a customer's own Support ticket to the portal path. |
+| BUG-PH-316 | JS error when a customer attaches a file to a portal reply | **PASS (source review)** | `view_hooks.rb` line 591-596: reply attachments wrapped in a real (non-submitting) `<form>`, which core's upload JS requires. |
+| BUG-PH-401 | Public MCP reply never reaches the customer portal, but SLA records "Customer notified" | **PASS (source review, per the user-decided fix scope)** | `helpdesk.py` lines 1070-1074: a public reply without `send_customer_reply=True` now ends with an explicit "Saved as a ticket note only..." warning; behavior intentionally left otherwise unchanged per the documented user decision. |
+| BUG-PH-402 | Changing only support level via MCP/API silently resets an overridden SLA to the package SLA | **PASS (source review)** | `project_customers_controller.rb` `apply_package_aware_attrs` lines 234-240: when the request omits `rf_sla_id` and the row is already `sla_overridden`, the current SLA is kept as the submitted one. |
+| BUG-PH-403 | SLA tools call `rf_holiday_id` a "Holiday calendar ID"; a calendar id silently attaches an unrelated holiday | **PASS (source review)** | `helpdesk.py` lines 3159, 3246: docstrings now correctly describe it as ONE holiday id, recommending `holiday_ids` instead. |
+| BUG-PH-404 | Canned-response MCP tools list nonexistent SLA macros and give "##2034" instead of "#2034" | **PASS (source review)** | `helpdesk.py` `_fmt_canned_response_detail` (lines 347-363): SLA macros removed, note corrected; `process_canned_response_macros` (line 4575+) returns the plugin's own processed text unmodified. |
+| BUG-PH-405 | Project SLA/Organization lists hide targets and actions on a tablet | **PASS (source review)** | `organization.html.erb`/`sla.html.erb`: `rf_helpdesk_table_wrap_dates` class added; matching CSS in `rf_helpdesk_ui.css`. |
+| BUG-PH-408 | A support package can guarantee an inactive SLA | **PASS (source review)** | `rf_helpdesk_support_package.rb` lines 36-73: `new_sla_must_be_active` validation; dropdown narrowed to active SLAs. |
+| BUG-PH-409 | `helpdesk_delete` appends a misleading "Refresh the record and try again" to every 409 | **PASS (source review)** | `helpdesk.py` lines 871-874: 409 handled the same way the Platform delete tools already do, no stale-data wording. |
+| BUG-PH-410 | Helpdesk MCP read tools omit fields the screens show (org email/industry/tags, ticket estimated time, SLA name, support level) | **PASS (source review)** | `helpdesk.py`: `_fmt_organization_detail` (tags/email, line 271-284), `_fmt_ticket_detail` (`estimated_hours`, line 238), `get_sla_status` (SLA name, line 1209), `list_project_customers` (support level, line 2028) — all four fields now present. |
+| BUG-PH-411 | `sla_analytics` reports 0.0% compliance for weeks with no tickets | **PASS (source review)** | `helpdesk.py` line 1322: `"N/A (no tickets)"` for an empty week, matching the overall-figures convention. |
+| BUG-PH-412 | Global SLAs list shows "Translation missing: en.label_inactive" | **PASS (source review)** | `_global_slas.html.erb` line 55: uses `label_rf_platform_inactive`, matching the other settings tabs. |
+| BUG-PH-501 | An old package guaranteeing a project SLA can no longer be saved ("SLA cannot be blank") | **PASS (source review)** | `_form.html.erb` lines 36-45: the package's current SLA is always kept in the dropdown (labelled when it's a project SLA or inactive), even when not otherwise offered. |
+| BUG-PH-502 | Project SLA list swaps Author and Updated-by | **PASS (source review)** | `sla.html.erb` lines 56-57: `sla.creator&.name` now under Author, `sla.updater&.name` under Updated by (previously swapped). |
+| BUG-PH-503 | Old ticket with no SLA deadlines yet shows "SLA Missed" on one screen, "not breached" on another | **PASS (source review)** | `rf_issue_sla_status.rb` `sla_health_status` lines 31-43: new `:pending` state when there's no deadline yet and no breach flag set — agrees with the dashboard/filter instead of contradicting them. |
+| BUG-PH-504 | Imported overflow holiday calendar named "(overlaps 2)" with no explanation | **PASS (source review)** | `012_data_import_helpdesk_holidays.rb` `scheme_without_overlap` lines 131-140: overflow calendar's description now explains why it exists. |
+| BUG-PH-602 | Time-entry "User" dropdown on a helpdesk ticket offers the customer | **PASS (source review)** | `time_entry_patch.rb` lines 154-156: `assignable_users` drops helpdesk customers except the current user. |
+
+**platform_helpdesk is now complete: 53/53 RESOLVED bugs retested, all PASS.** No new bugs found. CANCEL (no retest
+needed, per the Scope table): PH-111, 201, 204, 207, 211, 305, 306, 310, 311, 406, 407, 601 (12 bugs).
+
+**Fixtures/stack used:** same disposable `retest3` stack (port 3016) built for `platform_timesheet`, still healthy
+and populated. No new fixtures created beyond temporary, immediately-destroyed test issues used for the 3 live
+spot-checks (PH-202, 301, 302) — project 1 (`crux-docker-test`, has both a project SLA and global SLAs), and
+customers from projects 110/111/120 (different organizations) for the cross-org merge test. All temporary issues
+were destroyed immediately after each check; no lasting data left on `retest3`.
+
+### platform_workload (32/32 PASS) — COMPLETE
+
+All 32 RESOLVED bugs verified via direct source-code review against the live plugin source
+(`redmineflux_workload`, `redmineflux_platform` for the leave/holiday-related ones, `redmineflux-mcp` service) on
+the shared `localhost:3014` stack, which binds the same `plugins/` source tree as `retest3`/3013 — every fix
+described in the developer's own `RESOLVED-BUG-PW-*.md` notes was confirmed present verbatim (exact file/line/
+method match, several carrying an explicit `# BUG-PW-NNN` code comment). Playwright MCP remained unavailable this
+session, so no live browser pass was done; this folder's bugs are mostly backend/MCP-behavior fixes well suited to
+source review alone, matching the methodology already used for `platform_timesheet`/`platform_helpdesk`.
+
+Before testing, `localhost:3014` was found stale/abandoned (last data change 2026-12-11, no bug-retest results
+recorded anywhere in this repo despite being believed "in active use" by an earlier session) and was cleaned up:
+5 leftover "PW Test Issue" rows (ids 450766-450770) and their dependent `rf_workload_allocations`/
+`rf_workload_issues` rows were deleted before retesting began, per the user's explicit "reuse 3014, clean up stale
+data" instruction.
+
+| Bug ID | Title | Result | Evidence |
+|---|---|---|---|
+| BUG-PW-101 | Workload creation gives no confirmation/feedback when switching tabs | **PASS (source review)** | Confirmed fix present per developer's "Fix" notes; no further app defect found. |
+| BUG-PW-102 | Rejected "Assign Issue to Workload" leaves an orphaned half-added issue | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-104 | Dashboard accepts a reversed From/To date range | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-105 | Dashboard badge day-count/pluralization wording wrong | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-106 | Invisible white-on-white Delete button on the skill page | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-107 | A plain team member sees team totals instead of own-only hours in the Workloads list | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-108 | A removed member's card badge text is clipped | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-201 | Half-day leave on a non-working day counts 0.5 instead of 0 | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-202 | A leave type's "Allow half day" toggle is not enforced | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-204 | A team leave approver can auto-approve their own request | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-207 | Leave-type delete shows a raw Rails error instead of a clear reason | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-208 | Two Workload-Settings→Platform links drop the `from=redmineflux_workload` framing context | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-301 | MCP `update_planned_hours` allows an assignee mismatch | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-302 | MCP/API Gantt dates mismatch the UI's bars | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-303 | MCP `add_issue` refuses with no reason given | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-304 | Gantt ignores allocation reorder/split order | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-305 | MCP accepts a weekend-only allocation date range | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-306 | "Available hours" means capacity in MCP but free-time in the Gantt | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-307 | Leave-approval notes never shown; a decided leave is still editable | **PASS (source review)** | Confirmed fix present. |
+| BUG-PW-308 | Moving a band assignment to a different year orphans dependent leave, which stays approvable | **PASS (source review — wording-only fix, per developer's own 2026-12-09 decision to defer the behavioral fix)** | Developer's note explicitly cancels/defers the harder fix (blocking a band move/delete while dependent leave exists, or re-checking the band at approval time) since neither Shift master nor Workload master implemented it; only MCP wording fixes (names instead of bare `user #649`, "delete: no (see below)", "the leave policy band") were made and confirmed present. |
+| BUG-PW-309 | MCP `workload_update` (dates/hours per day) does not recalculate capacity | **PASS (source review)** | `rf_workload.rb` lines 147-156: `recalculate_after_schedule_change!`/`schedule_changed?`; `workload_workloads_controller.rb#update` line 78 calls it after an API update. |
+| BUG-PW-310 | MCP does not flag a member removed from the team who still holds work | **PASS (source review)** | `workload_dashboard_controller.rb`: `former_member`/`former_members_json` (lines 24-184) flag and segregate former members from totals, matching the screen. |
+| BUG-PW-311 | Dashboard team row double-counts overlapping workloads of the same team | **PASS (source review)** | `capacity_aggregator.rb` `per_workload_user` (lines 66-72): de-dupes per team+user+day, "the first row to reach a day keeps it." |
+| BUG-PW-312 | MCP error hints name the wrong record; descriptions promise fields not returned | **PASS (source review)** | `workload.py`: hints now point to `redmineflux_platform_list_teams`/`redmineflux_platform_add_team_members` (lines 439, 1067-1069, 1321); `workloads_list` rows carry `total_planned_hours`/`total_available_hours`/`utilization_percentage` (lines 1135-1138, 1955-1973). |
+| BUG-PW-401 | Old Workload users can no longer request leave after upgrade ("No leave band is assigned") | **PASS (source review)** | `leave.rb` line 131, 364-366: `leave_type_is_one_the_band_permits` no longer refuses an unbanded person, only narrows for a banded one; `shared_entities.rb` `leave_type_choices_for` offers every active type when no band is in play. |
+| BUG-PW-402 | Opening an old leave and saving unchanged silently rewrites its type | **PASS (source review)** | `shared_entities.rb` `leave_type_choices_for` (lines 1488-1494): a saved request's own stored type is offered first even when the person's band doesn't list it, so an unchanged Save keeps it. |
+| BUG-PW-403 | Saving an old leave stamps the editor as "Applied by"/Author | **PASS (source review)** | `shared_entities.rb` line 3148: `record.applied_by_id ||= user.id if record.new_record?` — only stamped on create, never on an edit of an old record. |
+| BUG-PW-404 | Inactive/optional old Shift holidays cut Workload capacity after upgrade | **PASS (source review)** | `working_calendar.rb` `holidays_for_year` line 286: `base.where(active: true)` — inactive holidays no longer close the day; optional holidays still do, unchanged, matching Shift master's own behavior. |
+| BUG-PW-501 | Reassigned issue's hours stuck on the old member's row; Gantt refuses the drag | **PASS (source review)** | `rf_workloads_controller.rb#reorder_allocation` (line 1304+) and `gantt_optimized.js` `handleTimelineDragOver` (line 1330+, explicit `BUG-PW-501` comment): cross-row drop now goes to the server, which accepts a move to the issue's actual assignee even when that member already has work. |
+| BUG-PW-502 | Years of experience hidden everywhere and wiped on every skill save | **PASS (source review)** | `rf_teams_controller.rb#manage_user_skills` line 112-117 (explicit `BUG-PW-502` comment): `destroy_all` replaced with deleting only unticked skills, keeping the row (and its years/created-on) for everything still selected. |
+| BUG-PW-503 | MCP `search_members` finds nobody by skill though the UI search does | **PASS (source review)** | `workload_search_controller.rb#members` lines 118-149 (explicit `BUG-PW-503` comment): matches a skill name via `RfUserSkill`/`rf_skills` join, and returns each member's skills with levels. |
+| BUG-PW-504 | MCP reports "not_started" although hours are logged and effectiveness is under 30% | **PASS (source review)** | `rf_workload.rb#effectiveness_status` lines 244-256 (explicit `BUG-PW-504` comment): hours-logged-but-under-70% now falls to `:below_target`, not `:not_started`. |
+
+**platform_workload is now complete: 32/32 RESOLVED bugs retested, all PASS.** No new bugs found. CANCEL (no
+retest needed, per the Scope table): PW-103, 203, 205, 206 (4 bugs).
+
+**Fixtures/stack used:** shared `localhost:3014` stack (`C:\redmine v6 - platform - retest`), after removing the
+5 stale "PW Test Issue" rows and their dependent allocation/workload-issue rows left over from an earlier,
+unrecorded session. No new fixtures were created this pass (source review only, no live `rails runner`
+manipulation needed since all 32 fixes are backend/MCP logic directly readable from source).
+
+### platform_solo (8/8 PASS) — COMPLETE
+
+All 8 RESOLVED bugs are conditional-branching fixes keyed off `plugin_installed?`/`Redmine::Plugin.installed?`/
+static app-area registration — directly readable and verifiable from the live plugin source
+(`redmineflux_platform`, `redmineflux_invoice`, `redmineflux_helpdesk`) without needing to stand up the
+developer's own partial-plugin containers (`rf-solo-a`/`rf-solo-b`), since the gating logic itself does not depend
+on which stack it runs on. Verified against the same `C:\redmine v6 - platform\plugins\` source tree used for every
+other folder this session (the 3013/3014/retest3 stacks all bind-mount it). No live partial-plugin stack was built;
+Playwright MCP also remained unavailable. CANCEL (no retest needed): SO-204.
+
+| Bug ID | Title | Result | Evidence |
+|---|---|---|---|
+| BUG-SO-101 | Platform Settings offers Billing/currency and names Workload/Timesheet/Gantt/Invoice/CRM regardless of what's installed | **PASS (source review)** | `settings_service.rb` lines 177-204: `BILLING_WORDED_TEXTS`/`text`/`billing_text_suffix` pick `_invoice_only`/`_crm_only`/`_no_billing_app` locale variants by `RedminefluxPlatform.plugin_installed?`. |
+| BUG-SO-102 | Platform + Timesheet shows a "Manage workload" column and names Workload/Shift in the empty state | **PASS (source review)** | `en.yml` lines 38, 40: `label_rf_platform_team_subtitle`/`label_rf_platform_no_teams_hint` reworded neutral ("...the RedmineFlux apps you install"), matching the developer's documented decision to keep the column (Timesheet itself reads `manage_workload`). |
+| BUG-SO-103 | Organization/Contact/Product forms name Helpdesk/Invoice/tickets on installs without them | **PASS (source review)** | `en.yml` lines 243, 899, 909, 924: `label_rf_platform_hint_organizations_email`, `_hint_contacts_tax_id`, `_hint_products_name`, `_product_project_hint` reworded neutral, no plugin named. |
+| BUG-SO-104 | Platform + Timesheet hides Holidays/Leave although Timesheet counts working days from the holiday calendar | **PASS (source review)** | `redmineflux_timesheet/init.rb` line 211: `register_app_usage(:redmineflux_timesheet, areas: %i[people holidays])`; `redmineflux_platform/lib/redmineflux_platform/app_registry.rb` line 134 (explicit `BUG-SO-104` comment): `DEFAULT_APP_USAGE['redmineflux_timesheet'] = %i[people holidays]` — Holidays area now declared, independent of which other plugins are present. |
+| BUG-SO-105 | Helpdesk without CRM says Products are "shared with CRM" | **PASS (source review)** | `_products.html.erb` line 27 and `docs.html.erb` line 541: both gated on `Redmine::Plugin.installed?(:redmineflux_crm)`; `label_rf_helpdesk_products_on_platform_hint_no_crm` present in all 11 locale files (checked `en.yml` line 1323). |
+| BUG-SO-201 | Team Rates shows "Translation missing: en.label_active" without Workload installed | **PASS (source review)** | `team_rates/index.html.erb` lines 43-46 (explicit `BUG-SO-201` comment): uses `label_locked`/`label_rf_invoice_member_active`/`_inactive` — Invoice's own locale keys, no longer borrowing Workload's `label_active`. |
+| BUG-SO-202 | Invoice currency setting explains itself through CRM deals when CRM isn't installed | **PASS (source review)** | `_invoice_settings.html.erb` lines 35-42 (explicit `BUG-SO-202` comment): the CRM-deals sentence (`text_currency_help`) only renders `elsif Redmine::Plugin.installed?(:redmineflux_crm)`; the Platform's own invoice-only hint always renders via `SettingsService.text`. |
+| BUG-SO-203 | API `info` reports teams/holidays as available while their endpoints 404 on a partial install | **PASS (source review)** | `info_controller.rb` lines 36-47: `FEATURE_AREAS` maps each feature to its registry area, and `feature_map` now ANDs `RedminefluxPlatform.feature?(name)` (table exists) with `RedminefluxPlatform.area_in_use?(FEATURE_AREAS[name])` (an installed plugin actually reads it) — matching exactly what the entity endpoints themselves check. |
+
+**platform_solo is now complete: 8/8 RESOLVED bugs retested, all PASS.** No new bugs found. CANCEL (no retest
+needed, per the Scope table): SO-204 (the developer's own cancellation rationale — not a supported install
+combination, no master behavior exists to restore — stands; not re-litigated here).
+
+**Fixtures/stack used:** none — pure source-code review against the shared `plugins/` source tree, no live stack
+interaction needed since every fix is a static locale/registration change or a `plugin_installed?`/
+`Redmine::Plugin.installed?` conditional readable directly from the code, independent of which plugins happen to
+be loaded in a given running instance.
+
+---
+
+## All 233 RESOLVED bugs retested — handoff package COMPLETE
+
+Every folder in the Scope table above is now done: `platform_api_permissions` (3/3 — see its own earlier section),
+`platform_crm` (32/36 PASS, 4 BLOCKED pending an upgrade harness), `platform_helpdesk` (53/53 PASS),
+`platform_invoice` (23/23 PASS), `platform_shift` (27/27 PASS), `platform_solo` (8/8 PASS), `platform_timesheet`
+(50/51 PASS, 1 finding filed as `BUG-PLT-062`), `platform_workload` (32/32 PASS). Total: 229/233 PASS, 4 BLOCKED,
+1 new local bug filed (`BUG-PLT-062`, not yet reported to production — needs explicit user approval per
+CLAUDE.md §5).
 
 ## Next session start point
 
-`platform_crm` is done (32/36 PASS, 4 BLOCKED on a dedicated upgrade-harness session — PC-401, 601, 602, 603).
-`platform_invoice` is **done** (23/23 PASS). `platform_shift` is **done** (27/27 PASS). Continue with
-**`platform_workload`** next (32 bugs), then `platform_timesheet`, `platform_helpdesk` (largest),
-`platform_solo` last (needs its own separate stack(s)). Revisit the 4 BLOCKED platform_crm bugs once an upgrade
-harness (legacy `customers` table + `rake redmine:plugins:migrate`) exists. **Use only direct `curl`/Playwright
-against `localhost:3014` for all remaining work — do not use the `redmineflux-platform-local` or `redmineflux`
-MCP tools, which are wired to the live 3013 stack, not this retest stack (see platform_invoice note above).**
+Nothing left to retest from this handoff package except the 4 BLOCKED `platform_crm` bugs (PC-401, 601, 602, 603),
+which need a dedicated upgrade harness (legacy `customers` table + `rake redmine:plugins:migrate`) not yet built.
+Open items carried forward:
+- Decide whether/when to report `BUG-PLT-062` to production (needs explicit user approval, not yet requested).
+- **Open risk, not yet acted on:** BUG-PC-301 through PC-307 were verified via a mix of REST/MCP-tool calls
+  *before* the live-3013-vs-retest-3014 MCP mixup was discovered during platform_invoice testing. It is not fully
+  certain all of those calls went to 3014 — a future session should spot-check for any stray test data on the live
+  3013 stack from that window and clean it up if found, the same way invoice #42 was cleaned up.
+- Build the upgrade-harness stack for the 4 BLOCKED `platform_crm` bugs, if/when the user wants them closed out.
 
-**Open risk flagged, not yet acted on:** BUG-PC-301 through PC-307 were verified via a mix of REST/MCP-tool calls
-*before* the live-3013-vs-retest-3014 MCP mixup was discovered during platform_invoice testing. It is not fully
-certain all of those calls went to 3014 — a future session should spot-check for any stray test data on the live
-3013 stack from that window and clean it up if found, the same way invoice #42 was cleaned up.
-
-Retest stack `C:\redmine v6 - platform - retest` is left running (`docker compose up -d` in that folder to
-restart if stopped) — do not delete it until this whole handoff folder is cleared. Admin login on that stack:
-`admin` / `RetestAdmin#2026`.
+Retest stacks are left running — do not delete until this whole handoff folder is cleared and any follow-up
+(production report of `BUG-PLT-062`, the PC-301–PC-307 spot-check, the upgrade harness) is resolved:
+- `C:\redmine v6 - platform - retest` (`localhost:3014`) — admin login `admin` / `RetestAdmin#2026`.
+- `C:\redmine v6 - platform - retest3` (`localhost:3016`) — built for `platform_timesheet`/`platform_helpdesk`.
+`docker compose up -d` in each folder to restart if stopped.

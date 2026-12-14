@@ -835,8 +835,18 @@ for every remaining shared entity, from both Platform's own section and every co
   3 ("Acme QA Corp", with its linked Contact "Priya Sharma"), Team id 1 ("QA Platform CRUD Team").
 - Session committed/pushed to `master` in 2 commits (`2821764a`, `775cc0f9`).
 
-**Next session start point:** Still outstanding from the 2026-12-11 handoff — the Redmine 7 half of the
-combination matrix (no Redmine 7 Platform-testing environment exists in this repo yet — needs to be stood up
-first), then the UI-pattern audit and the MCP tool duplicate-audit phases. Separately, if the exploratory CRUD
-methodology continues: find a concrete trigger for `UserPreference` (ask the user or grep live plugin source
-once available) and decide whether it's genuinely untestable via UI or just not yet found.
+**Next session start point:** Correction to a stale claim in this cell's prior wording — the Redmine 7 combo
+matrix, the UI-pattern audit, and the MCP tool duplicate-audit (#130154) were all **already completed on
+2026-12-11** (see that date's Run History row and `STATUS.md`'s Platform entry); they are NOT outstanding.
+What's actually left for this plugin:
+1. **Retest `BUG-PLT-062`/`BUG-PLT-064`** once the dev team moves either to "In QA" (both currently open, both
+   already reported to production as #132754/#132770).
+2. **A full-plugin regression** has not been run since `bugs/open/` last emptied (CLAUDE.md §10/§13) — needed
+   before `STATUS.md` can move back to `Complete`.
+3. **`UserPreference` (`rf_user_preferences`)** — find a concrete UI trigger (ask the user or grep live plugin
+   source once available) and decide whether it's genuinely untestable via UI or just not yet found.
+4. Traceability Matrix rows 3 and 42 remain `Partial` — row 3 (hard-dependency boot-refusal) needs a dedicated
+   standalone TC id confirmed; row 42 (Unified UI design tokens) is a self-documented **development** gap
+   (Timesheet/Workload CSS token adoption), not a QA gap — re-check once the dev team closes it out.
+5. Four Installation & Upgrade TCs (TC-PLT-011/012/013/022) remain `BLOCKED` by explicit user decision (standing
+   up a second clean instance wasn't worth it for this cycle) — revisit only if the user wants that infra built.

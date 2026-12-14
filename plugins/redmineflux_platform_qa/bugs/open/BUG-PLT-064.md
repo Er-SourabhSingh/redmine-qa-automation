@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-PLT-064
-- Production Redmine Issue ID: <!-- filled after MCP report_defect/create_issue is approved and executed -->
+- Production Redmine Issue ID: #132770 (reported 2026-12-14, assigned Prashant Chaurasia, status New)
 - Title: Audit log has two coverage gaps in the Leave Policy Band area — `UserBandAssignment` (Leave Band Assignment) is never audited at all, and `LeavePolicyBand`'s own Update action is never audited (only its Create is)
 - Redmine version: 6
 - Plugin name: redmineflux_platform

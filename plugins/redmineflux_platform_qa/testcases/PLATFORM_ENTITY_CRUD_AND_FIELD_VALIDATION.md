@@ -538,3 +538,24 @@
 **Team Full Flow addendum (2026-10-13):** 5 TCs (TC-PLT-233–237) executed end-to-end on a fresh Team (`Team-Testing`), covering creation through member add, the two cross-plugin action buttons, and the member table layout. 1 clean PASS (TC-233), 4 FAIL — 3 new bugs filed: `BUG-PLT-037` (per-member "Team role"/Lead grants no permission — a direct, confirmed continuation of `BUG-PLT-014`), `BUG-PLT-038` ("Timesheet Approval"/"Workload & Skills" buttons route to full duplicate Team pages instead of the one relevant inline action), `BUG-PLT-039` (a third, team-level "Team Lead" concept plus the resulting 9-column member table overflow). All three are local-only (`bugs/open/`), not yet reported to production, and all three trace back to the same root cause this suite's TC-PLT-233 restates: `BUG-PLT-016`'s "Step 5, Consumer migration" has not started, so Team-related settings remain split across Platform/Timesheet/Workload screens instead of being manageable in one place.
 
 **Retest 2026-10-15:** TC-PLT-234/235/236/237 re-executed against the rebuilt `redmineflux_platform` environment — all 4 now **PASS**. `BUG-PLT-037`/`038`/`039` all confirmed fixed and moved to `bugs/closed/`. See each bug's own Fix Verification section for detail.
+
+**Final cycle regression (2026-12-15) — TC-PLT-130–133 re-run:** Triggered by `bugs/open/` becoming fully empty
+(`BUG-PLT-062`/`BUG-PLT-064` closed this session). Used as the spot-check for the shared `Auditable` concern's
+generic behavior (modified by the `BUG-PLT-064` fix via a new `rf_audit_extra_changes` hook, default `{}`), via a
+fresh, unrelated Team entity (`PLT-Regression-Team-Audit`) on `redmine-platform-fresh-test` (`localhost:3018`),
+fix commit `3696018` live.
+
+1. Created, renamed (`PLT-Regression-Team-Audit` → `PLT-Regression-Team-Audit-RENAMED`), and deleted the team.
+2. Searched the Audit log for `PLT-Regression-Team-Audit` → exactly 3 rows found (Created/Updated/Deleted), each
+   attributed to Redmine Admin with a timestamp. **TC-PLT-130 PASS.**
+3. The Deleted row correctly shows the record's real name (`PLT-Regression-Team-Audit-RENAMED`), not a bare class
+   name/ID. **TC-PLT-131 PASS.**
+4. Searching by the deleted/renamed team's name found all 3 matching rows cleanly. **TC-PLT-132 PASS.**
+5. No Edit/Delete control found anywhere on an audit row's detail page; independently confirmed at the model layer
+   too — `AuditEvent#update!` raised `ActiveRecord::ReadOnlyRecord: RedminefluxPlatform::AuditEvent is marked as
+   readonly`, `#destroy!` raised `ActiveRecord::ReadOnlyRecord: audit events cannot be deleted`. **TC-PLT-133 PASS.**
+
+**Result: 4/4 PASS, zero regressions.** The shared `Auditable` concern's generic create/update/delete logging,
+name-on-delete snapshot, search, and append-only enforcement all hold correctly for an entity (Team) untouched by
+the `BUG-PLT-064` fix, confirming the new `rf_audit_extra_changes` hook's default `{}` return is correctly inert
+for every model besides `LeavePolicyBand`.

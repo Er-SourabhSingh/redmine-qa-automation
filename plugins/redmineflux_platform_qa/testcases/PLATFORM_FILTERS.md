@@ -326,3 +326,18 @@ matching this session's established convention.
 plugin (every dropdown filter on every list screen) — a strong positive signal for `shared_entities.rb`'s
 filter-declaration design (filters are plain data, applied generically by one method, so there was no per-entity
 filter logic to get wrong in the first place).
+
+## Final cycle regression (2026-12-15) — TC-PLT-350/351 re-run
+
+Re-run as part of the scoped final-cycle regression (`bugs/open/` emptied this session, `BUG-PLT-062`/`BUG-PLT-064`
+closed) since both these TCs exercise the Leave Policy Band / Band Assignment entities directly touched by the
+`BUG-PLT-064` fix. Current environment: `redmine-platform-fresh-test` (`http://localhost:3018`), fix commit
+`3696018` live.
+
+| TC ID | Result | Notes |
+|---|---|---|
+| TC-PLT-350 | PASS | `status=1` → 2 Active bands correctly listed; `status=0` → clean "Nothing matched" empty state (no Inactive band exists on this environment, correctly 0 rows, no error); `status=1&search=NoSuchBandXYZ` (contradictory) → clean empty state. |
+| TC-PLT-351 | PASS | `year=2026` → both current assignments (Bob QA, Alice QA); `year=2027` → clean empty state; `band_id=2&year=2026` → correctly narrowed to exactly Bob QA's assignment, excluding Alice QA's different band. |
+
+**Result: 2/2 PASS, zero regressions.** The filter layer (`shared_entities.rb`, `Entry#apply_filters`) is
+unaffected by the BUG-PLT-064 fix, as expected from its diff (display-label logic only, not filter logic).

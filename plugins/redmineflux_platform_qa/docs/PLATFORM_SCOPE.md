@@ -14,6 +14,13 @@
 
 ## Out of Scope
 
+- **Shift Management Reports page: missing Department filter** (`PLATFORM_TEAM_CROSS_PLUGIN_FLOW.md` TC-PLT-297,
+  Traceability Matrix row 36). Shift Management's own Knowledge Base documents a Department filter on its Reports
+  page that does not actually exist in the UI — a documentation/KB mismatch in a *consumer* plugin
+  (`redmineflux_shift_management`), not a Platform defect or a Platform-owned feature gap. Recorded here per
+  CLAUDE.md §2c rather than left as an unaddressed Traceability Matrix gap, since fixing a different plugin's KB
+  text is outside this plugin's own test scope.
+
 ## Redmine Version
 
 6 (dedicated `redmine-docker-6-platform` container, `localhost:3013`)

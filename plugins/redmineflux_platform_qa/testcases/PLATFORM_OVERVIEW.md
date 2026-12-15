@@ -348,6 +348,19 @@ filing is re-read the comment immediately surrounding the code already being quo
 method body itself. Both corrections came from the same user noticing two different, equally real gaps in the
 same investigation.
 
+## Final cycle regression (2026-12-15) — TC-PLT-341 spot-check
+
+Triggered by `bugs/open/` becoming fully empty (`BUG-PLT-062`/`BUG-PLT-064` closed this session). Re-ran the
+Overview page's data-accuracy check as a lighter spot-check (not every one of the original 12 counts, since the
+BUG-PLT-064 fix doesn't touch the Overview controller's own query logic), on `redmine-platform-fresh-test`
+(`localhost:3018`): the page's own "Your shared records" → "People & leave" → "Teams" count (1) matches
+`RedminefluxPlatform::Team.count` (1) independently queried via `rails runner`, correctly reflecting the
+regression's own Team create→edit→delete cycle landing back at 1. The "What changed lately" recent-audit widget
+(this build's current form of the original "Recent changes" panel) correctly shows the regression's 3 new audit
+events (Created/Updated/Deleted `PLT-Regression-Team-Audit[-RENAMED]`) at the top, newest-first, each correctly
+attributed to Redmine Admin with a timestamp — consistent with TC-PLT-130's result on the same suite's own
+audit-log page. **Status: PASS, no data-accuracy regression found.**
+
 A third, independent gap was closed by TC-PLT-341: every TC above establishes that a widget shows or hides for the
 *right* permission, which says nothing about whether the *number on it* is actually true. Direct `rails runner`
 cross-checks against the live database confirmed every displayed count (12 "Your records" cards, 3 "Needs you"

@@ -473,3 +473,29 @@ also fine — Leave has at least two independent gates (`manage?` for filing, `c
 and this session tested only one of them until asked directly about the other. When a user asks "did you check
 X is working," the honest answer requires having actually exercised X's specific code path, not a related one
 that merely sits near it on the same screen.
+
+## Final cycle regression (2026-12-15) — TC-PLT-320 through TC-PLT-325 re-run
+
+Triggered by `bugs/open/` becoming fully empty for the first time since 2026-10-19 (`BUG-PLT-062`/`BUG-PLT-064`
+both retested CONFIRMED FIXED and closed this session). Scoped per `SENIOR_QA_STANDARDS.md` §27, agreed with the
+user: re-ran the Leave Policy Band / Band Assignment CRUD cases most directly exercising the code touched by
+`BUG-PLT-064`'s fix (`leave_policy_band.rb`, `user_band_assignment.rb`, the shared `Auditable` concern), against
+the current environment (`redmine-platform-fresh-test`, `http://localhost:3018`, after pulling both fix commits
+onto the host-side checkouts and restarting the container — see `BUG-PLT-062.md`/`BUG-PLT-064.md` Retest sections
+for the full pull/restart procedure).
+
+| TC ID | Result | Notes |
+|---|---|---|
+| TC-PLT-320 | PASS | Leave Policy Band create (`QA-Regression-EmergencyOnly`, Emergency Leave=5 only) — Comp-Off correctly absent from the detail page, not shown as "0 days." |
+| TC-PLT-321 | PASS | Edit, both directions — added Comp-Off=2 (appears), cleared it back to empty (correctly removed from the list, not left as "0 days"). Incidentally re-confirmed the BUG-PLT-064 fix via the band's own History panel: an "Updated" audit row now appears for this edit. |
+| TC-PLT-322 | PASS | Assigned `QA-Regression-EmergencyOnly` to Bob QA for 2029 (assignment id 5). |
+| TC-PLT-323 | PASS | Edited the assignment's Year both directions: 2029→2030 (confirmed via detail page title), then 2030→2029 (confirmed again). |
+| TC-PLT-324 | PASS | Deleted the assignment cleanly — no dependency-guard false trigger, redirected to the list. |
+| TC-PLT-325 | PASS | Leave apply with a Policy Band assigned (Alice QA, assignment id 6, `QA-Regression-EmergencyOnly`/2026, via `rails runner` as the real non-admin user): Comp-Off (disallowed) rejected with *"Leave type is not one the leave policy band (QA-Regression-EmergencyOnly) allows"*; Emergency Leave (allowed) succeeded (Leave #7). |
+
+**Result: 6/6 PASS, zero regressions.** The BUG-PLT-064 fix (audit coverage for Leave Policy Band edits and Band
+Assignment CRUD) holds under fresh, independent exercise of the same entities, and the pre-existing Policy Band
+enforcement gate (`BUG-PLT-053`'s corrected scope) is unaffected by the fix. Fixtures created (`QA-Regression-
+EmergencyOnly` band id 3, Band Assignment id 6 for Alice QA/2026, Leave #7 for Alice QA) left in place as
+reusable regression data, per this session's established convention (Band Assignment id 5 for Bob QA/2029 was
+itself the disposable subject of TC-PLT-323/324 and was deleted as part of that test).

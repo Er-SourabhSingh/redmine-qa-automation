@@ -74,3 +74,54 @@ bug's filing. See that log for the full `platform_timesheet` folder context (50/
 
 - Not yet mapped to a `TC-PLT-*` test case ID — this was found via direct retest of a developer-reported bug, not
   via a scripted test case from this repo's own `testcases/` suite.
+
+## Retest (2026-12-15) — CONFIRMED FIXED
+
+**Fix:** `redmineflux_timesheet`, `feature/plt-shared-entities`, commit `ebdc136`; `redmineflux-mcp`,
+`feature/platform-tools`, commit `027e4e2` (tool description updated to say 0-365). Dev journal on #132754:
+"`allowed_past_days_timelog` is now limited to 0-365. `PATCH/PUT /api/timesheet_settings.json` with 366 or 5000
+returns 422 'allowed_past_days_timelog must be 0-365'. 365 is accepted. The Timesheet settings page does not save
+a value above 365, and its number box has max 365. A larger value saved before this fix (e.g. 5000) is now
+applied as 365, both on time entries and on the admin dashboard."
+
+**Environment:** `redmine-platform-fresh-test` Docker stack (`http://localhost:3018`) — the original retest was on
+a now-retired disposable stack (`retest3`, port 3016); this retest used the current disposable stack per standing
+session policy. The host-side plugin checkout at `C:\redmine-platform-fresh-test\plugins\redmineflux_timesheet`
+was `git fetch`ed + `git pull origin feature/plt-shared-entities` (fast-forward `64a5e0a..ebdc136`), confirmed
+present inside the container (`git log --oneline -1` → `ebdc136`), and the container was restarted so the Rails
+process reloaded the plugin code before any retest step ran.
+
+**Retest performed via the UI (Timesheet → Settings → Past Date Time Logging):**
+
+1. Enabled "Limit how far back time can be logged" — the field hint reads "Number of days in the past users can
+   log time, from 0 to 365."
+2. Entered `200` and clicked Save Settings → "Settings updated successfully"; confirmed persisted via DB
+   (`Setting.plugin_redmineflux_timesheet` → `allowed_past_days_timelog: 200`) — proves the save path itself
+   works for a valid value.
+3. Entered `5000` and clicked Save Settings → **no save occurred** (the field's native `max="365"` HTML
+   attribute blocks submission client-side); DB confirmed the value stayed at `200`, not `5000` — matches the
+   dev's "number box has max 365" claim.
+4. Entered `365` (the new upper boundary) and clicked Save Settings → accepted and persisted
+   (`allowed_past_days_timelog: 365`) — boundary value correctly allowed, not off-by-one rejected.
+5. **Non-admin enforcement check**, via `rails runner` as a genuine non-admin active user (`alice.qa`, id 5,
+   `admin=false`, `status=1`) with `allowed_past_days_timelog=365` saved from step 4 — same model-level method
+   the original bug used:
+   ```
+   user=alice.qa id=5 admin=false status=1
+   issue=1 project=QA Upgrade Harness
+   days=7   spent_on=2026-12-08 => ACCEPTED
+   days=365 spent_on=2025-12-15 => ACCEPTED
+   days=400 spent_on=2025-11-10 => REJECTED: You can only log time for the last 365 days (from 15 Dec 2025).
+   days=5000 spent_on=2013-04-07 => REJECTED: You can only log time for the last 365 days (from 15 Dec 2025).
+   ```
+   This is exactly the dev's own "please retest" step 3 ("with 365 saved and backdating restricted, a non-admin
+   user should not be able to log time 400 days back") — confirmed: 400 and 5000 days back are both rejected
+   against the new 365-day cap, while 7 and 365 (the boundary) are correctly accepted.
+6. Settings restored to a sane value (`allow_past_date_timesheet` unchecked/off) after the retest, consistent
+   with the stack's disposable-but-left-clean convention.
+
+**Screenshot:** ![Retest evidence](../../screenshots/BUG-PLT-062/retest-2026-12-15-pass-max-365-validation.png)
+
+**Status: CONFIRMED FIXED.** All three angles of the original defect — the unvalidated settings save, the
+missing enforcement-layer ceiling, and the real functional consequence (a non-admin able to backdate time
+entries by over a decade) — are closed. Moving to `bugs/closed/`.

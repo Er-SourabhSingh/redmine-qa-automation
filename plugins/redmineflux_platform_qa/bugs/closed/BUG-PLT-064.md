@@ -41,9 +41,9 @@
 
 ![Bug evidence](../../screenshots/BUG-PLT-064/audit-log-overview.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-PLT-064/retest-yyyy-mm-dd-pass.png)
+See the "Retest (2026-12-15) — CONFIRMED FIXED" section below for the full retest evidence and screenshots.
 
 ### Console / log
 
@@ -54,3 +54,62 @@
 
 - Duplicate found: No
 - Existing bug reference (if duplicate): N/A
+
+## Retest (2026-12-15) — CONFIRMED FIXED
+
+**Fix:** `redmineflux_platform`, `main`, commit `3696018`. Dev journal on #132770: "Symptom 1, Leave band
+assignment: Creating, editing and deleting an assignment is now audited. The row shows 'person · band · year',
+even after the assignment is deleted. 'Leave band assignment' now appears in the Audit log's Record type filter.
+Symptom 2, Leave policy band edits: Changing the Description is now logged as an 'Updated' row. Changes to the
+days per leave type are logged too: a changed value, a newly added type and a removed type. Saving a band
+without changing anything does not create an empty row."
+
+**Environment:** `redmine-platform-fresh-test` Docker stack (`http://localhost:3018`) — same environment as the
+original bug. The host-side plugin checkout at `C:\redmine-platform-fresh-test\plugins\redmineflux_platform` was
+`git fetch`ed + `git pull origin main` (fast-forward `a230cc2..3696018`), confirmed present inside the container
+(`git log --oneline -1` → `3696018`), and the container was restarted so the Rails process reloaded the plugin
+code before any retest step ran.
+
+**Symptom 1 retest — Leave band assignment, via UI:**
+
+1. Created a Leave Band Assignment (Alice QA · "QA Retest Band 131703" · 2027) via
+   `/redmineflux_platform/list/user_band_assignments/new`.
+2. Edited it (year 2027 → 2028) via its Edit screen.
+3. Deleted it via its Delete confirmation dialog.
+4. The record's own detail page showed a "History" panel with both Created and Updated entries even before the
+   delete step. DB confirmed all 3 actions logged:
+   ```
+   id=59 RedminefluxPlatform::UserBandAssignment created 2026-12-15 08:09:06
+   id=60 RedminefluxPlatform::UserBandAssignment updated 2026-12-15 08:09:23
+   id=61 RedminefluxPlatform::UserBandAssignment deleted 2026-12-15 08:09:39
+   ```
+5. On the Audit log screen (`/redmineflux_platform/list/audit_events`), the "Record type" filter dropdown now
+   includes **"Leave band assignment"** as its own option, alongside the original 11 categories — the missing
+   category from the original bug report is now present. All 3 rows (Created / Updated / Deleted, each showing
+   "Alice QA · QA Retest Band 131703 · 2027/2028") appear in the log.
+
+**Symptom 2 retest — Leave policy band Update, via UI:**
+
+1. Edited "QA Retest Band 131703" (id 2): changed Description (blank → "Retest for BUG-PLT-064"), changed Sick
+   Leave 5 → 8 days, and added a new leave type (Comp-Off → 2 days). Saved.
+2. The band's own detail page's "History" panel now showed **both** Created and Updated entries (previously only
+   Create was ever logged, per the original bug).
+3. DB confirmed the exact change detail was captured, not just a bare "updated" marker:
+   ```
+   changes_json: {"description":{"from":"","to":"Retest for BUG-PLT-064"},
+                  "Days: Sick Leave":{"from":5,"to":8},
+                  "Days: Comp-Off":{"from":null,"to":2}}
+   ```
+   This matches the dev's claim exactly: a changed value (Sick Leave), a newly added type (Comp-Off), and the
+   plain top-level field (Description) are all captured in one Updated row.
+4. **No-op save check:** saved the same band's Edit form again with zero field changes — audit event count for
+   this record stayed at 2 (the original `created` + the one `updated` row above), confirming "saving a band
+   without changing anything does not create an empty row."
+
+**Screenshots:**
+![Record type filter](../../screenshots/BUG-PLT-064/retest-2026-12-15-pass-record-type-filter.png)
+![Leave policy band Updated logged](../../screenshots/BUG-PLT-064/retest-2026-12-15-pass-leave-policy-band-updated-logged.png)
+
+**Status: CONFIRMED FIXED.** Both audit coverage gaps — the missing `UserBandAssignment` entity entirely, and
+`LeavePolicyBand`'s silently-dropped Update action — are closed, with change-level detail captured correctly and
+no spurious empty rows on a no-op save. Moving to `bugs/closed/`.

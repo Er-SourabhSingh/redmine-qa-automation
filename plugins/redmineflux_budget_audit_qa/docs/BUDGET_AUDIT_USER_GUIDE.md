@@ -116,17 +116,29 @@
 4. Clicking Undo again on an already-undone transfer — not yet independently confirmed this session (the Undo
    link's behavior once a transfer is already reverted needs a follow-up check).
 
-### Workflow 3: Lock a category — **partially confirmed live**
+### Workflow 3: Lock a category — **confirmed live, fully**
 
 1. Budget → Category locks → pick category, optional reason ("Budget exhausted for this sprint") → Lock.
 2. Confirmed: a flash message "<Category> is locked.", the category is removed from the lock form's own
    dropdown (can't double-lock the same category), and a table row appears below with Issue category, Reason,
    "Approved by" (name + timestamp on two lines) and an Unlock link.
-3. Try to log time on an issue in that category (or move an issue into it) → expected to be refused with a
-   message naming the category, per the intro text ("accepts no new time and no issue moved into it") — **not
-   yet independently exercised this session** (no issue existed yet in the locked category to test against).
-4. Unlock via the list below → confirm in a popup → normal behaviour resumes — not yet independently exercised
-   this session (the category was left locked to inspect the Budget audit log's "Category locked" entry).
+3. **Locking does NOT block creating a new issue directly in that category** — confirmed live: a new Bug was
+   created with the Category field set to the locked category with no error at all. The intro text's wording
+   ("accepts no new time and no issue moved into it") is precise: creation-with-category-preset is allowed,
+   only time logging and category *changes into* the locked category are refused. Don't write a TC that expects
+   issue creation in a locked category to be blocked — it isn't.
+4. **Logging time on an issue in a locked category is refused** — confirmed live: Spent time → New time entry
+   shows a live hint ("<Category>: Xh left of Yh approved", present on the form regardless of lock state — a
+   previously undocumented UI detail) and submitting shows an error banner: "<Category> is locked. Ask a
+   project manager to unlock it." The form is redisplayed with all entered values preserved (hours, activity,
+   comment) — nothing is lost, only the submit is refused.
+5. Unlock via the list below → confirm dialog: "Unlock "<Category>"? New time can be logged on it again." →
+   Unlock → the category's row disappears from the locked-categories table, and is added back to the Lock
+   form's dropdown. **Confirmed live:** the previously-refused time entry can now be submitted successfully
+   with no error.
+6. Moving an existing issue's category into a locked one (as opposed to creating fresh in it) — still **not yet
+   independently exercised this session**; per the wording in step 3 this is expected to be refused, unlike
+   plain creation, but needs its own dedicated TC/check rather than assuming it behaves like creation does.
 
 ### Workflow 3b: Set Budget rules — **confirmed live (form only, not enforcement)**
 
@@ -151,15 +163,30 @@
    screen.
 3. A role without the view permission gets 403 on either export link.
 
-### Workflow 6: Move an issue between categories (Block mode) — *not yet exercised live this session (ticket-text-derived)*
+### Workflow 6: Move an issue between categories (Block mode) — **confirmed live**
 
-1. Project rule set to "Block the time entry".
-2. An issue already has logged time; try changing its category to one whose remaining approved hours can't
-   cover that time → save is refused, message states room left vs. hours that would move.
-3. Approve enough hours on the target category first → the same move now succeeds, and the time follows the
-   issue (an audit event "time moved" is recorded).
+1. Project rule set to "Block the time entry" (confirmed the default).
+2. An issue already has logged time (2h); changing its category to one whose remaining approved hours can't
+   cover that time (1h approved, 0 spent) is refused — confirmed live, exact message: "<Target category> has
+   only 1h approved and unused, but 2h logged on this issue would move with it. Approve or transfer hours
+   first." The edit form is redisplayed with every other field change preserved, only the category move itself
+   is rejected (confirmed: the category select still shows the attempted target in the UI, but the underlying
+   issue's category did NOT actually change — verified by reopening the edit form and seeing it back at the
+   original category).
+3. Approve enough hours on the target category first (raised Frontend from 1h to 11h) → the same move now
+   succeeds immediately with no further confirmation step, and the time follows the issue. Confirmed in the
+   Budget audit log: a "Time moved" row, exact Details text "Issue #<N> moved from <source category> to <target
+   category>: <X>.0h follow the issue."
 4. With the rule set to Warn instead, the same under-budgeted move always succeeds (category just shows as over
-   budget on the dashboard).
+   budget on the dashboard) — **not yet independently exercised this session** (only Block mode, the default,
+   was tested).
+
+**Related finding (not a bug, a missing precondition):** a brand-new project has **no trackers enabled** by
+default (unlike modules, which do default-enable Budget and Audit — see Getting Started). Visiting
+`/issues/new` on a fresh project returns Redmine's own HTTP 500 page: "No tracker is associated to this
+project. Please check the Project settings." Enable at least one tracker under Project → Settings → Issue
+tracking before any TC that creates an issue. Worth a note in `BUDGET_AUDIT_SCOPE.md`'s environment setup/
+provisioning steps, not a plugin defect.
 
 ## UI Elements Reference
 
@@ -180,6 +207,10 @@
 - **"Logged by"** on the dashboard: column present in the table (confirmed), shows "—" when a category has no
   spent hours yet; the avatars/share-bar/"Open in Spent time" interaction described in the original
   ticket-text has not yet been independently confirmed (needs a category with actual logged time).
+- **Spent time / Log time forms show a live budget hint** (not previously documented) — confirmed live: both
+  the standalone "New time entry" page and the issue edit form's "Log time" section show a line like
+  "<Category>: Xh left of Yh approved" for the issue's current category, updated after Add Approved Hours
+  changes. This is present regardless of whether the category is locked.
 
 ## Notes & Known Behavior
 

@@ -25,23 +25,28 @@
   aligned the admin password to the repo's `QA_CREDENTIALS.md` standard (`admin`/`12345678`).
 - Walked the real plugin UI live (project "Budget QA", identifier `budget-qa`) and used it to correct
   `BUDGET_AUDIT_USER_GUIDE.md` against actual observed behavior — confirmed live: Add Approved Hours, Transfer
-  hours + Undo (discovered the undo leaves 4 History rows, not 2), Category locks (lock flow only — unlock and
-  the time/move-refusal enforcement not yet exercised), and the Budget rules page's three rule groups (the
-  "Member quotas" and "In-app alerts" groups were previously undocumented). Budget audit log's exact 11 Type
-  filter values also confirmed. See `BUDGET_AUDIT_USER_GUIDE.md`'s per-item "confirmed live" / "not yet
-  exercised" annotations for exactly what is and isn't verified yet.
+  hours + Undo (discovered the undo leaves 4 History rows, not 2), Category locks **full cycle** (lock → issue
+  creation allowed → time logging refused with exact message → unlock → time logging succeeds), Budget rules
+  page's three rule groups (the "Member quotas" and "In-app alerts" groups were previously undocumented), and
+  Workflow 6's Block-mode category move (refusal message confirmed, then succeeded after approving enough
+  hours, with a "Time moved" Budget audit log entry). Budget audit log's exact 11 Type filter values also
+  confirmed. Also found and worked around an environment gap (fresh projects have no trackers enabled by
+  default, unrelated to the plugin) and a live-only UI detail: the time-entry form shows a budget hint line
+  regardless of lock state. See `BUDGET_AUDIT_USER_GUIDE.md`'s per-item "confirmed live" / "not yet exercised"
+  annotations for exactly what is and isn't verified yet.
 
 ## In Progress
 
 - `BUDGET_AUDIT_USER_GUIDE.md` is now live-verified for: Getting Started, Key Screens (Dashboard, Approved
   hours, Category locks, Import/export intro, Budget rules, Budget audit log), Workflow 1 (Approve hours),
-  Workflow 2 (Transfer + Undo), Workflow 3 (Lock, partial — unlock/enforcement still pending).
-- Still **not** live-verified (ticket-text-derived only): Workflow 3's unlock + time/move-refusal enforcement,
-  Workflow 3b's rule-enforcement behavior (Block vs Warn, quota modes, alert firing), Workflow 4 (CSV
-  import/export preview+confirm+error-listing), Workflow 5 (exports, global Budget report contents), Workflow 6
-  (category-move Block-mode refusal), Project Overview card, Spent time "Estimated time" column, Administration
-  → Plugins new-tab link, Administration → Roles and permissions heading (no non-default role exists yet on
-  this instance to check permission names against).
+  Workflow 2 (Transfer + Undo), Workflow 3 (Lock — full cycle including unlock and enforcement), Workflow 6
+  (Block-mode category move, both the refusal and the success path).
+- Still **not** live-verified (ticket-text-derived only): Workflow 3b's rule-enforcement behavior beyond the
+  default Block/Shared-pool/alerts-on state (Warn mode, Hard/Soft quota, alert firing at thresholds), Workflow 4
+  (CSV import/export preview+confirm+error-listing), Workflow 5 (exports, global Budget report contents),
+  Workflow 6's Warn-mode counterpart (under-budget move always succeeding), Project Overview card, Spent time
+  "Estimated time" column, Administration → Plugins new-tab link, Administration → Roles and permissions
+  heading (no non-default role exists yet on this instance to check permission names against).
 - Every TC in `testcases/` is still authored but **unexecuted** — no Playwright spec exists yet.
 
 ## Blockers

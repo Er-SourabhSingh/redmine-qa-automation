@@ -44,6 +44,9 @@ Redmine 6.0-bookworm (Docker image tag `6.0-bookworm`), confirmed running as of 
 - Plugin: `plugins/redmineflux_budget_and_audit/`, fresh clone, branch `development`, commit `d85a8eb`
 - Admin credentials: `admin` / `12345678` (aligned to `QA_CREDENTIALS.md`'s repo-wide convention)
 - REST API: enabled (Administration → Settings → API)
+- **Provisioning note:** a fresh project has Budget and Audit auto-enabled (module) but **no trackers enabled**
+  — enable at least Bug/Feature under Project → Settings → Issue tracking before any TC that creates an issue,
+  or `/issues/new` 500s with Redmine's own "No tracker is associated to this project" message (not a plugin bug).
 
 ## Test Cycle
 

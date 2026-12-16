@@ -41,7 +41,10 @@ Redmine 6.0-bookworm (Docker image tag `6.0-bookworm`), confirmed running as of 
 - Redmine: `http://localhost:3020` (container `budget-audit-redmine6-redmine-1`, custom image
   `budget-audit-redmine6-redmine-custom:latest`, built from a generic Redmine 6 + `build-essential` Dockerfile)
 - Postgres: `localhost:5450` (postgres:16-alpine, container `budget-audit-redmine6-db-1`)
-- Plugin: `plugins/redmineflux_budget_and_audit/`, fresh clone, branch `development`, commit `d85a8eb`
+- Plugin: `plugins/redmineflux_budget_and_audit/`, branch `development`, commit `2437c94` (pulled 2026-12-16,
+  up from the initial `d85a8eb`; pulled commits also included `76aeb94` "fix Projects list sort and lock the
+  time entry budget check" (RBA-034) and `2437c94` "cleanup from the code audit" (RBA-035) — container was
+  restarted after the pull and the lock-enforcement regression check (Workflow 3) was re-run and still passes)
 - Admin credentials: `admin` / `12345678` (aligned to `QA_CREDENTIALS.md`'s repo-wide convention)
 - REST API: enabled (Administration → Settings → API)
 - **Provisioning note:** a fresh project has Budget and Audit auto-enabled (module) but **no trackers enabled**

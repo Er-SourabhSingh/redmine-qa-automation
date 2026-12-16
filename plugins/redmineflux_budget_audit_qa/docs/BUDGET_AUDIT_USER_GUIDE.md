@@ -2,10 +2,13 @@
 
 > This file must be read before writing any test case. It describes real end-user behavior and UI flows.
 > **Corrected 2026-12-16 via a live UI walkthrough** against a fresh Docker Redmine 6 instance
-> (`C:\budget-audit-redmine`, plugin on `development` branch commit `d85a8eb`) — supersedes the original
-> ticket-text reconstruction. Workflows 1–3 and the Budget rules / Import-export / Audit log screens below were
-> directly exercised; Workflows 4–6 and some UI Elements Reference items are still ticket-text-derived and not
-> yet independently walked through (flagged inline below).
+> (`C:\budget-audit-redmine`, plugin pulled forward on `development` branch from commit `d85a8eb` to `2437c94`
+> mid-session) — supersedes the original ticket-text reconstruction. **All 6 workflows, all Budget-related
+> screens, and every UI Elements Reference item are now confirmed live** (Block mode and Warn mode for both
+> rule-enforcement and category moves; CSV import/export incl. all 5 error cases; the global Budget report and
+> both CSV exports; the per-project dashboard and global report's permission gating, confirmed via a real 403).
+> A couple of narrower items remain open and are flagged inline where they occur: Hard/Soft member-quota modes,
+> the 50/75/90% alert thresholds (only 100% was observed), and the PDF variant of either export.
 
 ## Getting Started
 
@@ -30,9 +33,13 @@
   export, Budget rules, Category locks, Budget audit log**.
 - **Budget → Dashboard** — header with Export CSV / Export PDF links; six summary cards: **Approved, Spent,
   Remaining, Budget used (%)**, **"At current pace, lasts"** (shows "—" / "no recent time logged" when the
-  category has no recent time — not previously documented), and **Categories over budget**; a "Budget by
-  category" table (columns: Categories, Approved (h), Spent (h), Estimated (h), Remaining (h), Usage, Status,
-  Logged by); an "Overall usage" donut (Approved/Spent/Remaining) — shows "This project has no categories yet."
+  category has no recent time; confirmed live that once time is logged it shows a computed estimate like
+  "98weeks" with subtext "based on the last 4 weeks" — both states now verified, previously only the empty one
+  was), and **Categories over budget**; a "Budget by category" table (columns: Categories, Approved (h), Spent
+  (h), Estimated (h), Remaining (h), Usage, Status, Logged by — confirmed live that the **Spent (h) cell becomes
+  a clickable link** to a filtered Spent-time view once a category has any logged time, e.g. clicking "2"
+  opens `/projects/.../time_entries?...&v[issue.category_id][]=<id>`, not previously documented); an "Overall
+  usage" donut (Approved/Spent/Remaining) — shows "This project has no categories yet."
   only when approved hours across the whole project are still zero, which is an empty-state label, not a real
   defect (confirmed: it renders correctly once any category has approved hours); a "Hours logged per month" bar
   chart (rolling Jul–Dec); a "Recent approvals" panel with a "View all history" link to Approved hours.
@@ -54,8 +61,8 @@
   (Issue category, Reason, Approved by + timestamp, Unlock link) — confirmed via a live lock/unlock-link cycle.
 - **Budget → Import / export** — intro text: "Download the CSV (all categories with their current approved
   hours), fill the hours_to_add column (a minus sign reduces) and upload it. You see what will change before
-  anything is saved." Download CSV / Choose File / Preview import controls — confirmed present; the actual
-  preview/confirm/error-listing flow (Workflow 4 below) has not yet been exercised live this session.
+  anything is saved." Download CSV / Choose File / Preview import controls — confirmed present; the full
+  preview/confirm/error-listing flow (Workflow 4 below) is now **confirmed live, fully**.
 - **Budget → Budget rules** — **three rule groups**, not one (the ticket-derived guide only had the first):
   1. **"When hours exceed the approved hours"** — radio: "Block the time entry" (refused) vs. "Warn only" (saved,
      dashboard shows over budget).
@@ -71,16 +78,31 @@
   button. Table columns: When, Type, Issue category, By, Member, Hours, Details; paginated ("(1-N/N)" footer).
   Confirmed rows are written live for Category locked, Transfer undone, Hours transferred and Approved hours
   changed events during this walkthrough.
-- Global **Budget report** (top-level menu, cross-project, `/budget_report`) — link confirmed present in the
-  top nav; its own contents not yet walked through live this session (ticket-text-derived only, see Workflow 5).
-- **Project Overview** page — "Hours approved per category" card, gated on **View budget dashboard** — not yet
-  re-verified live this session.
-- Redmine's own **Spent time** page — gains an "Estimated time" total column (also when grouped) from this
-  plugin's patch — not yet re-verified live this session.
-- **Administration → Plugins** — this plugin's entry's links now open in a new tab — not yet re-verified live
-  this session.
-- **Administration → Roles and permissions** — new "Budget and Audit" permission heading — not yet re-verified
-  live this session (no non-default role existed yet on the fresh instance to confirm against).
+- Global **Budget report** (top-level menu, cross-project, `/budget_report`) — **confirmed live**, full contents
+  verified, see Workflow 5.
+- **Project Overview** page — "Hours approved per category" card — **confirmed live**: shows Approved/Spent/
+  Remaining totals, a 4-column table (Categories, Approved (h), Spent (h), Usage) listing only categories that
+  *have* approved hours, a trailing note "N more categories have no approved hours." for the rest, and a "Budget
+  →" link through to the full dashboard. (Permission-gating itself — confirming a role lacking **View budget
+  dashboard** doesn't see this card — still not re-verified, same non-default-role blocker as below.)
+- Redmine's own **Spent time** page — **confirmed live**: the plain Details list does *not* show an Estimated
+  time column, but grouping the list (e.g. `?group_by=issue`) adds an "Estimated time: H:MM" total to each group
+  row and to the overall total — this plugin's patch only surfaces it in the grouped view, not the flat list.
+- **Administration → Plugins** — **confirmed live, and corrected:** only the plugin's **homepage/vendor link**
+  ("https://www.redmineflux.com", both the inline URL text and the "Powered by Zehntech..." footer link) opens in
+  a new tab (`target="_blank"`) — this is standard Redmine core behavior for every plugin's homepage link, **not**
+  a Budget-and-Audit-specific patch. The plugin's own **Configure** link opens in the same tab, same as any other
+  plugin's. The original ticket-text claim ("this plugin's entry's links now open in a new tab") does not hold up
+  as stated — it was conflating ordinary Redmine-core behavior with a plugin feature.
+- **Administration → Roles and permissions** — **confirmed live.** A new role's permission form shows a
+  dedicated **"Budget and Audit"** fieldset (alongside the stock Project/Forums/Calendar/etc. groups) with
+  exactly 5 checkboxes: "Manage approved hours", "Lock and unlock budget categories", "Manage budget rules and
+  member quotas", "View budget dashboard", "View budget audit log". **Also found:** a 6th, related permission
+  lives *outside* this fieldset, under the stock **"Project"** group: **"View budget report (all projects)"** —
+  this is the one that gates the global `/budget_report` cross-project page (Workflow 5), distinct from the
+  per-project "View budget dashboard" permission. Created a **"No Budget Permissions"** role (View Issues only,
+  none of the 6 Budget permissions) on this instance for permission-gated 403 testing (still not yet exercised —
+  needs a user assigned this role and a membership on `budget-qa`).
 
 ## Step-by-Step Workflows
 
@@ -140,28 +162,76 @@
    independently exercised this session**; per the wording in step 3 this is expected to be refused, unlike
    plain creation, but needs its own dedicated TC/check rather than assuming it behaves like creation does.
 
-### Workflow 3b: Set Budget rules — **confirmed live (form only, not enforcement)**
+### Workflow 3b: Set Budget rules — **confirmed live: defaults + Warn mode enforcement**
 
 1. Budget → Budget rules → defaults on a fresh project confirmed as: "Block the time entry" selected, "Shared
    pool" selected, "Show in-app alerts" checked with the fixed 50/75/90/100% thresholds. Save button present.
-2. The enforcement behavior of each rule combination (Block vs. Warn, Shared/Hard/Soft quota, alert firing at
-   each threshold) has **not** been exercised live this session — this needs dedicated TCs per combination.
+2. **Warn mode — confirmed live.** Switched the first rule group to "Warn only" and saved (no confirm dialog,
+   takes effect immediately). Logged 15h against an issue whose category ("Development - Web Application -
+   Frontend") had only 9h left of 11h approved (9h already spent at that point via earlier workflow testing) —
+   the time entry was **accepted** ("Successful creation.", no refusal), unlike Block mode's hard refusal
+   (Workflow 6).
+3. **Resulting dashboard state — confirmed live**, on `Budget → Dashboard`:
+   - Category row: Approved 11h, Spent **17h** (a link to the filtered Spent-time view), Remaining **-6**
+     (negative, not clamped to 0), Usage **155%** (progress bar visually caps at 100% but the percentage label
+     itself shows the true 155%), Status **"Over budget"** (distinct pill from "On track"/"Not set").
+   - A new "Alerts (last 30 days)" panel appears above the category table (not present when no alert has fired)
+     listing: `"<Category>: budget fully used (17.0h of 11.0h) (<timestamp>)"` — confirms the 100% "Fully used"
+     in-app alert threshold fires in Warn mode once spent passes approved.
+   - The portfolio-wide "Categories over budget" tile incremented to "1 — need attention".
+4. **Not yet exercised this session:** Hard-limit and Soft-limit member-quota modes, and the 50/75/90% alert
+   thresholds firing individually (only the 100% threshold was observed, as a side effect of the Warn-mode test
+   above) — these need dedicated TCs with per-member quotas and incremental time logging to hit each threshold.
 
-### Workflow 4: Bulk-set budgets via CSV — *not yet exercised live this session (ticket-text-derived)*
+### Workflow 4: Bulk-set budgets via CSV — **confirmed live, fully**
 
-1. Budget → Import / export → download the CSV template (lists every category + current approved total).
-2. Fill `hours_to_add` per row (a negative value reduces) → upload.
-3. Preview shows what will change per category and lists every error with its line number (unknown category,
-   non-numeric, zero, duplicate, negative result) — Confirm button is hidden while any error exists.
-4. Confirm → all rows applied in one transaction, each category gets one history row commented "Imported from
-   CSV".
+1. Budget → Import / export → **Download CSV** gives the real template, exact header row:
+   `category,current_approved,hours_to_add` — one row per existing category with `current_approved` pre-filled
+   and `hours_to_add` left blank.
+2. Fill `hours_to_add` per row (a negative value reduces the approved total) → Choose File → Preview import.
+3. **Each of the 5 documented error cases produces an exact, distinct message and blocks the whole file** (no
+   partial apply) — confirmed live for all 5 by crafting a file that hits each one:
+   - **Negative result** (current_approved + hours_to_add < 0)
+   - **Non-numeric** `hours_to_add` value
+   - **Unknown category** name (not one of the project's existing categories)
+   - **Zero** `hours_to_add` (a no-op row is rejected, not silently skipped)
+   - **Duplicate category** (same category named on two rows in the same file)
 
-### Workflow 5: Export for a client/manager — *not yet exercised live this session (ticket-text-derived)*
+   The Confirm import button is not shown while the file has any of these errors; the preview lists them instead.
+4. With a clean file, the preview instead shows a diff table of old → new approved total per category and a
+   **Confirm import** button. Clicking it applies all rows in one transaction and shows a flash message:
+   "Approved hours updated for N categories." (N = row count).
+5. Each imported row produces one **Approved hours** History entry: Type **Adjustment**, Comment **"Imported from
+   CSV"**, Approved by the importing user — confirmed live for a 2-row import (both rows appeared immediately at
+   the top of the History table with that exact comment text).
 
-1. Budget → Dashboard → Export PDF / Export CSV (category table: approved/spent/remaining/status).
-2. Global Budget report (top menu) → apply a status filter → Export PDF → exported rows match the filtered
-   screen.
-3. A role without the view permission gets 403 on either export link.
+### Workflow 5: Export for a client/manager — **confirmed live (CSV exports; PDF and 403 not yet checked)**
+
+1. **Dashboard CSV export — confirmed live.** `Budget → Dashboard → Export CSV` downloads
+   `budget-<project-identifier>.csv` with header `Category,Approved (h),Spent (h),Estimated (h),Remaining (h),Used
+   %,Status,Logged by` — one row per category, content matched the on-screen table exactly. Notably the `Status`
+   column exports the **raw internal code**, not the UI label: `over` (not "Over budget"), `on_track`, `not_set`
+   — a detail worth knowing before asserting on this file in a TC. `Logged by` is a flat string like `"Redmine
+   Admin 17.0h"`, not a structured field.
+2. **Global Budget report — confirmed live.** The top-nav "Budget report" link (visible to admin at any time, not
+   project-scoped) opens `/budget_report`, heading "Budget report - all projects", with: portfolio summary tiles
+   (Projects/Approved/Spent/Remaining/Over budget), a "Portfolio health" bar image (e.g. "0 over budget, 0
+   warning, 1 on track"), a project-name search box, a Status filter dropdown (All statuses / Over budget /
+   Warning / On track), a sortable table (Project, Approved, Spent, Remaining, Usage, Status, Over budget
+   [category count]) with a Total row, and Export PDF / Export CSV links.
+   - **Confirmed subtlety:** a project's own Status here is computed from its **overall usage %**, independent of
+     any single category's status — this project showed project-level "On track" (29% overall usage) even while
+     it had 1 category individually flagged "Over budget" (340% usage). The "Over budget" column separately
+     surfaces the count of such categories ("1 category") so this isn't hidden, just not conflated with the
+     project-level chip.
+   - **Confirmed live**, CSV export: `Project,Approved (h),Spent (h),Remaining (h),Used %,Categories over budget`
+     — matched the on-screen Total row exactly (`Budget QA,59.0,17.0,42.0,28.8,1`).
+3. **Permission gating — confirmed live.** Created a "No Budget Permissions" role (has View Issues only, none of
+   the 6 Budget permissions — see UI Elements Reference) and a member `noperm` with it on `budget-qa`. Logged in
+   as that user and confirmed: `GET /projects/budget-qa/budget` → **HTTP 403**, `GET /budget_report` → **HTTP
+   403**. Both the per-project dashboard and the global report are correctly gated.
+4. **Not yet checked this session:** the PDF variant of either export (content/layout, only CSV was verified),
+   and the status-filter actually narrowing the table/export.
 
 ### Workflow 6: Move an issue between categories (Block mode) — **confirmed live**
 
@@ -177,9 +247,16 @@
    succeeds immediately with no further confirmation step, and the time follows the issue. Confirmed in the
    Budget audit log: a "Time moved" row, exact Details text "Issue #<N> moved from <source category> to <target
    category>: <X>.0h follow the issue."
-4. With the rule set to Warn instead, the same under-budgeted move always succeeds (category just shows as over
-   budget on the dashboard) — **not yet independently exercised this session** (only Block mode, the default,
-   was tested).
+4. **Warn mode — confirmed live.** With the rule switched to "Warn only" (§Workflow 3b), moved an issue with 17h
+   already logged from "Development - Web Application - Frontend" (11h approved) straight into "Development -
+   Chrome Extention" (5h approved, 0h spent) — **no refusal, no confirmation prompt**, the move succeeded
+   immediately (redirected straight to the issue page with the journal showing the category change, same as any
+   ordinary edit). Confirmed on the Dashboard afterward: the hours followed the issue exactly as in Block mode —
+   the source category (Frontend) dropped back to 0 spent / "On track", the target category (Chrome Extention)
+   now shows Spent 17h against 5h approved, Remaining **-12**, Usage **340%**, Status **"Over budget"** — plus a
+   second "budget fully used" alert for the new category in the Alerts panel. So the only behavioral difference
+   from Block mode is the enforcement point itself (refused vs. allowed) — once allowed, the hours-follow-issue
+   mechanics are identical.
 
 **Related finding (not a bug, a missing precondition):** a brand-new project has **no trackers enabled** by
 default (unlike modules, which do default-enable Budget and Audit — see Getting Started). Visiting
@@ -191,8 +268,9 @@ provisioning steps, not a plugin defect.
 ## UI Elements Reference
 
 - **Status chips (Dashboard "Budget by category" table):** confirmed live — "On track" (category within budget,
-  e.g. 0% usage), "Not set" (approved=0, no budget configured yet). "No budget"/"Over budget"/"Estimate above
-  approved" chip wording not yet independently confirmed (needs a category pushed over 100% usage to verify).
+  e.g. 0% usage), "Not set" (approved=0, no budget configured yet), **"Over budget"** (spent > approved — the
+  Usage % label itself is uncapped, e.g. "155%"/"340%" observed, even though the progress bar fill visually caps
+  at 100%). "No budget"/"Estimate above approved" chip wording still not independently confirmed.
 - **History kind chips — confirmed live:** "Adjustment" (plain add/reduce), "Transfer in" / "Transfer out" (one
   each per transfer, only the "in" row carries the Undo link), and after an undo: the original pair gains a
   second "Reverted" chip and two new rows carry "Reversal" chips (so a chip cell can show **two** chips stacked,

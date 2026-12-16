@@ -1091,16 +1091,32 @@ consistent with it being append-only by design. **Lesson: when testing a view-on
 restricted actions directly by URL — a hidden button proves nothing about server-side enforcement by itself.**
 No bugs found; both entities correctly gated.
 
-## ⚠️ `UserPreference` (`rf_user_preferences`) — one of the Platform's "Ten consolidated shared entities" per `PLATFORM_REQUIREMENTS.md` — has no discoverable UI surface anywhere in the app (2026-12-14, unresolved)
+## ✅ RESOLVED (2026-12-16) — `UserPreference` (`rf_user_preferences`) has no UI because nothing consumes it yet; genuine unused groundwork, not a gap
 
-Searched for a nav link, a settings-page reference, and tried plausible candidates (e.g. the `per_page` query
-param) across a full session of otherwise-thorough exploratory testing on `redmine-platform-fresh-test` — the
-table stayed at 0 rows throughout. The only documentation found (`PLATFORM_PLUGIN_NORTH_STAR.md`'s entity
-table) describes its purpose only as "the platform's own screens," with no further elaboration anywhere else.
-**Not filed as a bug** — this needs either the user's input on where it's meant to surface, or a source-code
-read once available, before concluding whether it's a genuine gap or just a screen this environment doesn't
-expose. **Next session: ask the user, or grep the plugin's own source for `UserPreference`/`rf_user_preferences`
-references, before spending more exploratory-testing time hunting for its UI blind.**
+Followed this entry's own "next session" instruction: grepped the plugin's own source rather than continuing to
+hunt for its UI blind. Confirmed via `redmineflux_platform/app/services/redmineflux_platform/preference_service.rb`
+and `lib/redmineflux_platform/concerns/preferable.rb`:
+
+- `PreferenceService` (get/set/unset) and a `Preferable` controller concern are **fully built** — generic,
+  well-documented, project-scoped-with-global-fallback key/value storage for "per-user view state" (its own
+  example: `preference :zoom, scope: 'gantt.zoom', ...` in a `GanttController`).
+- `Preferable`'s own header comment states the intent directly: it exists so a consumer controller "never
+  mentions the storage key twice, which is how the **six existing bespoke preference tables** ended up with six
+  different conventions" — i.e. this is meant to eventually *replace* scattered per-plugin preference storage.
+- **Grepped every plugin on both the disposable `redmine-platform-fresh-test` stack (5 consumer plugins) and the
+  real-dump `redmine-docker-6-platform` stack (`redmineflux_crm`, `helpdesk`, `invoice`, `shift_management`,
+  `timesheet`, `workload`) for `PreferenceService`/`RedminefluxPlatform::UserPreference` — zero matches outside
+  `redmineflux_platform`'s own code.** Nothing calls it yet, on either environment. The `gantt.zoom` example in
+  the source is aspirational — `redmineflux_gantt` isn't one of the 6 consolidated consumer plugins in this
+  cycle's scope at all, so its own preference storage (if it has one) was never migrated to this service.
+
+**Conclusion: this is genuine unused groundwork, the same category as TC-PLT-024's Outbox dispatcher
+(`rf_outbox_events`, zero rows, no real call site) and TC-092's `rf_external_identities` — fully built
+infrastructure with no current caller, not a missing UI, not a QA gap, and not a bug.** No Features List row or
+Traceability Matrix entry exists for this specifically (it was only ever an informal exploratory observation),
+so none was added — nothing to track until a consumer plugin actually adopts it. Revisit only if/when a
+consumer plugin (most plausibly Gantt, if it's ever consolidated into this plugin set) starts calling
+`PreferenceService`.
 
 ## ⚠️ "New Holiday doesn't carry a calendar filter forward" was filed as `BUG-PLT-063`, then retracted the same session — Holiday Scheme and Holiday are genuinely separate forms by design, not a shared-context lapse (2026-12-14)
 

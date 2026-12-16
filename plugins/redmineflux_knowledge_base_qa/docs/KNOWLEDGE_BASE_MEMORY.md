@@ -31,25 +31,35 @@
 - Vendor KB source: https://www.redmineflux.com/knowledge-base/plugins/knowledge-base-plugin/
 - KB ingested 2026-09-15. Re-check the KB for revisions before each new cycle; the vendor revises these pages.
 
-## Legacy Migration (#125673) — rehearsed 2026-12-15
+## Legacy Migration (#125673) — rehearsed 2026-12-15, retested fixed 2026-12-16
 
+- **All 3 bugs below are now CONFIRMED FIXED** (dev build with fixes rkb-104/105/106, retested 2026-12-16).
+  Production ticket #125673 itself is Done/100%. Kept here as useful background on the import's mechanics.
 - The legacy-data import (`RedminefluxKnowledgebase::LegacyImport`) decides whether to run based on table/column
-  presence plus a `schema_migrations` marker (`20230228055942-redmineflux_knowledgebase`) — it does **not**
-  check that those tables' data actually belongs to this plugin. If an unrelated plugin happens to create
-  tables/columns with colliding names (`knowledgebases`, `spaces`, `version_controls`) while that stale marker
-  is still present, `detect` reports `importable?: true` with no warning — this is BUG-RKB-003 (High), not yet
-  fixed. Keep this in mind before ever running the real migration against a server with unknown prior plugin
-  history.
-- The migration's own post-run summary undercounts migrated file attachments (BUG-RKB-002) — don't trust the
-  "N file link(s) listed" count as a completeness check; verify by spot-checking actual attachment downloads
-  instead.
-- Script-tag sanitization strips the `<script>...</script>` wrapper itself but leaves the inner text content
-  behind verbatim (BUG-RKB-004) — the migration is safe from execution (no JS runs), but the literal source text
-  of what used to be inside the tag ends up visible in the migrated page body.
-- All 10 of #125673's acceptance criteria otherwise PASS: idempotent re-run, rollback, fresh-install/existing-
-  v7-install no-op, cross-plugin isolation (except the above `spaces`-table collision caveat), no stray emails,
-  no WordPress push attempted during migration. Verified on Redmine 6.0 (Postgres), 7.0, and MySQL.
-- Sandbox stacks used (now torn down, Docker-wise): `C:\knowledgebase_legacy_migration_125673` (main 10-point
-  pass), `C:\kb_migration_r7_test` (Redmine 7.0), `C:\kb_migration_mysql_test` (MySQL). Old-plugin source:
+  presence plus a `schema_migrations` marker (`20230228055942-redmineflux_knowledgebase`) **and now also**
+  (rkb-104 fix) samples the content of `knowledgebases`/`version_controls` to confirm it's genuine Editor.js
+  data (`foreign_content_table`/`editorjs_document_or_blank?`) — an unrelated plugin's same-named tables are
+  now correctly refused instead of silently imported (was BUG-RKB-003, High).
+- The migration's post-run summary now reports `"N file link(s) (X in content, Y in Files list)"` — counts file
+  links from both the in-content "attaches" blocks and the separate Files list (was BUG-RKB-002, undercounted to
+  `0 file link(s) listed`, fix rkb-106).
+- Script-tag sanitization (`rf_knowledgebase_content_sanitizer.rb`) now drops `script`/`style`/`template` tags
+  **together with their inner content** via a `DropCodeElements` module (was BUG-RKB-004: the tag was unwrapped
+  but its inner text survived as visible plain text, fix rkb-105).
+- All 10 of #125673's acceptance criteria PASS: idempotent re-run, rollback, fresh-install/existing-v7-install
+  no-op, cross-plugin isolation, no stray emails, no WordPress push, Redmine 7.0 + MySQL compatibility.
+- **Legacy plugin UI is flaky on this Redmine 6.0-bookworm build** — the old plugin's "Add Space"/"Add Page"
+  modal JS throws console errors and never toggles the modal's visibility (stuck at `visibility: hidden`,
+  `opacity: 0.4`). Worked around during the 2026-12-16 retest by seeding legacy rows directly via `rails runner`
+  against the legacy schema (`Spaces`/`Knowledgebase`/`VersionControl` models, matching the real migration
+  column set) instead of fighting the UI — faster and just as faithful, since those are plain `ActiveRecord::Base`
+  models with no validations. Worth remembering for any future retest on this plugin: don't burn time on the
+  legacy UI here, seed directly.
+- `docker exec ... rails runner` on this image needs `-e SECRET_KEY_BASE=<value>` passed explicitly (the
+  container's own `REDMINE_SECRET_KEY_BASE` env var is translated into Rails config by the entrypoint script,
+  which `docker exec` bypasses) — otherwise it fails with "Missing secret_key_base".
+- Sandbox used for the retest: `C:\knowledgebase_legacy_migration_125673` (rebuilt from scratch — Docker volumes
+  had been wiped during the prior session's cleanup). Old-plugin source:
   `C:\Users\dell\Downloads\redmineflux-knowledgebase-archive-master-old\redmineflux_knowledgebase`. New-plugin
-  source: `C:\Users\dell\Downloads\redmineflux-knowledgebase-master\redmineflux_knowledgebase`.
+  source used for the retest: `C:\Users\dell\Downloads\redmineflux-knowledgebase-master (1)\redmineflux_knowledgebase`
+  (the build Sheetal Sharma dropped 2026-12-16).

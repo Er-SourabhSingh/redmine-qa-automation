@@ -56,6 +56,15 @@ FROM rf_knowledgebase_versions;
 Rendered content of the affected block (from the accessibility snapshot of the live page):
 `Before script.alert('XSS-TEST-125673')After script.`
 
+## Retest
+
+- Date: 2026-12-16
+- Build retested: new plugin build provided by Sheetal Sharma (`redmineflux-knowledgebase-master (1).zip`, dropped 2026-12-16 14:21), `RELEASE_NOTES.md` cites fix **rkb-105 (#132835)**.
+- Method: full live rebuild of the sandbox — real legacy page seeded with a raw Editor.js block containing `<div>Before script.<script>alert('XSS-TEST-RETEST')</script>After script.</div>`, migrated for real via `rake redmine:plugins:migrate`.
+- Result: DB query on the migrated `rf_knowledgebase_versions` row shows `has_script_tag=false` AND `has_alert_call=false` (previously `has_alert_call=true`); the stored/rendered content now reads `<div>Before script.After script.</div>` — the script's inner text is now removed along with the tag, not left behind as visible text.
+- Also source-verified: `rf_knowledgebase_content_sanitizer.rb` adds `DROPPED_WITH_CONTENT = %w[script style template]` with a `DropCodeElements` module whose comment cites the exact root cause this bug reported ("a removed tag's children [would] stay behind as text").
+- **CONFIRMED FIXED.**
+
 ## Duplicate check
 
 - Duplicate found: No

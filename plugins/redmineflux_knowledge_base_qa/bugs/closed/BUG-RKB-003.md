@@ -48,6 +48,15 @@ message: nil
 
 - DB setup used for this check: `spaces` table recreated with columns `id, name, project_id, storage_quota_mb, owner_plugin` (owner_plugin = 'some_other_unrelated_plugin'); `knowledgebases` table recreated with columns `id, title, content, project_id, space_id, parent_id, serial, created_by, owner_plugin`; `version_controls` recreated with `id, page_id, content, updated_by, owner_plugin` — all populated with data clearly unrelated to Knowledge Base content, while the Redmine instance's `schema_migrations` still contained the `20230228055942-redmineflux_knowledgebase` row from the real legacy plugin's earlier (now-removed) installation.
 
+## Retest
+
+- Date: 2026-12-16
+- Build retested: new plugin build provided by Sheetal Sharma (`redmineflux-knowledgebase-master (1).zip`, dropped 2026-12-16 14:21), `RELEASE_NOTES.md` cites fix **rkb-104 (#132834)**.
+- Method: full live rebuild of the sandbox. After the real legacy data was imported and verified (BUG-RKB-002/004 retests), dropped the real `spaces`/`knowledgebases`/`version_controls` tables and recreated them as a decoy "unrelated plugin"'s tables (same names/columns, `owner_plugin='some_other_unrelated_plugin'`, content deliberately NOT Editor.js JSON), while the real `schema_migrations` marker `20230228055942-redmineflux_knowledgebase` (confirmed present via direct query) was still in place — exactly the original bug's precondition.
+- Result: `RedminefluxKnowledgebase::LegacyImport.detect` now returns `importable?: false`, with message: `"Tables named like the legacy Knowledge Base plugin exist, but knowledgebases.content is not the legacy plugin's Editor.js data — skipped, nothing was changed. If they are the legacy plugin's tables, run: ... CONFIRM_LEGACY=1"`. The importer now correctly refuses instead of the old `importable?: true, message: nil`.
+- Also source-verified: `legacy_import.rb` adds a new `foreign_content_table`/`editorjs_document_or_blank?` check (C5), with a code comment citing "rkb-104, #132834: a stale migration row alone is not proof."
+- **CONFIRMED FIXED.**
+
 ## Duplicate check
 
 - Duplicate found: No

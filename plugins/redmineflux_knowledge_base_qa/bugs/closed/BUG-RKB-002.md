@@ -44,6 +44,15 @@
 - Migration output: `-- kb-legacy-migration-test: 2 space(s), 1 folder(s), 3 page(s), 3 version(s), 1 image(s), 0 file link(s) listed, 1 issue link(s), 0 warning(s)`
 - The attachment `release-notes.txt` (118 Bytes) is confirmed present and downloadable at `/attachments/download/2/release-notes.txt` on the migrated page.
 
+## Retest
+
+- Date: 2026-12-16
+- Build retested: new plugin build provided by Sheetal Sharma (`redmineflux-knowledgebase-master (1).zip`, dropped 2026-12-16 14:21), `RELEASE_NOTES.md` cites fix **rkb-106 (#132833)**.
+- Method: full live rebuild of the sandbox (`C:\knowledgebase_legacy_migration_125673`) — fresh Docker stack, real legacy data seeded (space + page with paragraph/image/attaches blocks + version history, real Redmine attachments), new plugin swapped in, `rake redmine:plugins:migrate` run for real.
+- Result: migration log now reads `2 file link(s) (2 in content, 0 in Files list)` — the summary breaks down the count by location and correctly includes the "attaches" block's file link (previously `0 file link(s) listed`). Matches the fix description in `project_import.rb` (`@counts[:file_links]`/`@counts[:files]` now reported separately and summed).
+- Also source-verified: `project_import.rb` line ~558-559 cites "rkb-106" and "#132833" directly in a code comment next to the fixed counting logic.
+- **CONFIRMED FIXED.**
+
 ## Duplicate check
 
 - Duplicate found: No

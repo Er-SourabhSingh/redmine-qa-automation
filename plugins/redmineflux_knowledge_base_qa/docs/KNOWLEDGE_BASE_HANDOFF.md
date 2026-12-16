@@ -2,11 +2,44 @@
 
 ## Last Session
 
-- Date: 2026-12-15
-- Redmine Version: 6.0-bookworm / 7.0 / MySQL (3 isolated Docker sandboxes, see below)
-- Environment: Local Docker (Postgres for the main + MySQL sandboxes; dedicated MySQL sandbox separately)
+- Date: 2026-12-16
+- Redmine Version: 6.0-bookworm (local Docker sandbox, `C:\knowledgebase_legacy_migration_125673`)
+- Environment: Local Docker, Postgres
 
-## Completed This Session
+## Completed This Session (2026-12-16)
+
+- Sheetal Sharma (assignee on all 3 bugs) dropped a new plugin build (`redmineflux-knowledgebase-master (1).zip`)
+  into the main sandbox. `RELEASE_NOTES.md` confirmed fixes **rkb-104 (#132834)**, **rkb-105 (#132835)**, and
+  **rkb-106 (#132833)**.
+- Source-level confirmation first: all 3 fixes matched their exact reported root cause (`project_import.rb`'s
+  file-link counting split by location; `legacy_import.rb`'s new `foreign_content_table`/Editor.js-content
+  check; `rf_knowledgebase_content_sanitizer.rb`'s `DROPPED_WITH_CONTENT` dropping script/style/template with
+  their content).
+- Then a **full live rebuild and retest**: rebuilt the sandbox from scratch (Docker volumes had been wiped during
+  the prior cleanup), swapped in the old plugin, seeded real legacy data directly via `rails runner` against the
+  legacy schema (a space, a page with paragraph/image/attaches blocks and a raw-HTML `<script>` block, a version
+  row, 2 real Redmine attachments) after the legacy UI's "Add Space"/"Add Page" modals turned out to be broken on
+  this Redmine 6.0 build (JS errors prevented the modal's visibility toggle — a legacy-plugin/Redmine-6
+  compatibility issue, not something worth fixing for a one-off retest). Swapped in the new plugin, restarted the
+  container (`REDMINE_PLUGINS_MIGRATE=true` triggers the real migration), confirmed all 3 fixes live:
+  - **BUG-RKB-002**: migration log now reads `2 file link(s) (2 in content, 0 in Files list)` instead of
+    `0 file link(s) listed`.
+  - **BUG-RKB-003**: rebuilt the exact original precondition (decoy `spaces`/`knowledgebases`/`version_controls`
+    tables for an "unrelated plugin" + the real `schema_migrations` marker still present) — `LegacyImport.detect`
+    now correctly returns `importable?: false` with an honest refusal message, instead of `importable?: true`.
+  - **BUG-RKB-004**: migrated content now reads `<div>Before script.After script.</div>` — `has_alert_call=false`
+    (previously `true`), confirming the script's inner text is now removed along with the tag.
+  - All 3 **CONFIRMED FIXED**. Updated local bug files with Retest sections, moved `bugs/open/BUG-RKB-002/003/004.md`
+    to `bugs/closed/`, updated `bugs/_index.md`.
+- Per explicit user approval ("Haan dono... matlab teeno sync kar do"), synced all 3 production issues
+  In QA → Done/100% (#132833, #132834, #132835), each with a retest-confirmation note.
+- Per explicit user instruction ("ye feature agar proper tested he to done kr do"), and since all 10 of
+  #125673's acceptance criteria PASS and all 3 bugs it surfaced are now confirmed fixed, marked production
+  ticket **#125673 itself Done/100%** with a summary note.
+- Cleaned up the sandbox again after the retest (`docker compose down -v`), confirmed zero containers/volumes
+  remain for `kb-legacy-migration`.
+
+## Completed Previous Session (2026-12-15)
 
 - Full rehearsal of production ticket #125673 ("Knowledgebase: Automatically migrate old Knowledge Base data
   (v1.0.4) to the new plugin during upgrade") across 3 isolated sandboxes:
@@ -49,22 +82,24 @@
 
 ## Blockers
 
-- The 3 sandbox project folders remain on disk and need manual deletion (a Claude Code built-in safety check
-  blocked automated `rm -rf` on paths directly under `C:\`): `C:\knowledgebase_legacy_migration_125673`,
-  `C:\kb_migration_r7_test`, `C:\kb_migration_mysql_test`. Their Docker containers/volumes are already fully
-  cleaned up — only the on-disk folders themselves remain, safe to delete manually any time.
+- The 2 remaining sandbox project folders (Redmine 7.0/MySQL compat legs, never reused for the retest) still
+  need manual deletion — a Claude Code built-in safety check blocks automated `rm -rf` on paths directly under
+  `C:\`: `C:\kb_migration_r7_test`, `C:\kb_migration_mysql_test`. Their Docker containers/volumes are already
+  fully cleaned up — only the on-disk folders remain, safe to delete manually any time. (The main sandbox,
+  `C:\knowledgebase_legacy_migration_125673`, was reused for this session's retest and is fine to keep or
+  delete — its Docker resources are torn down.)
 
 ## Next Session Start Point
 
-- 3 open bugs from this session (BUG-RKB-002/003/004) need developer fixes and retest once addressed.
-- Otherwise, continue with the installation/configuration suite, then the permissions suite (it provisions the
-  roles the other suites assume), then the functional suites in file order — per the original plan.
+- BUG-RKB-001/002/003/004 are all closed; `bugs/open/` is empty for this plugin. Production ticket #125673
+  itself is also Done/100%.
+- Continue with the installation/configuration suite, then the permissions suite (it provisions the roles the
+  other suites assume), then the functional suites in file order — per the original plan (205 authored TCs,
+  none yet executed).
 
 ## Open Bugs Found
 
-- BUG-RKB-002 (Low, production #132833) — migration attachment-count under-report.
-- BUG-RKB-003 (High, production #132834) — legacy-data misdetection on table/column name collision.
-- BUG-RKB-004 (Low, production #132835) — `<script>` tag stripped but inner text survives.
+- None — all 4 bugs this plugin has found (BUG-RKB-001/002/003/004) are closed, production synced Done/100%.
 
 ## Run History
 
@@ -76,3 +111,4 @@
 | 2026-11-24 | 6.0-bookworm | Local Docker, Postgres (localhost:3015) | Claude | Retested production #119878 (toolbar dropdown fixes) — 6/7 AC PASS, AC#6 (toolbar sync) FAIL. Filed BUG-RKB-001, reopened #119878 on production. |
 | 2026-11-26 | 6.0-bookworm | Local Docker, Postgres (localhost:3015) | Claude | Final retest of #119878/BUG-RKB-001 after PR #12 (rkb-103) landed — all 7 of the developer's own retest steps PASS. 7/7 acceptance criteria now PASS. Closed BUG-RKB-001, production #119878 marked Done/100%. |
 | 2026-12-15 | 5.1→6.0 / 7.0 / MySQL (3 isolated sandboxes) | Local Docker | Claude | Rehearsed production #125673 (legacy v1.0.4 → new plugin migration-on-upgrade) end-to-end — all 10 acceptance criteria PASS overall; found 3 new bugs (BUG-RKB-002/003/004), all reported to production (#132833/#132834/#132835), linked to testcase #132831/Run #746. Sandboxes' Docker resources cleaned up. |
+| 2026-12-16 | 6.0-bookworm | Local Docker, Postgres (sandbox `C:\knowledgebase_legacy_migration_125673`, rebuilt) | Claude | Retested BUG-RKB-002/003/004 against the new plugin build (rkb-104/105/106) via a full live rebuild — real legacy data reseeded, new plugin migrated for real. All 3 CONFIRMED FIXED, closed, production synced Done/100% (#132833/#132834/#132835). Production ticket #125673 itself also marked Done/100% (10/10 AC PASS, all surfaced bugs fixed). |

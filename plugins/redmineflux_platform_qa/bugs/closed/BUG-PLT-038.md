@@ -76,6 +76,17 @@ Confirmed live: opening a Team's detail page on Platform no longer routes to a s
 
 Moving to **Closed**.
 
+## Follow-up verification (2026-12-16)
+
+The 2026-10-15 retest above confirmed the duplicate page was gone but did not actually exercise skill-assignment
+itself end-to-end. Closed that remaining gap today: on `CRUD Test Team` (team id 5), Platform's own Team page now
+has an inline **"Manage Skills"** button per member under its "Availability & skills" panel — no navigation away
+at all. Opened it for member Ann Silver, checked skill "test", set proficiency to "Expert" via the 5-point
+slider (Master/Expert/Advanced/Intermediate/Beginner), saved — confirmed via flash message and both the Members
+table's "Skills" column and the Availability & Skills table updating immediately, and confirmed persisted on
+reopening the modal. See `PLATFORM_ENTITY_CRUD_AND_FIELD_VALIDATION.md` TC-PLT-236's own follow-up note for full
+detail. No new defect — this is additional positive confirmation of the already-closed fix, not a reopening.
+
 ## Production report
 
 Reported to production as **#123284**, linked to Testcase #121706 ("Entity CRUD and Field Validation") inside Run #586 ("Redmineflux Platform QA - Feature #120043"), Suite #397, environment `Win + Chrome + Ver6`. Assigned to Prashant Chaurasia. Priority: Medium | Defect Severity: Medium-severity | Defect priority: Medium | Defect Type: Functional.

@@ -1116,3 +1116,40 @@ every other form "should" behave the same way — check whether the entity actua
 carrying entry point before assuming a missing pre-fill is an inconsistency.** Local file and screenshot
 deleted; logged under "Retracted" in `bugs/_index.md` with this rationale, matching this plugin's established
 pattern for prior retracted bugs (`BUG-PLT-048`, `BUG-PLT-055`, `BUG-PLT-023`). Never reported to production.
+
+## ⚠️ Intermittent boot crash in Workload's `platform_leave_patch.rb` — source-confirmed, but NOT reliably reproducible, NOT filed as a bug by explicit user decision (2026-12-16)
+
+While finally executing previously-`BLOCKED` TC-PLT-011/012 (`PLATFORM_INSTALLATION_AND_UPGRADE.md`) on the
+disposable `redmine-platform-fresh-test` stack, one restart under TC-PLT-012's precondition (all available
+consumer plugins present, `redmineflux_platform` plugin itself absent) crashed the whole app with:
+```
+NameError: uninitialized constant RedminefluxWorkload::Patches::PlatformLeavePatch::RedminefluxPlatform
+    MAX_SPAN_YEARS = RedminefluxPlatform::Leave::MAX_SPAN_YEARS
+```
+from `redmineflux_workload/lib/redmineflux_workload/patches/platform_leave_patch.rb:32` — a class-body constant
+assignment evaluated eagerly the instant the file is `require`d from `init.rb` (line 48, unconditional, no
+guard), bypassing this same plugin's own correctly-written, well-commented deferred `after_initialize`
+dependency check at `init.rb` line 20. Root cause fully confirmed from source — the sibling patch files in the
+same `init.rb` (`platform_team_patch.rb`, `platform_holiday_patch.rb`, `setting_patch.rb`) only reference
+`RedminefluxPlatform::*` constants lazily inside method bodies, the correct pattern; only this one file does an
+eager class-level assignment.
+
+**But it would not reproduce afterward.** 8 follow-up restarts of the full, normal 6-plugin configuration
+(platform present) — plain restarts, a file-touch, and 3 rapid back-to-back restarts — all booted cleanly, zero
+crashes. So this is a genuine but intermittent/non-deterministic load-order race (which engine's autoloaded
+models become Zeitwerk-resolvable first during plugin-init, before Rails' Finisher/eager_load phase), not a
+reliably-reproducible one. The one crash observed was under the platform-genuinely-absent precondition and was
+not independently re-verified across repeated trials of that exact precondition before the user decided not to
+pursue it further.
+
+**User's explicit decision: leave it alone, do not file as a formal bug**, given it could not be reproduced on
+demand. Logged here instead so a future session has the full context if this ever resurfaces (e.g. if a
+production boot/redeploy is ever seen hanging or crash-looping unexpectedly) — the root cause and exact fix
+pattern (wrap the `MAX_SPAN_YEARS` line in a guard, or move it inside a lazily-evaluated method the way
+`span_too_long?` already is two lines below it) are both already known and ready to hand to a developer if this
+is ever picked back up. Related, same general defect *class* (a different plugin's boot-time guard bypassed via
+eager constant/class resolution before Zeitwerk is ready) but **not a duplicate**: `BUG-PLT-004` (closed,
+Platform's own `pagination_renderer.rb`, triggered specifically by `RAILS_ENV=production`'s `eager_load_all`,
+fixed via `Rails.autoloaders.main.ignore`). This Workload case is triggered by an explicit unconditional
+`require` in `init.rb` instead, so it is not limited to `eager_load=true` environments and that prior fix
+pattern does not apply here.

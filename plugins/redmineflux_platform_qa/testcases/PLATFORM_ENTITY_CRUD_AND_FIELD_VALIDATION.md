@@ -471,6 +471,8 @@
 
 **Retest 2026-10-15 — PASS.** `/rf_teams/<id>` is now a pure read-only "Team Availability" view with no duplicate CRUD. See `BUG-PLT-038`'s Fix Verification section.
 
+**Follow-up verification 2026-12-16 — PASS, full flow confirmed.** The 2026-10-15 retest only confirmed the duplicate page was gone, not that skill-assignment itself actually works end-to-end — closing that remaining gap now: on `CRUD Test Team` (team id 5, `Team-Testing` no longer exists as a fixture), opened the "Availability & skills" panel directly on Platform's own Team page (`/redmineflux_platform/teams/5`) and clicked the inline **"Manage Skills"** button for member Ann Silver. A modal opened with a skill checkbox ("test") and a 5-point proficiency slider (Master/Expert/Advanced/Intermediate/Beginner). Checked the skill, set proficiency to "Expert", saved — flash message "Successfully updated skills for Ann Silver", both the Members table's "Skills" column and the Availability & Skills table updated to show "test" immediately. Reopened the modal to confirm persistence: checkbox stayed checked, proficiency slider still showed "Expert". Skill assignment is a genuine inline flow on Platform's own Team page now, not just an absence of a duplicate page.
+
 ---
 
 ### TC-PLT-237: Member table — column count and layout at normal desktop width

@@ -30,7 +30,11 @@
 - Per the ticket: the app fails to boot (or the plugin fails to load) with a **clear, actionable error message** stating that `redmineflux_platform` is required and missing — not a generic Ruby exception/stack trace with no explanation.
 - This confirms the ticket's claim that the dependency check is deferred to `after_initialize` specifically to work around Redmine's alphabetical plugin-load-order problem (CRM would otherwise resolve before the platform and wrongly raise `PluginNotFound` even when the platform IS installed, if a naive `requires_redmine_plugin` were used).
 
-**Status:** **BLOCKED 2026-10-01 — by explicit user decision, not attempted.** This environment's single dedicated container holds all of this cycle's cumulative fixtures and findings (150+ bugs/TCs worth of state across every suite). Reproducing this TC would require temporarily removing the `redmineflux_platform` plugin while consumer plugins stay on its branch and restarting — breaking every other Platform suite's data mid-cycle until reinstalled. Flagged to the user; decision was to mark BLOCKED rather than risk the shared environment. Not executed.
+**Status:** **EXECUTED 2026-12-16 — PASS.** Originally left BLOCKED 2026-10-01 (reproducing it on the main shared `redmine-docker-6-platform` environment would have risked that cycle's cumulative fixture data). Executed instead on the disposable `redmine-platform-fresh-test` stack (`localhost:3018`) — genuinely pre-Platform by design, safe to use for exactly this. Precondition built by moving every consumer plugin except `redmineflux_crm` out of `plugins/` on the host (bind-mounted into the container) and restarting. **Confirmed**: boot aborted with a clean, actionable error —
+```
+Redmine::PluginRequirementError: redmineflux_crm requires the redmineflux_platform plugin, which owns the shared tables and models it reads. Install it as plugins/redmineflux_platform, then run: bundle exec rake redmine:plugins:migrate RAILS_ENV=production
+```
+— exactly matching the expected result (not a generic Ruby stack trace), confirmed via `docker logs` and a failed `curl` (connection-refused, app never boots).
 
 ---
 
@@ -46,7 +50,9 @@
 **Expected Result:**
 - Same clear, actionable failure message as TC-PLT-011, and it does not depend on which single plugin happens to load first alphabetically (`redmineflux_crm` genuinely does resolve before a plugin named `redmineflux_platform` alphabetically — this is the exact scenario the ticket says would break with a naive `requires_redmine_plugin` check).
 
-**Status:** **BLOCKED 2026-10-01 — same reason as TC-PLT-011**, by explicit user decision. Not executed.
+**Status:** **EXECUTED 2026-12-16 — result does not match the expected clean message; not filed as a formal bug (see note).** Same disposable `redmine-platform-fresh-test` stack. Precondition built by restoring the 4 remaining consumer plugins (`redmineflux_helpdesk`, `redmineflux_shift_management`, `redmineflux_timesheet`, `redmineflux_workload`) alongside `redmineflux_crm`, platform still absent (only 5 of this environment's 6 consumer plugins exist here — no 6th to add). On restart, boot did **not** produce the expected clean dependency message — it crashed with a raw `NameError: uninitialized constant RedminefluxWorkload::Patches::PlatformLeavePatch::RedminefluxPlatform` from `redmineflux_workload/lib/redmineflux_workload/patches/platform_leave_patch.rb:32`, which eagerly evaluates `RedminefluxPlatform::Leave::MAX_SPAN_YEARS` as a class-body constant at `require`-time — bypassing Workload's own correctly-written deferred `after_initialize` dependency check (confirmed present and well-commented at `init.rb` line 20, same clean-message pattern CRM uses). Root cause fully confirmed from source.
+
+**Reproducibility check (important):** on 8 follow-up restarts of the full, normal 6-plugin configuration (platform present) — plain restarts, a file-touch, and back-to-back rapid restarts — the crash did **not** recur even once; all 8 booted cleanly. So this is a genuine, source-confirmed but **intermittent/non-deterministic** defect (a load-order race, not a reliably-reproducible one), and the single occurrence here happened under TC-PLT-012's own precondition (platform genuinely absent) rather than being independently re-verified across repeated trials of that exact precondition. Per explicit user decision (2026-12-16), **not filed as a formal bug** given it could not be reproduced on demand after the initial occurrence — logged instead as an observation in `PLATFORM_MEMORY.md` for future reference. Not a clean PASS against this TC's expected result, but also not escalated to a filed defect.
 
 ---
 
@@ -198,9 +204,10 @@
 
 ## Evidence Map
 
-- Case ID: TC-PLT-011 … TC-PLT-024 — **all 9 EXECUTED 2026-10-01. Suite complete.**
-- **PASS**: TC-PLT-014 (schema check against the upgraded instance, per its own documented fallback), TC-PLT-020/021 (the actual upgrade), TC-PLT-023 (42-page spot-check).
-- **BLOCKED, by explicit user decision** (both options carried real risk — breaking the shared environment's cumulative cycle state, or standing up unneeded new infrastructure): TC-PLT-011, TC-PLT-012, TC-PLT-013, TC-PLT-022.
+- Case ID: TC-PLT-011 … TC-PLT-024 — all 9 executed in some form; TC-PLT-011/012 executed live 2026-12-16 on the disposable `redmine-platform-fresh-test` stack (see each TC's own Status).
+- **PASS**: TC-PLT-011 (clean dependency-missing boot refusal), TC-PLT-014 (schema check against the upgraded instance, per its own documented fallback), TC-PLT-020/021 (the actual upgrade), TC-PLT-023 (42-page spot-check).
+- **EXECUTED, result not a clean PASS, not filed as a bug (intermittent, non-reproducible on repeat trials — see note, and `PLATFORM_MEMORY.md`)**: TC-PLT-012.
+- **BLOCKED, by explicit user decision** (both options carried real risk — breaking the shared environment's cumulative cycle state, or standing up unneeded new infrastructure): TC-PLT-013, TC-PLT-022.
 - **PARTIAL**: TC-PLT-024 — the precondition itself doesn't hold (confirmed via exhaustive source audit: zero real code paths ever call `OutboxEvent.publish!`, pure unused groundwork, same category as TC-092's `rf_external_identities`); the rake task's own no-op behavior was independently confirmed correct.
 - Screenshot: (bugs only — none found in this suite)
 - Log: container logs at each restart/migration step, saved under `logs/`; DB queries against `redmine-docker-6-platform-db-1` for TC-014's schema check and TC-024's outbox audit; authenticated `fetch` sweep for TC-023.

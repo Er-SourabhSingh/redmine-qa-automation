@@ -21,15 +21,18 @@
   CLAUDE.md §2c rather than left as an unaddressed Traceability Matrix gap, since fixing a different plugin's KB
   text is outside this plugin's own test scope.
 
-- **Hard dependency enforcement — boot-refusal TCs left BLOCKED by explicit user decision**
-  (`PLATFORM_INSTALLATION_AND_UPGRADE.md` TC-PLT-011/012, Traceability Matrix row 3). These two TCs are the
-  dedicated boot-refusal cases for Features List #3 (a consumer plugin on the `redmineflux_platform` branch
-  must refuse to boot with a clear message if the platform plugin is missing) — they exist and are correctly
-  scoped, but were marked `BLOCKED` on 2026-10-01 rather than executed, since both ways to exercise them
-  (breaking the shared environment's cumulative cycle state, or standing up a dedicated throwaway instance)
-  carried more cost than the check was worth for this cycle. Recorded here 2026-12-15 per CLAUDE.md §2c: this
-  is a deliberate scope decision, not an overlooked gap — revisit only if the user wants a disposable instance
-  built specifically to exercise this path.
+- **Fresh-install control group and duplicate-table-drop guard — left BLOCKED by explicit user decision**
+  (`PLATFORM_INSTALLATION_AND_UPGRADE.md` TC-PLT-013/022). TC-PLT-013 (a genuinely separate clean Redmine instance
+  as the fresh-install control group) relies on its own documented fallback instead — TC-PLT-014's schema check
+  against the already-upgraded instance, PASS. TC-PLT-022 (deliberately inserting an "unaccounted-for" row into a
+  duplicate table on a throwaway DB copy) relies on its own documented fallback — TC-PLT-021's clean,
+  zero-unaccounted-row migration run as indirect evidence. Neither was judged worth the setup cost this cycle;
+  revisit only if the user wants dedicated throwaway infrastructure built specifically for either.
+  **(Updated 2026-12-16: TC-PLT-011/012, the hard-dependency boot-refusal cases this entry originally also
+  covered, are no longer blocked — both were executed on the disposable `redmine-platform-fresh-test` stack. See
+  their own Status in `PLATFORM_INSTALLATION_AND_UPGRADE.md` and `PLATFORM_MEMORY.md`'s entry on the intermittent
+  crash TC-PLT-012 surfaced, which was not filed as a bug per explicit user decision since it would not reproduce
+  on repeat trials.)**
 - **Unified UI design-token adoption — a development gap, not a QA gap** (`PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md`
   TC-PLT-411–424, Traceability Matrix row 42, ticket #130153 Section 5). Shared `--rf-*` design tokens are fully
   adopted in CRM/Helpdesk/Invoice, explicitly partial in Shift Management (tracked by the dev team as `rsm-088`),

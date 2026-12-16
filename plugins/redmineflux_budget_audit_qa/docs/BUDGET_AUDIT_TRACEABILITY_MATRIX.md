@@ -4,14 +4,14 @@
 > row or a new TC is written — this file, not `BUDGET_AUDIT_FEATURES_LIST.md`'s own "Covered by TC" column, is
 > the source of truth for coverage gaps.
 >
-> All 150 TCs below are **authored, not yet executed** — the plugin has not been installed in this repo. Latest
-> Result is blank until a first execution pass (manual or, once requirements/features/user-guide are corrected
-> against the real UI, automated per CLAUDE.md §13) records one.
+> TC-BGA-001–010 have been executed via the automated suite (`automation/tests/BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts`,
+> 2026-12-16) — see row 2 and that run's results below. The remaining 140 TCs are **authored, not yet executed** —
+> Latest Result is blank until their own automated pass (per CLAUDE.md §13) records one.
 
 | # | Requirement / Feature | Source | Covered by TC(s) | Latest Result | Coverage Status |
 |---|------------------------|--------|-------------------|----------------|------------------|
 | 1 | Approved hours — add/reduce with comment, append-only history | RBA-012/022 tickets | TC-BGA-001–010, TC-BGA-139–150 | — | Covered |
-| 2 | Approved hours History — category filter, tooltip comments, pagination, XSS-safe | RBA-012 (`#132717`) | TC-BGA-001–010 | — | Covered |
+| 2 | Approved hours History — category filter, tooltip comments, pagination, XSS-safe | RBA-012 (`#132717`) | TC-BGA-001–010 | 9 Pass, 1 Blocked (2026-12-16) | Covered |
 | 3 | Transfer between categories (linked out/in pair) | RBA-022 (`#132727`) | TC-BGA-139–150 | — | Covered |
 | 4 | Undo a transfer (one-click reverse, once-only, refused if spent) | RBA-022 (`#132727`) | TC-BGA-139–150 | — | Covered |
 | 5 | CSV template download of all categories | RBA-023 (`#132728`) | TC-BGA-063–080 | — | Covered |

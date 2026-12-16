@@ -39,7 +39,7 @@
 
 ## In Progress
 
-- `BUDGET_AUDIT_USER_GUIDE.md` is now **live-verified in full**: Getting Started, every Key Screen, and all 6
+- `BUDGET_AUDIT_USER_GUIDE.md` is **live-verified in full**: Getting Started, every Key Screen, and all 6
   Workflows, including Workflow 3b's Warn-mode rule enforcement, the full CSV import/export flow (all 5 error
   cases + success path), Workflow 6's Warn-mode move counterpart, the global Budget report and both CSV exports
   with confirmed 403 permission-gating, the Project Overview card, Spent time's grouped-view "Estimated time"
@@ -51,24 +51,41 @@
 - Narrower items still open (not blocking, see inline notes in the User Guide): Hard-limit/Soft-limit member-quota
   modes, the 50/75/90% alert thresholds firing individually (only 100% was observed as a side effect), and the
   PDF variant of either export (only CSV content was verified).
-- Every TC in `testcases/` is still authored but **unexecuted** — no Playwright spec exists yet.
+- **Automation framework scaffolded** (`automation/`): `playwright.config.ts` with a `provision` → `auth` → `admin`
+  project chain, `tests/provision.setup.ts` (idempotently creates the "No Budget Permissions" role and a
+  `daisy.skye` membership — a `QA_CREDENTIALS.md` seed user, not an ad-hoc one), `tests/auth.setup.ts` (admin +
+  no-perm sessions), `tests/pages/BudgetAuditPage.ts` (page object for the Budget module's 6 screens).
+- **First suite executed**: `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` (TC-BGA-001–010) — 9 Pass, 1 Blocked
+  (TC-BGA-003, pagination — the History table's real page size is unconfirmed; `?per_page=` had no effect and no
+  suite has yet seeded enough rows to see real pagination controls). Two test bugs found and fixed during the
+  fix-loop (a display-name-vs-login selector mismatch in `provision.setup.ts`, and two assertions written against
+  the wrong fixture/empty-state shape) — no application bugs. See `reports/BGA-Functional-2026-12-16.md` for
+  full detail.
+- Remaining **11 suites (140 TCs) still unautomated**, alphabetically: BUDGET_BY_PERIOD, CATEGORY_LOCK,
+  CORE_VIEW_OVERRIDES, CSV_IMPORT_EXPORT_APPROVED_HOURS, ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV, OVERVIEW_CARD,
+  PERMISSIONS_UPGRADE, TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER. (`testcases/` holds 12 suite files total,
+  not 13 — correcting an inaccurate count from an earlier session.)
 
 ## Blockers
 
-- None. The Docker instance exists and is reachable (`http://localhost:3020`). A non-default role ("No Budget
-  Permissions", View Issues only) and a non-admin user (`noperm`/`Password123!`, member of `budget-qa` with that
-  role) were created this session specifically to unblock permission-boundary testing — already used once, to
-  confirm the 403s above, and reusable for the remaining permission-boundary TCs.
+- None. The Docker instance exists and is reachable (`http://localhost:3020`), and the automation framework is
+  wired up and passing end-to-end (`npx playwright test --project=admin` from `automation/`). The "No Budget
+  Permissions" role + `daisy.skye` membership needed for permission-boundary TCs is provisioned idempotently by
+  `provision.setup.ts` — no manual setup needed on a fresh environment.
 
 ## Next Session Start Point
 
-1. Scaffold `automation/tests/*.spec.ts` per suite and begin automation-first execution per `CLAUDE.md` §13,
-   starting with `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.md` (TC-BGA-001) and proceeding suite by suite — the User
-   Guide is now fully live-verified, so there is no remaining blocker to starting this.
-2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`.
-3. Perform the still-unchecked mandatory testing types (Security, Performance, Code Quality — `SCOPE.md`) once
-   functional/permission/negative coverage has a first pass.
-4. If a TC specifically needs Hard-limit/Soft-limit quota modes or the 50/75/90% alert thresholds individually,
+1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
+   `BUDGET_AUDIT_BUDGET_BY_PERIOD.md` (next suite alphabetically after Approved Hours History) — write the spec,
+   run it with `npx playwright test --project=admin --reporter=line` from `automation/`, triage any failures via
+   the fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the result.
+2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, and update/
+   append that day's `reports/BGA-<TestingType>-<date>.md`.
+3. Revisit TC-BGA-003 (Blocked) once a suite needs real History-table pagination data anyway — confirm the true
+   page size then, rather than guessing one now.
+4. Perform the still-unchecked mandatory testing types (Security, Performance, Code Quality — `SCOPE.md`) once
+   functional/permission/negative coverage has a first pass across all 13 suites.
+5. If a TC specifically needs Hard-limit/Soft-limit quota modes or the 50/75/90% alert thresholds individually,
    exercise those (still only ticket-text-derived, see the User Guide's Workflow 3b note) before relying on them.
 
 ## Open Bugs Found
@@ -88,3 +105,4 @@ negative TC, not yet confirmed as a defect (the actual submit behavior for a sam
 | 2026-12-16 | N/A | N/A | Claude (automated session) | Plugin scaffolded; 150 TCs authored across 13 suites from production tickets RBA-010–024. Zero execution — plugin not yet installed. |
 | 2026-12-16 (later same day) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`d85a8eb` | Claude (automated session) | Built Docker instance, did default config, walked real UI live (Add Approved Hours, Transfer+Undo, Category lock, Budget rules, Budget audit log) and corrected `BUDGET_AUDIT_USER_GUIDE.md` accordingly. No formal TC execution yet — this was a UI-walkthrough/doc-correction pass, not a Playwright run. |
 | 2026-12-16 (continued, 3rd pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development` pulled `d85a8eb`→`2437c94` mid-session | Claude (automated session) | Pulled 2 new commits into the plugin, restarted the container, re-ran the lock-enforcement regression (unaffected). Completed the live UI walkthrough: Category lock full cycle, Workflow 6 Block-mode move, full CSV import/export (all 5 errors + success), Workflow 3b Warn-mode rule enforcement, Workflow 6 Warn-mode move, global Budget report + both CSV exports, Project Overview card, Spent time grouped "Estimated time", Administration → Plugins (corrected a ticket-text error) and Roles and permissions heading. Created a non-default role + non-admin user and confirmed 403 on the dashboard and global report for it. `BUDGET_AUDIT_USER_GUIDE.md` is now fully live-verified; no formal TC execution yet. |
+| 2026-12-16 (continued, 4th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Scaffolded the Playwright automation framework (`playwright.config.ts` provision→auth→admin project chain, `provision.setup.ts`, `auth.setup.ts`, `pages/BudgetAuditPage.ts`). Wrote and ran `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` (TC-BGA-001–010): 9 Pass, 1 Blocked (TC-BGA-003, pagination page-size unconfirmed). Fixed 2 test bugs found via the fix-loop (display-name-vs-login selector, wrong empty-state assertion) — no application bugs. Replaced the manually-created ad-hoc `noperm` user with seed user `daisy.skye` per `QA_CREDENTIALS.md`'s Authentication Rules. See `reports/BGA-Functional-2026-12-16.md`. |

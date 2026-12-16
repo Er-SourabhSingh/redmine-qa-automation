@@ -20,7 +20,17 @@ function required(name: string): string {
 }
 
 export const baseURL = required('BASE_URL');
+export const projectIdentifier = required('PROJECT_IDENTIFIER');
 
 export function getAdminCredentials(): Credentials {
   return { username: required('ADMIN_USERNAME'), password: required('ADMIN_PASSWORD') };
+}
+
+/**
+ * Seed user (QA_CREDENTIALS.md "Seed Users" pool) provisioned with the
+ * "No Budget Permissions" role for permission-boundary TCs — never a new
+ * ad-hoc user, per QA_CREDENTIALS.md's Authentication Rules.
+ */
+export function getNoPermCredentials(): Credentials {
+  return { username: required('NOPERM_USERNAME'), password: required('NOPERM_PASSWORD') };
 }

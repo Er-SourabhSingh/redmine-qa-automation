@@ -1,0 +1,29 @@
+import { test as setup, expect } from '@playwright/test';
+import { baseURL, getAdminCredentials, getNoPermCredentials } from '../utilities/env';
+
+/**
+ * Logs in once per role and saves the session, referenced by `storageState`
+ * in playwright.config.ts's projects — see CLAUDE.md §13. Runs after
+ * provision.setup.ts (chained via `dependencies`), so the no-perm user is
+ * guaranteed to exist by the time this runs.
+ */
+
+async function login(page: import('@playwright/test').Page, username: string, password: string) {
+  await page.goto(`${baseURL}/login`);
+  await page.getByRole('textbox', { name: 'Login' }).fill(username);
+  await page.getByRole('textbox', { name: /Password/ }).fill(password);
+  await page.getByRole('button', { name: 'Login' }).click();
+  await expect(page.getByText('Logged in as')).toBeVisible();
+}
+
+setup('authenticate as admin', async ({ page }) => {
+  const admin = getAdminCredentials();
+  await login(page, admin.username, admin.password);
+  await page.context().storageState({ path: '.auth/admin.json' });
+});
+
+setup('authenticate as no-perm user', async ({ page }) => {
+  const noPerm = getNoPermCredentials();
+  await login(page, noPerm.username, noPerm.password);
+  await page.context().storageState({ path: '.auth/noperm.json' });
+});

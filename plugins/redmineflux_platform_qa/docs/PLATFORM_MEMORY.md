@@ -1169,3 +1169,29 @@ Platform's own `pagination_renderer.rb`, triggered specifically by `RAILS_ENV=pr
 fixed via `Rails.autoloaders.main.ignore`). This Workload case is triggered by an explicit unconditional
 `require` in `init.rb` instead, so it is not limited to `eager_load=true` environments and that prior fix
 pattern does not apply here.
+
+## ✅ TC-PLT-013/022 executed (2026-12-16) — both previously BLOCKED install/upgrade TCs now PASS
+
+Both were left BLOCKED since 2026-10-01 for lack of a genuinely clean/throwaway Redmine instance. Built one from
+scratch this session, a brand-new disposable Docker stack `redmine-tc013-fresh` (`localhost:3099`, fresh named
+volumes, all 7 plugins copied in from the real-dump stack's current source):
+
+- **TC-PLT-013** (clean 7-plugin fresh install): **PASS**. 136 core tables, 64 shared `rf_*` tables, all 8 old
+  duplicate tables confirmed absent via direct `pg_tables` query, zero `rake aborted!`/`Completed 500` events,
+  Administration → Plugins clean for all 7 plugins.
+- **TC-PLT-022** (duplicate-table-drop guard refusal): **PASS**. Reused the same stack post-TC-013. Manually
+  recreated the dropped `rf_audit_logs` table with one deliberately unaccounted-for row (`CREATE TABLE` + one
+  `INSERT` via direct `psql`), then re-invoked migration `021_drop_superseded_legacy_tables.rb`'s `up` directly
+  via `bundle exec rails runner` (the entrypoint's one-shot migrate had already advanced past this version).
+  Guard refused the drop and printed the exact expected message: `KEPT rf_audit_logs: 1 row(s) and no proof they
+  are all migrated. Check the data, then drop it by hand.` Cleaned up the test table afterward.
+
+**Useful technique for future throwaway-DB-copy TCs:** a fresh Docker stack isn't always needed just to test one
+migration's guard in isolation — if the migration is still present in `db/migrate/` and its `up` is idempotent
+enough to call directly, `require`/`load` the migration file and invoke `migration.migrate(:up)` via
+`bundle exec rails runner` inside any existing container. Needed `SECRET_KEY_BASE=$REDMINE_SECRET_KEY_BASE` as an
+explicit env var for `rails runner` specifically — the container's own `REDMINE_SECRET_KEY_BASE` var isn't picked
+up as Rails' `SECRET_KEY_BASE` automatically outside the normal boot path.
+
+`redmine-tc013-fresh` is being kept running for now in case further clean-instance testing is needed; tear down
+with `docker compose -p redmine-tc013-fresh down -v` when no longer needed (see `C:\redmine-tc013-fresh\`).

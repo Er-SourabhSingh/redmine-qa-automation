@@ -21,18 +21,16 @@
   CLAUDE.md §2c rather than left as an unaddressed Traceability Matrix gap, since fixing a different plugin's KB
   text is outside this plugin's own test scope.
 
-- **Fresh-install control group and duplicate-table-drop guard — left BLOCKED by explicit user decision**
-  (`PLATFORM_INSTALLATION_AND_UPGRADE.md` TC-PLT-013/022). TC-PLT-013 (a genuinely separate clean Redmine instance
-  as the fresh-install control group) relies on its own documented fallback instead — TC-PLT-014's schema check
-  against the already-upgraded instance, PASS. TC-PLT-022 (deliberately inserting an "unaccounted-for" row into a
-  duplicate table on a throwaway DB copy) relies on its own documented fallback — TC-PLT-021's clean,
-  zero-unaccounted-row migration run as indirect evidence. Neither was judged worth the setup cost this cycle;
-  revisit only if the user wants dedicated throwaway infrastructure built specifically for either.
-  **(Updated 2026-12-16: TC-PLT-011/012, the hard-dependency boot-refusal cases this entry originally also
-  covered, are no longer blocked — both were executed on the disposable `redmine-platform-fresh-test` stack. See
-  their own Status in `PLATFORM_INSTALLATION_AND_UPGRADE.md` and `PLATFORM_MEMORY.md`'s entry on the intermittent
-  crash TC-PLT-012 surfaced, which was not filed as a bug per explicit user decision since it would not reproduce
-  on repeat trials.)**
+- **(Resolved 2026-12-16 — removed) Fresh-install control group and duplicate-table-drop guard.** This entry
+  previously recorded TC-PLT-011/012/013/022 as BLOCKED by explicit user decision not to stand up dedicated
+  throwaway infrastructure. All four are now executed: TC-PLT-011/012 on the disposable `redmine-platform-fresh-test`
+  stack (2026-12-16), and TC-PLT-013/022 on a second new disposable stack built the same day, `redmine-tc013-fresh`
+  (`localhost:3099`) — a genuinely clean Redmine 6 instance with all 7 plugins, used both as TC-PLT-013's
+  clean-install control group and, after it, as TC-PLT-022's throwaway DB copy (manually inserting an
+  "unaccounted-for" row into a recreated duplicate table and re-running the drop migration directly). See each
+  TC's own Status in `PLATFORM_INSTALLATION_AND_UPGRADE.md` for full evidence, and `PLATFORM_MEMORY.md`'s entry on
+  the intermittent TC-PLT-012 crash (not filed as a bug per explicit user decision, since it would not reproduce
+  on repeat trials).
 - **Unified UI design-token adoption — a development gap, not a QA gap** (`PLATFORM_SHARED_RULES_AND_UI_UNIFICATION.md`
   TC-PLT-411–424, Traceability Matrix row 42, ticket #130153 Section 5). Shared `--rf-*` design tokens are fully
   adopted in CRM/Helpdesk/Invoice, explicitly partial in Shift Management (tracked by the dev team as `rsm-088`),

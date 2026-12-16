@@ -73,7 +73,12 @@ Redmine::PluginRequirementError: redmineflux_crm requires the redmineflux_platfo
 **Expected Result:**
 - All 7 plugins load without error, migrations run cleanly, no duplicate-table-creation attempts from any consumer plugin (per requirements: 33 duplicate migrations were removed from consumer plugins — the platform's 31 migrations are the only ones creating shared tables).
 
-**Status:** **BLOCKED 2026-10-01 — no second clean Redmine instance exists for this plugin, by explicit user decision not to stand one up this cycle.** Per this TC's own documented fallback, relying on TC-PLT-014's schema comparison against the already-upgraded instance instead (see below — PASS). Not executed as its own clean-install scenario.
+**Status:** **EXECUTED 2026-12-16 — PASS.** Originally left BLOCKED 2026-10-01 ("no second clean Redmine instance exists for this plugin"). A genuinely clean, brand-new disposable stack was built specifically to satisfy this TC's own precondition: new project `redmine-tc013-fresh` (`localhost:3099`), fresh named volumes (DB/Redis/files/bundle cache), zero prior data. All 7 plugin folders (`redmineflux_crm`, `redmineflux_helpdesk`, `redmineflux_invoice`, `redmineflux_platform`, `redmineflux_shift_management`, `redmineflux_timesheet`, `redmineflux_workload`) copied in fresh from the real-dump stack's current source (already on the `redmineflux_platform`/equivalent branch). Ran the standard entrypoint migration (`REDMINE_PLUGINS_MIGRATE=true` auto-`rake db:migrate`) against the empty DB.
+  - Confirmed via direct `psql`: 136 core Redmine tables created, 64 shared `rf_*`/plugin tables present (`rf_organizations`, `rf_teams`, `rf_team_memberships`, `rf_holidays`, `rf_holiday_schemes`, `rf_leaves`, `rf_leave_types`, `rf_audit_events`, `rf_user_preferences`, `rf_skills`, `rf_departments`, plus each plugin's own CRM/Helpdesk/Invoice/Shift/Workload tables).
+  - Confirmed via direct `pg_tables` query: all 8 named old duplicate tables (`rf_crm_companies`, `rf_helpdesk_holidays`, `rf_holidays_management`, `rf_holiday_schemas`, `rf_audit_logs`, `rf_leave_applications`, `timesheet_audit_logs`, `customers`) — **0 rows returned, none exist**. No duplicate-table-creation attempt from any consumer plugin.
+  - Zero `rake aborted!` events and zero `Completed 500`s across the container's entire log history from first boot through final migration.
+  - Confirmed via authenticated Playwright session (`admin`, forced first-login password change): Administration → Plugins lists all 7 plugins registered, loaded, no error banners, each showing version `0.0.0-dev`. Main navigation independently shows all 7 plugin links (CRM, Helpdesk Command Center, Invoices, Platform, Shift Management, Timesheet, Workload).
+  - **This directly executes the TC as its own clean-install scenario** (not just the TC-PLT-014 fallback) — every item in the Expected Result is now independently verified on a genuinely clean instance.
 
 ---
 
@@ -163,7 +168,13 @@ Redmine::PluginRequirementError: redmineflux_crm requires the redmineflux_platfo
 - The migration refuses to drop the table and surfaces a clear error identifying the unaccounted-for row(s), rather than silently dropping data or crashing uninformatively.
 - **BLOCKED note:** if a throwaway DB copy isn't practical this cycle, mark BLOCKED and rely on the clean TC-PLT-021 run as indirect evidence the guard works correctly in the common case (zero unaccounted rows).
 
-**Status:** **EXECUTED 2026-10-01 — BLOCKED, per the TC's own documented fallback.** No throwaway DB copy is available this cycle (this environment's single dedicated container holds all of this cycle's cumulative fixtures and findings — cloning it purely to deliberately corrupt a copy wasn't judged worth the setup cost for one TC). Relying on TC-PLT-021's clean, zero-unaccounted-row migration run as indirect evidence the guard behaves correctly in the common case, exactly as this TC's own note anticipates. No bug — this is the TC's own designed fallback outcome, not a test failure.
+**Status:** **EXECUTED 2026-12-16 — PASS.** Originally left BLOCKED 2026-10-01 ("no throwaway DB copy is available this cycle"). Reused the now-available `redmine-tc013-fresh` disposable stack (built for TC-PLT-013, same session) as the throwaway copy this TC's own steps call for, instead of risking the shared main environment.
+  - Migration `021_drop_superseded_legacy_tables.rb` had already run cleanly on this stack (all named duplicate tables were empty, dropped outright — see TC-PLT-013).
+  - Manually recreated one dropped duplicate table, `rf_audit_logs`, via direct `psql` (`CREATE TABLE` + one `INSERT`), simulating a genuinely "unaccounted-for" row: a row with no corresponding merged-row proof, inserted after the merge migration had already run for that entity.
+  - Re-invoked the migration's `up` directly via `bundle exec rails runner` (loading the migration class and calling `migration.migrate(:up)`), since the entrypoint's one-shot `db:migrate` had already advanced past this version.
+  - **Observed exactly the expected guard behavior**: the migration did NOT drop the table, and printed a clear, specific message naming the reason — `KEPT rf_audit_logs: 1 row(s) and no proof they are all migrated. Check the data, then drop it by hand.` No silent data loss, no uninformative crash.
+  - Cleaned up: dropped the manually-created `rf_audit_logs` table afterward so the throwaway stack's schema is back to its post-TC-PLT-013 clean state.
+  - **This directly executes the TC's primary scenario** (not just the documented fallback) — the guard's refusal-with-clear-message behavior is now independently confirmed, not only inferred from TC-PLT-021's zero-unaccounted-row common case.
 
 ---
 
@@ -204,10 +215,9 @@ Redmine::PluginRequirementError: redmineflux_crm requires the redmineflux_platfo
 
 ## Evidence Map
 
-- Case ID: TC-PLT-011 … TC-PLT-024 — all 9 executed in some form; TC-PLT-011/012 executed live 2026-12-16 on the disposable `redmine-platform-fresh-test` stack (see each TC's own Status).
-- **PASS**: TC-PLT-011 (clean dependency-missing boot refusal), TC-PLT-014 (schema check against the upgraded instance, per its own documented fallback), TC-PLT-020/021 (the actual upgrade), TC-PLT-023 (42-page spot-check).
+- Case ID: TC-PLT-011 … TC-PLT-024 — all 9 executed in some form; TC-PLT-011/012 executed live 2026-12-16 on the disposable `redmine-platform-fresh-test` stack; TC-PLT-013/022 executed live 2026-12-16 on a new disposable stack, `redmine-tc013-fresh` (`localhost:3099`), built specifically to satisfy their clean-instance/throwaway-DB preconditions (see each TC's own Status).
+- **PASS**: TC-PLT-011 (clean dependency-missing boot refusal), TC-PLT-013 (clean 7-plugin fresh install, directly executed), TC-PLT-014 (schema check against the upgraded instance, per its own documented fallback), TC-PLT-020/021 (the actual upgrade), TC-PLT-022 (duplicate-table-drop guard refusal, directly executed), TC-PLT-023 (42-page spot-check).
 - **EXECUTED, result not a clean PASS, not filed as a bug (intermittent, non-reproducible on repeat trials — see note, and `PLATFORM_MEMORY.md`)**: TC-PLT-012.
-- **BLOCKED, by explicit user decision** (both options carried real risk — breaking the shared environment's cumulative cycle state, or standing up unneeded new infrastructure): TC-PLT-013, TC-PLT-022.
 - **PARTIAL**: TC-PLT-024 — the precondition itself doesn't hold (confirmed via exhaustive source audit: zero real code paths ever call `OutboxEvent.publish!`, pure unused groundwork, same category as TC-092's `rf_external_identities`); the rake task's own no-op behavior was independently confirmed correct.
 - Screenshot: (bugs only — none found in this suite)
 - Log: container logs at each restart/migration step, saved under `logs/`; DB queries against `redmine-docker-6-platform-db-1` for TC-014's schema check and TC-024's outbox audit; authenticated `fetch` sweep for TC-023.

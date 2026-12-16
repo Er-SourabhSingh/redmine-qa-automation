@@ -3,8 +3,9 @@
 ## Last Session
 
 - Date: 2026-12-16
-- Redmine Version: N/A — plugin not yet installed anywhere in this repo
-- Environment: N/A
+- Redmine Version: Redmine 6.0-bookworm (Docker, `budget-audit-redmine6-redmine-custom:latest`)
+- Environment: `C:\budget-audit-redmine` — local Docker Compose (Redmine on `localhost:3020`, Postgres 16-alpine
+  on `localhost:5450`), plugin cloned fresh on `development` branch, commit `d85a8eb`
 
 ## Completed This Session
 
@@ -17,34 +18,61 @@
 - Authored all 13 test-case suite files (`testcases/BUDGET_AUDIT_*.md`), 150 test cases total
   (TC-BGA-001–150), covering positive, negative, permission-boundary and edge-case scenarios for every
   acceptance criterion in the 13 tickets. Verified the TC-ID sequence has zero duplicates and zero gaps.
+- Built a fresh Docker Redmine 6 instance at `C:\budget-audit-redmine` specifically for this plugin (separate
+  from the older, `master`-branch checkout at `C:\crux-redmine`), confirmed healthy, migrations applied
+  cleanly (locks/transfer-group/period/module-auto-enable schema all present).
+- Performed default Redmine configuration: corrected Host name to `localhost:3020`, enabled the REST API,
+  aligned the admin password to the repo's `QA_CREDENTIALS.md` standard (`admin`/`12345678`).
+- Walked the real plugin UI live (project "Budget QA", identifier `budget-qa`) and used it to correct
+  `BUDGET_AUDIT_USER_GUIDE.md` against actual observed behavior — confirmed live: Add Approved Hours, Transfer
+  hours + Undo (discovered the undo leaves 4 History rows, not 2), Category locks (lock flow only — unlock and
+  the time/move-refusal enforcement not yet exercised), and the Budget rules page's three rule groups (the
+  "Member quotas" and "In-app alerts" groups were previously undocumented). Budget audit log's exact 11 Type
+  filter values also confirmed. See `BUDGET_AUDIT_USER_GUIDE.md`'s per-item "confirmed live" / "not yet
+  exercised" annotations for exactly what is and isn't verified yet.
 
 ## In Progress
 
-- Plugin not yet installed/provisioned on any Redmine instance in this repo — every TC above is authored but
-  **unexecuted**. First real session on this plugin must install it, correct REQUIREMENTS/USER_GUIDE against
-  the real UI (menu names, exact permission identifiers, exact page paths were reconstructed from ticket text,
-  not observed), and then execute the suites.
+- `BUDGET_AUDIT_USER_GUIDE.md` is now live-verified for: Getting Started, Key Screens (Dashboard, Approved
+  hours, Category locks, Import/export intro, Budget rules, Budget audit log), Workflow 1 (Approve hours),
+  Workflow 2 (Transfer + Undo), Workflow 3 (Lock, partial — unlock/enforcement still pending).
+- Still **not** live-verified (ticket-text-derived only): Workflow 3's unlock + time/move-refusal enforcement,
+  Workflow 3b's rule-enforcement behavior (Block vs Warn, quota modes, alert firing), Workflow 4 (CSV
+  import/export preview+confirm+error-listing), Workflow 5 (exports, global Budget report contents), Workflow 6
+  (category-move Block-mode refusal), Project Overview card, Spent time "Estimated time" column, Administration
+  → Plugins new-tab link, Administration → Roles and permissions heading (no non-default role exists yet on
+  this instance to check permission names against).
+- Every TC in `testcases/` is still authored but **unexecuted** — no Playwright spec exists yet.
 
 ## Blockers
 
-- No local/Forge Redmine instance with this plugin installed exists yet — needed before any TC can move past
-  "authored" to a recorded PASS/FAIL/BLOCKED result.
+- None currently — the Docker instance exists and is reachable (`http://localhost:3020`). Remaining blocker for
+  full TC execution: a role with Budget and Audit permissions and at least one non-admin user/membership must
+  be provisioned before permission-boundary TCs (and the Roles-and-permissions heading check) can be run.
 
 ## Next Session Start Point
 
-1. Provision/clone the `redmineflux_budget_and_audit` plugin (branch `development`, latest commit `91e50fd`/
-   `71968f3` per the tickets) onto a Redmine 6.x instance.
-2. Walk the real UI against `BUDGET_AUDIT_USER_GUIDE.md` and correct any menu/path/permission-name mismatches
-   found (flag corrections, don't silently rewrite history).
-3. Scaffold `automation/tests/*.spec.ts` per suite and begin automation-first execution per `CLAUDE.md` §13,
+1. Finish the live UI walkthrough's open items (listed under "In Progress" above): unlock a category and
+   confirm the time/move-refusal enforcement message on a locked category; exercise Budget rules' Block vs
+   Warn and quota/alert behavior; walk Import/export's preview+confirm+error flow; walk the global Budget
+   report and PDF/CSV exports; test a category-move in Block mode. Fold findings into `BUDGET_AUDIT_USER_GUIDE.md`.
+2. Create at least one non-admin role with the Budget and Audit permission set (Administration → Roles and
+   permissions → Budget and Audit heading) and a project membership, to unblock permission-boundary TCs.
+3. Update `BUDGET_AUDIT_SCOPE.md`'s Environment field (currently says "Not yet provisioned") to point at
+   `C:\budget-audit-redmine` / `localhost:3020`.
+4. Scaffold `automation/tests/*.spec.ts` per suite and begin automation-first execution per `CLAUDE.md` §13,
    starting with `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.md` (TC-BGA-001) and proceeding suite by suite.
-4. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`.
-5. Perform the still-unchecked mandatory testing types (Security, Performance, Code Quality — `SCOPE.md`) once
+5. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`.
+6. Perform the still-unchecked mandatory testing types (Security, Performance, Code Quality — `SCOPE.md`) once
    functional/permission/negative coverage has a first pass.
 
 ## Open Bugs Found
 
-None yet — no execution has happened.
+None yet — no formal TC execution has happened. Two observations from the walkthrough that are **not** bugs
+(documented to prevent future false-positive filing): the Dashboard's "Overall usage" panel showing "This
+project has no categories yet." is a correct empty-state label when total approved hours is 0h, not a logic
+error; and Transfer hours' "To category" dropdown not excluding the "From category" is a UX nit worth a
+negative TC, not yet confirmed as a defect (the actual submit behavior for a same-category transfer is untested).
 
 ## Run History
 
@@ -53,3 +81,4 @@ None yet — no execution has happened.
 | Date | Redmine Version | Environment | Tested By | Summary |
 |------|-----------------|-------------|-----------|---------|
 | 2026-12-16 | N/A | N/A | Claude (automated session) | Plugin scaffolded; 150 TCs authored across 13 suites from production tickets RBA-010–024. Zero execution — plugin not yet installed. |
+| 2026-12-16 (later same day) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`d85a8eb` | Claude (automated session) | Built Docker instance, did default config, walked real UI live (Add Approved Hours, Transfer+Undo, Category lock, Budget rules, Budget audit log) and corrected `BUDGET_AUDIT_USER_GUIDE.md` accordingly. No formal TC execution yet — this was a UI-walkthrough/doc-correction pass, not a Playwright run. |

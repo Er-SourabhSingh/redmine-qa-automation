@@ -33,13 +33,17 @@ remain unchecked, per `SENIOR_QA_STANDARDS.md` §28–30.
 
 ## Redmine Version
 
-Target: Redmine 6.x (plugin's stated target per RBA-017's dev note). Record the exact version at first
-execution.
+Redmine 6.0-bookworm (Docker image tag `6.0-bookworm`), confirmed running as of 2026-12-16.
 
 ## Environment
 
-Not yet provisioned — this plugin has no local/Forge instance in this repo yet. Record base URL, DB engine and
-container name here once set up (see `QA_CREDENTIALS.md` for the convention other plugins follow).
+`C:\budget-audit-redmine` — local Docker Compose stack, project name `budget-audit-redmine6`:
+- Redmine: `http://localhost:3020` (container `budget-audit-redmine6-redmine-1`, custom image
+  `budget-audit-redmine6-redmine-custom:latest`, built from a generic Redmine 6 + `build-essential` Dockerfile)
+- Postgres: `localhost:5450` (postgres:16-alpine, container `budget-audit-redmine6-db-1`)
+- Plugin: `plugins/redmineflux_budget_and_audit/`, fresh clone, branch `development`, commit `d85a8eb`
+- Admin credentials: `admin` / `12345678` (aligned to `QA_CREDENTIALS.md`'s repo-wide convention)
+- REST API: enabled (Administration → Settings → API)
 
 ## Test Cycle
 

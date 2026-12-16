@@ -2,6 +2,7 @@
 
 - Bug ID: BUG-RKB-004
 - Production Redmine Issue ID: #132835
+- Assignee (production): Sheetal Sharma
 - Title: Legacy raw-HTML `<script>` tag is stripped during migration but its inner text content is not removed
 - Redmine version: 6.0-bookworm (local Docker instance)
 - Plugin name: redmineflux_knowledgebase

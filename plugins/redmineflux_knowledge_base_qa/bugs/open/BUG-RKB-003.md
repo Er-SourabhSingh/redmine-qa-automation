@@ -2,6 +2,7 @@
 
 - Bug ID: BUG-RKB-003
 - Production Redmine Issue ID: #132834
+- Assignee (production): Sheetal Sharma
 - Title: Legacy KB import can misidentify an unrelated plugin's tables as legacy Knowledge Base data when table/column names collide and a stale migration marker exists
 - Redmine version: 6.0-bookworm (local Docker instance)
 - Plugin name: redmineflux_knowledgebase

@@ -2,6 +2,7 @@
 
 - Bug ID: BUG-RKB-002
 - Production Redmine Issue ID: #132833
+- Assignee (production): Sheetal Sharma
 - Title: Legacy KB migration summary under-counts file attachments ("0 file link(s) listed" even when a file genuinely migrated and is downloadable)
 - Redmine version: 6.0-bookworm (local Docker instance)
 - Plugin name: redmineflux_knowledgebase

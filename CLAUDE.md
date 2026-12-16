@@ -446,6 +446,7 @@ Format: `BUG-<PLUGIN-CODE>-<NUMBER>`
 | redmineflux_fluxshot | FSX |
 | redmineflux_shift_management | SFM |
 | redmineflux_platform | PLT |
+| redmineflux_budget_audit | BGA |
 
 Examples: `BUG-TCM-001`, `BUG-GNT-001`
 

@@ -5,8 +5,11 @@
 > category's normal budget. Dashboard has a Period filter; history shows a period chip. Per the "Ready for QA"
 > journal, v1 ships **month-only** periods (the ticket's own open question of version-vs-date resolved to date/
 > month); alerts, quotas, transfers and undo stay on the normal (non-period) budget.
-> **Status: authored 2026-12-16. Not yet executed — plugin not yet installed in this repo; written from the
-> ticket text ahead of first execution.**
+> **Status: authored 2026-12-16, executed 2026-12-16 via `automation/tests/BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts`
+> — 21/26 Pass, 5 deliberately deferred (TC-BGA-013/014/021/023/024 — need time-entry fixtures or alert-threshold
+> interaction not yet built; TC-BGA-023 additionally has no UI path, Period is a closed dropdown). See
+> `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` for the per-TC result and
+> full detail.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit

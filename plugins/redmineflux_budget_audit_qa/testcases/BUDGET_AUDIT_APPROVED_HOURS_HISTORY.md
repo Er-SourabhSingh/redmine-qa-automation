@@ -2,9 +2,9 @@
 
 > Source: production ticket RBA-012 (`#132717`) — category filter, shortened comments with tooltip, consistent
 > look with the dashboard, moved under the new Budget sidebar.
-> **Status: authored 2026-12-16. Not yet executed — this plugin has not yet been installed anywhere in this
-> repo; these cases are written from the ticket's own "What should happen" / "Ready for QA" journal text ahead
-> of the first real execution, per this repo's automation-first workflow.**
+> **Status: authored 2026-12-16, executed 2026-12-16 via `automation/tests/BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts`
+> — 10/10 Pass, 0 Blocked. See `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md`
+> for the per-TC result and full detail.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit

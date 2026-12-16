@@ -1,11 +1,42 @@
 # Traceability Matrix — Redmineflux Budget and Audit
 
-> Maps every requirement/feature to the TC(s) covering it. Update whenever `BUDGET_AUDIT_FEATURES_LIST.md` gains a row or a new
-> TC is written — this file, not `BUDGET_AUDIT_FEATURES_LIST.md`'s own "Covered by TC" column, is the source of truth for
-> coverage gaps.
+> Maps every requirement/feature to the TC(s) covering it. Update whenever `BUDGET_AUDIT_FEATURES_LIST.md` gains a
+> row or a new TC is written — this file, not `BUDGET_AUDIT_FEATURES_LIST.md`'s own "Covered by TC" column, is
+> the source of truth for coverage gaps.
+>
+> All 150 TCs below are **authored, not yet executed** — the plugin has not been installed in this repo. Latest
+> Result is blank until a first execution pass (manual or, once requirements/features/user-guide are corrected
+> against the real UI, automated per CLAUDE.md §13) records one.
 
 | # | Requirement / Feature | Source | Covered by TC(s) | Latest Result | Coverage Status |
 |---|------------------------|--------|-------------------|----------------|------------------|
+| 1 | Approved hours — add/reduce with comment, append-only history | RBA-012/022 tickets | TC-BGA-001–010, TC-BGA-139–150 | — | Covered |
+| 2 | Approved hours History — category filter, tooltip comments, pagination, XSS-safe | RBA-012 (`#132717`) | TC-BGA-001–010 | — | Covered |
+| 3 | Transfer between categories (linked out/in pair) | RBA-022 (`#132727`) | TC-BGA-139–150 | — | Covered |
+| 4 | Undo a transfer (one-click reverse, once-only, refused if spent) | RBA-022 (`#132727`) | TC-BGA-139–150 | — | Covered |
+| 5 | CSV template download of all categories | RBA-023 (`#132728`) | TC-BGA-063–080 | — | Covered |
+| 6 | CSV import — preview, per-line errors, all-or-nothing transaction | RBA-023 (`#132728`) | TC-BGA-063–080 | — | Covered |
+| 7 | CSV export of current approved totals, formula-injection safe | RBA-023 (`#132728`) | TC-BGA-063–080 | — | Covered |
+| 8 | Budget dashboard — Approved/Spent/Remaining/Estimated/Status table | RBA-019/020/024 | TC-BGA-081–090, TC-BGA-091–104, TC-BGA-011–026 | — | Covered |
+| 9 | Estimated vs Approved column + warning chip + popup hint | RBA-019 (`#132724`) | TC-BGA-081–090 | — | Covered |
+| 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | — | Covered |
+| 11 | Category lock/unlock, `lock_budget_category` permission, audit trail | RBA-018 (`#132723`) | TC-BGA-027–042 | — | Covered |
+| 12 | Budget rule modes (Block/Warn) — general | RBA-010 (`#132715`) description | Cross-cut: TC-BGA-043–050, TC-BGA-027–042, TC-BGA-011–026 | — | Covered |
+| 13 | Category-move budget check (Block mode refuses, Warn always allows) | RBA-010 (`#132715`) | TC-BGA-043–050 | — | Covered |
+| 14 | Dashboard → Timesheet link-through (Spent figure, Logged by) | RBA-021 (`#132726`) | TC-BGA-129–138 | — | Covered |
+| 15 | Project Overview budget card — "No budget" chip, permission gate | RBA-011 (`#132716`) | TC-BGA-105–112 | — | Covered |
+| 16 | Dashboard/report export — PDF (multi-page, restyled) | RBA-024 (`#132729`) | TC-BGA-091–104 | — | Covered |
+| 17 | Dashboard/report export — CSV (formula-injection safe) | RBA-024 (`#132729`) | TC-BGA-091–104 | — | Covered |
+| 18 | Global Budget report (cross-project, filters, sort, totals) | RBA-024 (`#132729`) | TC-BGA-091–104 | — | Covered |
+| 19 | Audit log — every budget-affecting action | cross-cut, all tickets | Embedded as assertions across TC-BGA-001–150 | — | Covered |
+| 20 | Permissions model on upgrade — no auto-grant, rake task, module auto-enable | RBA-014 (`#132719`) | TC-BGA-113–122 | — | Covered |
+| 21 | Core Redmine view patches (not full overrides) — Spent time, Versions, Plugins admin | RBA-017 (`#132722`) | TC-BGA-043 (shared file) + TC-BGA-051–062 | — | Covered |
+| 22 | Minitest suite / disposable test DB release gate | RBA-015 (`#132720`) | TC-BGA-123–128 | — | Covered |
+| 23 | Redmine 5.x/7.x compatibility of RBA-017's rewrite | RBA-017 dev note ("not yet checked") | TC-BGA-054 | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |
+| 24 | CI integration of the Minitest suite | RBA-015 dev note ("Not done yet") | TC-BGA-128 (flagged deferred) | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |
+| 25 | UI validation / Multi-language / Security / Performance / Code Quality testing types | `BUDGET_AUDIT_SCOPE.md` (unchecked) | None yet | — | **Not Covered — not yet started this cycle, recorded in `BUDGET_AUDIT_SCOPE.md`; required before `Complete` per `SENIOR_QA_STANDARDS.md` §28–30** |
 
-> Coverage Status: `Covered` / `Partial` / `Not Covered`. Anything `Not Covered` must either get a TC or be moved
-> to `BUDGET_AUDIT_SCOPE.md`'s Out of Scope section — it cannot just sit here unaddressed.
+> Coverage Status: `Covered` / `Partial` / `Not Covered`. Rows 23–25's gaps are each explicitly recorded in
+> `BUDGET_AUDIT_SCOPE.md`'s Out of Scope / unchecked-types sections per CLAUDE.md §2c/§10, so they do not block
+> this plugin from being marked `Complete` on their own — but §10's regression/`bugs/open/` conditions and
+> §28–30's mandatory testing types still apply before `Complete` is used.

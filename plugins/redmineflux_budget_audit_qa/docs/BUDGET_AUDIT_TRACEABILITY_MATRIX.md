@@ -5,13 +5,18 @@
 > the source of truth for coverage gaps.
 >
 > TC-BGA-001–010 have been executed via the automated suite (`automation/tests/BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts`,
-> 2026-12-16) — see row 2 and that run's results below. The remaining 140 TCs are **authored, not yet executed** —
-> Latest Result is blank until their own automated pass (per CLAUDE.md §13) records one.
+> 2026-12-16) — see row 2 and that run's results below. All 10 pass (TC-BGA-003's pagination case was confirmed
+> live and unblocked the same day — see `BUDGET_AUDIT_HANDOFF.md` Run History).
+> TC-BGA-011–012/015–020/022/025–026 have also been executed (`automation/tests/BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts`,
+> 2026-12-16) — see row 10. TC-BGA-013/014/021/023/024 are **not yet automated** (require time-entry
+> fixtures or alert-threshold interaction not yet exercised this session) — tracked below, not silently passed.
+> The remaining 126 TCs are **authored, not yet executed** — Latest Result is blank until their own automated
+> pass (per CLAUDE.md §13) records one.
 
 | # | Requirement / Feature | Source | Covered by TC(s) | Latest Result | Coverage Status |
 |---|------------------------|--------|-------------------|----------------|------------------|
 | 1 | Approved hours — add/reduce with comment, append-only history | RBA-012/022 tickets | TC-BGA-001–010, TC-BGA-139–150 | — | Covered |
-| 2 | Approved hours History — category filter, tooltip comments, pagination, XSS-safe | RBA-012 (`#132717`) | TC-BGA-001–010 | 9 Pass, 1 Blocked (2026-12-16) | Covered |
+| 2 | Approved hours History — category filter, tooltip comments, pagination, XSS-safe | RBA-012 (`#132717`) | TC-BGA-001–010 | 10 Pass, 0 Blocked (2026-12-16) | Covered |
 | 3 | Transfer between categories (linked out/in pair) | RBA-022 (`#132727`) | TC-BGA-139–150 | — | Covered |
 | 4 | Undo a transfer (one-click reverse, once-only, refused if spent) | RBA-022 (`#132727`) | TC-BGA-139–150 | — | Covered |
 | 5 | CSV template download of all categories | RBA-023 (`#132728`) | TC-BGA-063–080 | — | Covered |
@@ -19,7 +24,7 @@
 | 7 | CSV export of current approved totals, formula-injection safe | RBA-023 (`#132728`) | TC-BGA-063–080 | — | Covered |
 | 8 | Budget dashboard — Approved/Spent/Remaining/Estimated/Status table | RBA-019/020/024 | TC-BGA-081–090, TC-BGA-091–104, TC-BGA-011–026 | — | Covered |
 | 9 | Estimated vs Approved column + warning chip + popup hint | RBA-019 (`#132724`) | TC-BGA-081–090 | — | Covered |
-| 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | — | Covered |
+| 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | 11 Pass (011/012/015–020/022/025/026), 5 Not Automated (013/014/021/023/024) (2026-12-16) | Covered |
 | 11 | Category lock/unlock, `lock_budget_category` permission, audit trail | RBA-018 (`#132723`) | TC-BGA-027–042 | — | Covered |
 | 12 | Budget rule modes (Block/Warn) — general | RBA-010 (`#132715`) description | Cross-cut: TC-BGA-043–050, TC-BGA-027–042, TC-BGA-011–026 | — | Covered |
 | 13 | Category-move budget check (Block mode refuses, Warn always allows) | RBA-010 (`#132715`) | TC-BGA-043–050 | — | Covered |

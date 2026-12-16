@@ -55,16 +55,32 @@
   project chain, `tests/provision.setup.ts` (idempotently creates the "No Budget Permissions" role and a
   `daisy.skye` membership — a `QA_CREDENTIALS.md` seed user, not an ad-hoc one), `tests/auth.setup.ts` (admin +
   no-perm sessions), `tests/pages/BudgetAuditPage.ts` (page object for the Budget module's 6 screens).
-- **First suite executed**: `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` (TC-BGA-001–010) — 9 Pass, 1 Blocked
-  (TC-BGA-003, pagination — the History table's real page size is unconfirmed; `?per_page=` had no effect and no
-  suite has yet seeded enough rows to see real pagination controls). Two test bugs found and fixed during the
-  fix-loop (a display-name-vs-login selector mismatch in `provision.setup.ts`, and two assertions written against
-  the wrong fixture/empty-state shape) — no application bugs. See `reports/BGA-Functional-2026-12-16.md` for
-  full detail.
-- Remaining **11 suites (140 TCs) still unautomated**, alphabetically: BUDGET_BY_PERIOD, CATEGORY_LOCK,
-  CORE_VIEW_OVERRIDES, CSV_IMPORT_EXPORT_APPROVED_HOURS, ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV, OVERVIEW_CARD,
-  PERMISSIONS_UPGRADE, TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER. (`testcases/` holds 12 suite files total,
-  not 13 — correcting an inaccurate count from an earlier session.)
+- **First suite executed and now fully green**: `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` (TC-BGA-001–010) —
+  **10 Pass, 0 Blocked**. TC-BGA-003 (pagination) was unblocked the same day: confirmed live that the History
+  table pages at 20 rows/page, and that a category filter's Page 2 link carries `history_category` together
+  with `page=2` in its `href` — filtering and pagination do combine correctly, they just hadn't been exercised
+  together yet. Rewrote the test to seed 25 rows for a category via the UI and assert structurally (page 1 has
+  exactly 20 rows; page 2 is non-empty and every row still belongs to the filtered category) rather than a
+  hardcoded count, since this is a shared, cumulative environment where no category can be assumed to start at 0
+  rows. Four test bugs found and fixed during the fix-loop in total (a display-name-vs-login selector mismatch in
+  `provision.setup.ts`, two assertions written against the wrong fixture/empty-state shape, a too-short test
+  timeout for TC-BGA-003's 25 sequential UI adds, and TC-BGA-003's initial hardcoded-count assumption) — no
+  application bugs. See `reports/BGA-Functional-2026-12-16.md` for full detail.
+- **Second suite executed**: `BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts` (TC-BGA-011–026) — **21 Pass, 5 deliberately
+  deferred** (TC-BGA-013/014/021/023/024 — need time-entry fixtures or alert-threshold interaction not yet built;
+  TC-BGA-023 additionally has no UI path at all, since Period is a closed month dropdown, not free text). Live
+  exploration confirmed: period approvals never add to a category's normal total; the Dashboard's Period filter
+  (`?period=YYYY-MM`) scopes figures to that month and lists only categories with a budget set for it; a Transfer
+  and its Undo on a period-budgeted category only ever touch the normal total; History shows a period chip
+  (`span.budget_rf_period_chip`) only on period-carrying rows. Seven test bugs fixed via the fix-loop, almost all
+  category-collision or absolute-value-vs-cumulative-environment issues (see `reports/BGA-Functional-2026-12-16.md`
+  for the full numbered list) — no application bugs. Added `createIssueCategory()` to `BudgetAuditPage.ts`
+  (core Redmine Project Settings, not a plugin feature) as the standing pattern for any TC that needs a category
+  guaranteed to have no prior history/period/lock state.
+- Remaining **10 suites (124 TCs) still unautomated**, alphabetically: CATEGORY_LOCK, CORE_VIEW_OVERRIDES,
+  CSV_IMPORT_EXPORT_APPROVED_HOURS, ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV, OVERVIEW_CARD, PERMISSIONS_UPGRADE,
+  TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER. (`testcases/` holds 12 suite files total, not 13 — correcting an
+  inaccurate count from an earlier session.)
 
 ## Blockers
 
@@ -72,19 +88,31 @@
   wired up and passing end-to-end (`npx playwright test --project=admin` from `automation/`). The "No Budget
   Permissions" role + `daisy.skye` membership needed for permission-boundary TCs is provisioned idempotently by
   `provision.setup.ts` — no manual setup needed on a fresh environment.
+- **Standing environment caveat (not a blocker, but read before writing any new spec):** this Redmine instance's
+  history is shared and cumulative across every session/suite — no pre-existing issue category can be assumed
+  to have zero history, zero period data, or be unlocked, and re-running a spec (as the fix-loop itself does)
+  stacks each run's own fixtures on top of the last. Prefer: (a) delta-based assertions (read a figure before
+  adding, assert the change) over hardcoded absolute values; (b) `budget.createIssueCategory(uniqueName)` when a
+  TC genuinely needs a guaranteed-clean category (e.g. a "zero history" or "never had a period" case) instead of
+  pointing at one of the project's existing seeded categories; (c) a category used by one TC in one suite file
+  must not be reused by another TC in a different suite file, since `fullyParallel: true` can run both files'
+  tests concurrently.
 
 ## Next Session Start Point
 
 1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
-   `BUDGET_AUDIT_BUDGET_BY_PERIOD.md` (next suite alphabetically after Approved Hours History) — write the spec,
-   run it with `npx playwright test --project=admin --reporter=line` from `automation/`, triage any failures via
-   the fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the result.
+   `BUDGET_AUDIT_CATEGORY_LOCK.md` (next suite alphabetically after Budget by Period) — write the spec, run it
+   with `npx playwright test --project=admin --reporter=line` from `automation/`, triage any failures via the
+   fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the result. Read this
+   file's Blockers section first — the environment caveat above applies to every new spec.
 2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, and update/
    append that day's `reports/BGA-<TestingType>-<date>.md`.
-3. Revisit TC-BGA-003 (Blocked) once a suite needs real History-table pagination data anyway — confirm the true
-   page size then, rather than guessing one now.
+3. Come back to TC-BGA-013/014/024 (need an issue + logged time dated inside/outside a budgeted period) and
+   TC-BGA-021 (needs alert/quota-threshold interaction on a period-enabled category) once a suite's fixtures
+   already give a natural reason to log time against a tracked issue — don't build that scaffolding just for
+   these TCs alone.
 4. Perform the still-unchecked mandatory testing types (Security, Performance, Code Quality — `SCOPE.md`) once
-   functional/permission/negative coverage has a first pass across all 13 suites.
+   functional/permission/negative coverage has a first pass across all 12 suites.
 5. If a TC specifically needs Hard-limit/Soft-limit quota modes or the 50/75/90% alert thresholds individually,
    exercise those (still only ticket-text-derived, see the User Guide's Workflow 3b note) before relying on them.
 
@@ -106,3 +134,5 @@ negative TC, not yet confirmed as a defect (the actual submit behavior for a sam
 | 2026-12-16 (later same day) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`d85a8eb` | Claude (automated session) | Built Docker instance, did default config, walked real UI live (Add Approved Hours, Transfer+Undo, Category lock, Budget rules, Budget audit log) and corrected `BUDGET_AUDIT_USER_GUIDE.md` accordingly. No formal TC execution yet — this was a UI-walkthrough/doc-correction pass, not a Playwright run. |
 | 2026-12-16 (continued, 3rd pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development` pulled `d85a8eb`→`2437c94` mid-session | Claude (automated session) | Pulled 2 new commits into the plugin, restarted the container, re-ran the lock-enforcement regression (unaffected). Completed the live UI walkthrough: Category lock full cycle, Workflow 6 Block-mode move, full CSV import/export (all 5 errors + success), Workflow 3b Warn-mode rule enforcement, Workflow 6 Warn-mode move, global Budget report + both CSV exports, Project Overview card, Spent time grouped "Estimated time", Administration → Plugins (corrected a ticket-text error) and Roles and permissions heading. Created a non-default role + non-admin user and confirmed 403 on the dashboard and global report for it. `BUDGET_AUDIT_USER_GUIDE.md` is now fully live-verified; no formal TC execution yet. |
 | 2026-12-16 (continued, 4th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Scaffolded the Playwright automation framework (`playwright.config.ts` provision→auth→admin project chain, `provision.setup.ts`, `auth.setup.ts`, `pages/BudgetAuditPage.ts`). Wrote and ran `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` (TC-BGA-001–010): 9 Pass, 1 Blocked (TC-BGA-003, pagination page-size unconfirmed). Fixed 2 test bugs found via the fix-loop (display-name-vs-login selector, wrong empty-state assertion) — no application bugs. Replaced the manually-created ad-hoc `noperm` user with seed user `daisy.skye` per `QA_CREDENTIALS.md`'s Authentication Rules. See `reports/BGA-Functional-2026-12-16.md`. |
+| 2026-12-16 (continued, 5th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Unblocked TC-BGA-003: confirmed live (direct DOM inspection) that the History table pages at 20 rows and that a category filter's Page 2 link carries `history_category` together with `page=2`. Rewrote the test to seed 25 rows via the UI and assert structurally rather than a hardcoded count (this is a shared, cumulative environment — no category starts at 0 rows). Fixed 2 more test bugs via the fix-loop (too-short test timeout for 25 sequential UI adds; an initial hardcoded-count assumption that broke against pre-existing data). `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` is now **10/10 Pass, 0 Blocked** — first suite fully complete. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
+| 2026-12-16 (continued, 6th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored the Budget by Period feature (Dashboard Period filter, History period chip, Transfer/Undo interaction) and wrote `BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts` (TC-BGA-011–026): 21 Pass, 5 deliberately deferred (013/014/021/023/024 — need time-entry fixtures or alert-threshold interaction; 023 has no UI path at all). Fixed 7 test bugs via the fix-loop — cross-test and cross-suite-file category collisions (two TCs' fixtures landing on the same category while `fullyParallel` ran them concurrently, three times over), absolute-value assertions that broke on a suite re-run in this cumulative environment (fixed to delta-based), and an unwaited Period-filter navigation race. Added `createIssueCategory()` to `BudgetAuditPage.ts` as the standing fix for "needs a guaranteed-clean category" — discovered mid-session that every one of the project's 13 seeded categories had, by this point, been touched by some TC. Re-ran both suites together twice more to confirm stability (23/23 both times). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |

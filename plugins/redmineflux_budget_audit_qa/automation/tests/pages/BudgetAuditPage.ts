@@ -45,6 +45,17 @@ export class BudgetAuditPage {
     await this.page.goto(this.projectUrl('/budget/audit'));
   }
 
+  /** Creates a new Redmine issue category via core Project Settings (not a
+   * plugin feature) — used to get a category guaranteed to have zero
+   * approved-hours history, since this is a shared, cumulative environment
+   * where every pre-existing category eventually gets touched by some TC. */
+  async createIssueCategory(name: string) {
+    await this.page.goto(this.projectUrl('/settings/categories'));
+    await this.page.getByRole('link', { name: 'New category' }).click();
+    await this.page.getByRole('textbox', { name: 'Name' }).fill(name);
+    await this.page.getByRole('button', { name: 'Create' }).click();
+  }
+
   // --- Approved hours / History ---
 
   get historyCategoryFilter(): Locator {
@@ -63,14 +74,18 @@ export class BudgetAuditPage {
     return this.page.getByRole('button', { name: 'Add Approved Hours' });
   }
 
-  /** Opens the "Add Approved Hours" modal, fills it, and submits. */
-  async addApprovedHours(category: string, hours: number, comment: string) {
+  /** Opens the "Add Approved Hours" modal, fills it, and submits. `period`,
+   * when given, must match an option label exactly, e.g. "December 2026". */
+  async addApprovedHours(category: string, hours: number, comment: string, period?: string) {
     await this.addApprovedHoursButton.click();
     const dialog = this.page.getByRole('dialog', { name: 'Add Approved Hours' });
     await dialog.getByRole('button', { name: 'Select category' }).click();
     await dialog.getByRole('textbox', { name: 'Search' }).fill(category);
     await dialog.getByRole('option', { name: category, exact: true }).click();
     await dialog.getByRole('spinbutton', { name: 'Approved Hours *' }).fill(String(hours));
+    if (period) {
+      await dialog.getByRole('combobox', { name: 'Period' }).selectOption({ label: period });
+    }
     await dialog.getByRole('textbox', { name: 'Comment *' }).fill(comment);
     await dialog.getByRole('button', { name: 'Add', exact: true }).click();
     await dialog.waitFor({ state: 'hidden' });
@@ -80,8 +95,40 @@ export class BudgetAuditPage {
     return this.page.getByRole('button', { name: 'Transfer hours' });
   }
 
+  /** Opens the "Transfer approved hours" modal, fills it, and submits. */
+  async transferHours(fromCategory: string, toCategory: string, hours: number, comment: string) {
+    await this.transferHoursButton.click();
+    const dialog = this.page.getByRole('dialog', { name: 'Transfer approved hours' });
+    const selects = dialog.getByRole('button', { name: 'Select category' });
+    await selects.first().click();
+    await dialog.getByRole('textbox', { name: 'Search' }).fill(fromCategory);
+    await dialog.getByRole('option', { name: fromCategory, exact: true }).click();
+    await selects.first().click();
+    await dialog.getByRole('textbox', { name: 'Search' }).fill(toCategory);
+    await dialog.getByRole('option', { name: toCategory, exact: true }).click();
+    await dialog.getByRole('spinbutton', { name: 'Hours to transfer *' }).fill(String(hours));
+    await dialog.getByRole('textbox', { name: 'Comment *' }).fill(comment);
+    await dialog.getByRole('button', { name: 'Transfer', exact: true }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+
   async filterHistoryByCategory(categoryName: string) {
     await this.historyCategoryFilter.selectOption({ label: categoryName });
+  }
+
+  // --- Dashboard Period filter ---
+
+  get dashboardPeriodFilter(): Locator {
+    return this.page.getByRole('combobox', { name: 'Period' });
+  }
+
+  /** `monthLabel` must match an option exactly, e.g. "December 2026", or
+   * "All (normal budget)" to clear the filter. */
+  async filterDashboardByPeriod(monthLabel: string) {
+    await Promise.all([
+      this.page.waitForURL(monthLabel === 'All (normal budget)' ? /\/budget(\?(?!.*period=).*)?$/ : /period=/),
+      this.dashboardPeriodFilter.selectOption({ label: monthLabel }),
+    ]);
   }
 
   // --- Dashboard ---

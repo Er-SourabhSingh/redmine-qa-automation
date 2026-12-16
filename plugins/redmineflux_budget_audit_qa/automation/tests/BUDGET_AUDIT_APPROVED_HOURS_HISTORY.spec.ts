@@ -50,14 +50,46 @@ test.describe('Functional Cases', () => {
     expect(distinctCategories.size).toBeGreaterThan(1);
   });
 
-  test('TC-BGA-003 - filter is kept across pagination', async () => {
-    // Blocked: the History table's page size was not confirmed this session
-    // (?per_page had no visible effect, and the table has never been observed
-    // showing pagination controls at the data volumes this suite seeds).
-    // Needs a dedicated bulk-data fixture once the real page size is known —
-    // tracked as Blocked in BUDGET_AUDIT_TRACEABILITY_MATRIX.md, not silently
-    // passed.
-    test.skip(true, 'Blocked: History table page size unconfirmed, see comment above');
+  test('TC-BGA-003 - filter is kept across pagination', async ({ page }) => {
+    // Confirmed live: the History table pages at 20 rows. A category filter's
+    // page-2 link carries history_category alongside page in its href, and
+    // visiting it shows only that category's remaining row(s) — not a stale
+    // mix or an empty page.
+    // 25 sequential UI adds needed to cross the page boundary; default 30s
+    // test timeout is too short for that many dialog round-trips.
+    test.setTimeout(150_000);
+    const budget = new BudgetAuditPage(page, projectIdentifier);
+    await budget.gotoApprovedHours();
+    // This is a shared, cumulative environment (history is never reset
+    // between sessions), so no category can be assumed to start at 0 rows.
+    // 25 is a safe margin over the 20-row page size regardless of whatever
+    // pre-existing history this category already has.
+    const category = 'Project Management - System Analysis';
+    for (let i = 1; i <= 25; i++) {
+      await budget.addApprovedHours(category, 1, `TC-BGA-003 row ${i}`);
+    }
+
+    await budget.filterHistoryByCategory(category);
+    await expect(page).toHaveURL(/history_category=\d+/);
+    await expect(budget.historyRows()).toHaveCount(20);
+
+    const page2Link = page.getByRole('link', { name: 'Page 2' });
+    await expect(page2Link).toHaveAttribute('href', /history_category=\d+/);
+    await expect(page2Link).toHaveAttribute('href', /page=2/);
+    await page2Link.click();
+
+    await expect(page).toHaveURL(/history_category=\d+/);
+    await expect(page).toHaveURL(/page=2/);
+    // Exact remaining count depends on this category's pre-existing history
+    // (cumulative environment), so assert non-empty and category-pure rather
+    // than a hardcoded count.
+    const rowCountPage2 = await budget.historyRows().count();
+    expect(rowCountPage2).toBeGreaterThan(0);
+    const categoryCells = page.locator('table tbody tr td:nth-child(2)');
+    const count = await categoryCells.count();
+    for (let i = 0; i < count; i++) {
+      await expect(categoryCells.nth(i)).toHaveText(category);
+    }
   });
 
   test('TC-BGA-004 - long comments are shortened with the full text in a tooltip', async ({ page }) => {
@@ -173,10 +205,15 @@ test.describe('Negative Cases', () => {
 
   test('TC-BGA-010 - filtering by a category with zero history rows gives a clean empty state', async ({ page }) => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
+    // This is a shared, cumulative environment where every pre-existing
+    // category eventually gets touched by some TC — so a category
+    // guaranteed to have zero approved-hours history is created fresh here,
+    // via core Redmine Project Settings (not a plugin feature), rather than
+    // assuming any of the project's existing categories is still untouched.
+    const category = `TC-BGA-010 zero-history ${Date.now()}`;
+    await budget.createIssueCategory(category);
     await budget.gotoApprovedHours();
-    // "Digital Marketing - SEO and SMO" has had no approved-hours activity in
-    // this environment (auto-seeded category, never touched by any suite).
-    await budget.filterHistoryByCategory('Digital Marketing - SEO and SMO');
+    await budget.filterHistoryByCategory(category);
 
     await expect(page).toHaveURL(/history_category=\d+/);
     // The table itself is not rendered at all when there is zero history for

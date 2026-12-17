@@ -389,6 +389,45 @@ export class BudgetAuditPage {
     }, this.projectUrl('/budget?format=csv'));
   }
 
+  /** Fetches the Budget dashboard's PDF export (`?format=pdf`) as the
+   * currently-authenticated session, same rationale as `fetchExportCsv()` —
+   * read status/content-type/length directly rather than racing a download
+   * event, since a 403 never triggers a download at all. Body length is used
+   * as a cheap multi-page / non-empty proxy; the PDF's own text isn't parsed
+   * client-side. */
+  async fetchExportPdf(): Promise<{ status: number; contentType: string | null; length: number }> {
+    return this.page.evaluate(async (url) => {
+      const res = await fetch(url, { credentials: 'same-origin' });
+      const buf = await res.arrayBuffer();
+      return { status: res.status, contentType: res.headers.get('content-type'), length: buf.byteLength };
+    }, this.projectUrl('/budget?format=pdf'));
+  }
+
+  /** Fetches the global, all-projects Budget report (`/budget_report`) in
+   * either HTML, CSV or PDF form, optionally with a `status` filter
+   * (`over`, `warning`, `on_track` — confirmed live against the UI's own
+   * status <select>, which posts `status=over` for its "Over budget" option
+   * rather than the more guessable `over_budget`). Used for TC-BGA-095/096/097
+   * and the two permission-negative cases (TC-BGA-099/100), which need the
+   * raw status code more than any rendered content. */
+  async fetchBudgetReport(format?: 'csv' | 'pdf', status?: string): Promise<{ status: number; contentType: string | null; text?: string; length?: number }> {
+    const params = new URLSearchParams();
+    if (format) params.set('format', format);
+    if (status) params.set('status', status);
+    const qs = params.toString();
+    const url = `/budget_report${qs ? `?${qs}` : ''}`;
+    return this.page.evaluate(async (u) => {
+      const res = await fetch(u, { credentials: 'same-origin' });
+      const contentType = res.headers.get('content-type');
+      if (contentType && contentType.includes('text')) {
+        const text = await res.text();
+        return { status: res.status, contentType, text };
+      }
+      const buf = await res.arrayBuffer();
+      return { status: res.status, contentType, length: buf.byteLength };
+    }, url);
+  }
+
   // --- Budget rules ---
 
   async setEnforcementMode(mode: 'Block the time entry' | 'Warn only') {

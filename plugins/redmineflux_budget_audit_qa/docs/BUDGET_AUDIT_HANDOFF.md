@@ -198,8 +198,41 @@
   `estimateWarningSummaryText()`, `openAddApprovedHoursAndSelectCategory()`/`changeAddApprovedHoursCategory()`/
   `cancelAddApprovedHoursDialog()`, `createIssueWithEstimate()`). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`,
   the testcase file's own status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md` accordingly.
-- Remaining **6 suites (~76 TCs) still unautomated**, alphabetically: EXPORT_PDF_CSV,
-  OVERVIEW_CARD, PERMISSIONS_UPGRADE, TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER.
+- **Seventh suite executed**: `BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts` (TC-BGA-091–104, RBA-024 `#132729`) — 14/14
+  Pass, run twice consecutively clean. Zero app bugs. Confirmed live and via the spec: project Dashboard
+  "Export CSV"/"Export PDF" (`?format=csv`/`?format=pdf`) return the expected content-type and a non-empty body;
+  the global Budget report (`/budget_report`) has its own CSV/PDF export with header
+  "Project,Approved (h),Spent (h),Remaining (h),Used %,Categories over budget"; its status filter posts
+  `status=over|warning|on_track` (not the more guessable `over_budget`) and — confirmed live — `status=over`
+  matches a project having ≥1 over-budget category independent of that project's own Status column value, while
+  `status=warning`/`on_track` match the Status column itself; "View budget dashboard" and "View budget report
+  (all projects)" are two separate, independently-gated permissions (confirmed via the Budget View Only role's
+  own permission list — a new field this suite found, not previously recorded); CSV formula-injection escaping
+  (leading apostrophe) already confirmed safe on both export surfaces; "View spent time" gates the "Logged by"
+  column's per-row values (not the column's presence) on dashboard CSV export; this environment's shared project
+  already has 946+ categories, well past the 40+ row bar TC-BGA-093/104 ask for, so no new fixture categories
+  were needed for the multi-page/performance checks. The Budget View Only role's "View spent time" permission
+  was unchecked this session (Administration → Roles) to model the "without" case for TC-BGA-102 — a one-time
+  environment change shared with any other suite reusing that role.
+  **Fix-loop (3 attempts, all test bugs, no app bugs):** (1) TC-BGA-094 initially failed because
+  `addApprovedHours()` was called right after `createIssueCategory()` without first navigating anywhere that has
+  an "Add Approved Hours" button — the first fix attempt (raising the timeout) misdiagnosed it as the shared
+  environment's large-categories-list scaling issue seen in the prior suite; the second attempt (navigating to
+  the Dashboard first) was also wrong, since that button turned out to live only on the **Approved Hours**
+  sub-page, not the Dashboard (confirmed by inspecting a live snapshot of the Dashboard, which has no such
+  button at all) — the third attempt (navigating to `/budget/approved_hours` first) was correct. (2) TC-BGA-095
+  then failed with "Failed to parse URL from /budget_report?format=pdf" — several tests open a fresh
+  `browser.newPage()` and immediately call a page-object method that does a relative `fetch()` inside
+  `page.evaluate()`, but a brand-new page starts at `about:blank`, which has no base URL for a relative fetch to
+  resolve against; fixed by adding an explicit `page.goto('/')` right after every such `browser.newPage()` across
+  the file (TC-BGA-095's `beforeAll`, and TC-BGA-099/100/102/104's own page creation). (3) TC-BGA-096 then failed
+  on a false positive: asserting the "warning"-filtered report's raw HTML did **not** contain "Budget QA" broke
+  because the page's own "Jump to a project" quick-search flyout always lists "Budget QA" under "Recently used"
+  regardless of the report table's actual filtered contents — fixed by scoping the check to the project's own
+  row link (`href="/projects/budget-qa/budget"`) and the "No data to display" empty-state text instead of the
+  whole page's HTML.
+- Remaining **5 suites (~62 TCs) still unautomated**, alphabetically: OVERVIEW_CARD, PERMISSIONS_UPGRADE,
+  TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER.
 
 ## Blockers
 
@@ -220,13 +253,18 @@
 ## Next Session Start Point
 
 1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
-   `BUDGET_AUDIT_EXPORT_PDF_CSV.md` (next suite alphabetically after Estimated vs Approved) —
+   `BUDGET_AUDIT_OVERVIEW_CARD.md` (next suite alphabetically after Export PDF/CSV) —
    write the spec, run it with `npx playwright test --project=admin --reporter=line` from `automation/`, triage
    any failures via the fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the
    result. Read this file's Blockers section first — the environment caveat above applies to every new spec,
    and in particular: **close any gap/mismatch state a TC deliberately creates before the test ends** (not just
    categories/history rows) — a fixture left in a "triggering" state leaks into a later run's own "absent/clean"
-   assertions, exactly as happened with TC-BGA-087/088's fixture categories this session.
+   assertions, exactly as happened with TC-BGA-087/088's fixture categories this session. Also: **always
+   `page.goto()` a fresh `browser.newPage()` before any page-object method that does a relative `fetch()` inside
+   `page.evaluate()`** — a brand-new page is `about:blank` and has no base URL to resolve a relative URL against
+   (TC-BGA-095's fix this session), and **don't assert against a whole page's raw HTML for a project/category
+   name that might also appear in unrelated chrome** (the "Jump to a project" flyout's "Recently used" list, for
+   one) — scope checks to the actual content being tested (TC-BGA-096's fix this session).
    `BUG-BGA-001` is still open — do not report it to production without the user's explicit instruction, and
    remember TC-BGA-064's spec must stay red (not be edited to pass) until it's actually fixed.
 2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, and update/
@@ -268,3 +306,4 @@ defect (the actual submit behavior for a same-category transfer is untested).
 | 2026-12-17 | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-010 (category-move budget check) and RBA-017 (core view patches) via MCP Playwright + `curl`/REST API, then wrote `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` (TC-BGA-043–062): 21/21 Pass, 4 Blocked (054/060/061/062), run three times for stability. Added `ADMIN_API_KEY` (`.env`/`.env.example`) and `getAdminApiKey()` (`utilities/env.ts`) for TC-BGA-049's direct-API assertion. Fixed 6 test bugs via the fix-loop: suite forced to `test.describe.configure({ mode: 'serial' })` after parallel workers produced pure-contention timeouts against shared project state; TC-BGA-051/055 fixed to approve a budget before logging time (were silently refused with "Hours exceed the approved limit", unchecked); `spentTimeEstimatedTotal()` fixed to read the full body text by regex (was reading only a label-only leaf span) and to treat Redmine's "No data to display" as `0:00`; `createProject()` fixed to fill the Identifier field explicitly (Redmine's own JS auto-fill doesn't fire on Playwright's `.fill()`); `currentEnforcementMode()` fixed to read the radio's own enclosing `<label>` instead of a non-existent `for`-linked one. Deleted 3 leftover manual-exploration versions that were skewing version-ordering assertions. Zero application bugs found. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status line, and `reports/BGA-Functional-2026-12-17.md`. |
 | 2026-12-17 (continued, 2nd pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-023 (CSV import/export of approved hours) via MCP Playwright + in-page `fetch()`, then wrote `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` (TC-BGA-063–080): 17/18 Pass, 1 Fail, run twice for stability. **Found and filed BUG-BGA-001** (open, Medium): re-uploading the downloaded template unmodified — with its own formula-injection-safety-escaped category name intact — is falsely refused as "Unknown category"; confirmed via a minimal repro and at full 198-row scale. TC-BGA-064's spec intentionally asserts the correct behaviour and stays red until the bug is fixed (placed last in the file specifically so its expected failure doesn't skip the rest of this serial-mode suite). Fixed 2 test bugs via the fix-loop: `filterHistoryByCategory()` made resilient to a navigation race under this now-very-large category dropdown (one-retry fallback); several tests' timeouts increased and TC-BGA-075's verification loop reduced from 10 to 3 spot-checked categories after full reloads proved flaky under load. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Notes/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |
 | 2026-12-17 (continued, 3rd pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-019 (Estimated vs Approved check) via MCP Playwright, then wrote `BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts` (TC-BGA-081–090): 16/16 Pass, run twice for stability (after two fix-loop iterations — see below). Confirmed the Estimated column's sum/closed-issue-inclusion/"—" empty state, the warning chip's exact wording and strict-inequality boundary, the dashboard-wide summary note's appear/disappear behaviour, the Add Approved Hours popup's live estimate hint and its per-category refresh, and the no-new-permission + no-effect-on-blocking regression claims — all via live exploration before writing the spec. Zero application bugs found. Added a new "Budget View Only" role/seed user (`willow.belle`) to `provision.setup.ts`/`auth.setup.ts`/`env.ts` for TC-BGA-089, and 4 new `BudgetAuditPage.ts` methods. Fixed 2 test-design issues via the fix-loop: generous `test.setTimeout()` added to every dashboard-reloading test after one timed out under this environment's now very-large category table; and the real root cause of a confusing intermittent failure — TC-BGA-087/088's fixture categories (built to show the estimate-above-approved state for the popup hint) were never closed afterward, so a prior run's own leftover categories broke a *later* run's "summary note is absent" check — fixed by closing both categories' gaps in that describe block's `afterAll`, plus cleaning up the actual leftover categories live via MCP Playwright. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |
+| 2026-12-17 (continued, 4th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-024 (export the Budget dashboard and global Budget report as PDF/CSV) via MCP Playwright + in-page `fetch()`, then wrote `BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts` (TC-BGA-091–104): 14/14 Pass, run twice consecutively clean after a 3-attempt fix-loop. Confirmed both export surfaces' CSV headers, content-types, the global report's `status=over|warning|on_track` filter semantics (matches over-budget-category count, not the project's own Status column, for `over`), the two independently-gated dashboard-vs-report permissions, CSV formula-injection escaping (already safe, consistent with the CSV Import/Export suite's finding), and "View spent time" gating the "Logged by" column's values. Unchecked "View spent time" on the Budget View Only role to model TC-BGA-102's "without" case. Zero application bugs found. Fixed 3 test bugs via the fix-loop: TC-BGA-094 was calling `addApprovedHours()` without first navigating to the Approved Hours sub-page (two earlier fix attempts misdiagnosed it as a timeout/wrong-page issue before the real cause was found); several tests opening a fresh `browser.newPage()` then immediately doing a relative `fetch()` inside `page.evaluate()` failed because a brand-new page starts at `about:blank` with no base URL — fixed by adding `page.goto('/')` right after each such page creation; and TC-BGA-096 had a false-positive raw-HTML assertion that matched the "Jump to a project" flyout's unrelated "Recently used" list instead of the actual report table — fixed by scoping the check to the project's own row link and the empty-state text. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |

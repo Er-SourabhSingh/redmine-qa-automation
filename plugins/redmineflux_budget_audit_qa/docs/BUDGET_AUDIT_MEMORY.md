@@ -28,6 +28,19 @@
   total: W h."` and refreshes fully on a category change — its category-combo button's accessible name becomes
   the selected category's own name once chosen, so a second category change must be matched by its stable CSS
   class (`budget_rf_combo_btn`), not by role name.
+- Export (RBA-024): the project Dashboard's "Export CSV"/"Export PDF" links and the global Budget report's own
+  (`/budget_report?format=csv|pdf`) are two separate, independently-permissioned export surfaces — "View budget
+  dashboard" gates the former, "View budget report (all projects)" gates the latter. The global report's status
+  filter posts `status=over|warning|on_track`, not the more guessable `over_budget` — and `status=over` matches
+  a project having ≥1 over-budget category, independent of that project's own on-screen Status column value
+  (confirmed live: a project whose Status column reads "On track" still appears under `status=over` because it
+  has over-budget categories, and correctly does not appear under `status=warning`). "View spent time" gates the
+  dashboard CSV export's "Logged by" column's per-row *values*, not the column's presence. The "Add Approved
+  Hours" button lives only on the **Approved Hours** sub-page, never on the Dashboard itself — a page object
+  method that needs it must navigate there first, not assume it's reachable from wherever the page happens to be.
+- A fresh `browser.newPage()` starts at `about:blank`, which has no base URL — any page-object method that does
+  a relative `fetch()` inside `page.evaluate()` (e.g. `fetchExportCsv()`/`fetchBudgetReport()`) will throw
+  "Failed to parse URL" if called before the page has navigated anywhere real at least once.
 
 ## Confirmed Working
 
@@ -41,9 +54,14 @@
 
 ## Recurring Issues
 
-- One confirmed application bug so far across 6 suites (113 TCs): `BUG-BGA-001` (CSV import round-trip of a
+- One confirmed application bug so far across 7 suites (127 TCs): `BUG-BGA-001` (CSV import round-trip of a
   formula-escaped category name, see Known Quirks above). Every other fix-loop iteration to date has been a
   test-design or environment issue, not a real app defect.
+- When a raw-HTML assertion needs to check "does this project/category name appear in the result", scope it to
+  the actual content under test (a table cell, a specific `href`, an empty-state string) rather than the whole
+  page's HTML — Redmine's own chrome (the "Jump to a project" flyout's "Recently used" list, in particular)
+  lists recently-visited project names regardless of what a filter is actually showing, which produced a
+  false-positive match in TC-BGA-096 (see Export, Known Quirks above).
 - `filterHistoryByCategory()` in `BudgetAuditPage.ts` occasionally hits a `net::ERR_ABORTED` navigation race
   under this environment's now-very-large category dropdown (hundreds of categories accumulated across
   sessions) — it now retries once internally. If a spec still times out calling it, suspect this before

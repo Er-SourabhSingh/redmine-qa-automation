@@ -3,10 +3,12 @@
 > Sourced directly from `npx playwright test --project=admin` runs against
 > `automation/tests/BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts`, (same day, second pass)
 > `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`, and (same day, third pass)
-> `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts` (Functional — one file per CLAUDE.md §7's naming
-> rule covers all three suites run today). Core View Overrides run three times, CSV Import/Export twice, and
-> Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs) for stability;
-> the reported results below are each suite's final, stable state.
+> `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts`, and (same day, fourth pass)
+> `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts` (Functional — one file per CLAUDE.md §7's naming
+> rule covers all four suites run today). Core View Overrides run three times, CSV Import/Export twice,
+> Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs), and Export
+> PDF/CSV five times (three fix-loop iterations, then two clean confirmation runs) for stability; the reported
+> results below are each suite's final, stable state.
 
 ## Test Case Execution — BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts
 
@@ -87,6 +89,31 @@
 
 **Summary:** Total executed — 10 Pass / 0 Fail / 0 Blocked / 0 Skipped
 
+## Test Case Execution — BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts
+
+> Run five times total for stability (three fix-loop iterations, then two consecutive clean runs); all agreed
+> once the fix-loop's three issues (below) were resolved. Runs serially
+> (`test.describe.configure({ mode: 'serial' })`).
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-091 | Pass |
+| TC-BGA-092 | Pass |
+| TC-BGA-093 | Pass |
+| TC-BGA-094 | Pass |
+| TC-BGA-095 | Pass |
+| TC-BGA-096 | Pass |
+| TC-BGA-097 | Pass |
+| TC-BGA-098 | Pass |
+| TC-BGA-099 | Pass |
+| TC-BGA-100 | Pass |
+| TC-BGA-101 | Pass |
+| TC-BGA-102 | Pass |
+| TC-BGA-103 | Pass |
+| TC-BGA-104 | Pass |
+
+**Summary:** Total executed — 14 Pass / 0 Fail / 0 Blocked / 0 Skipped
+
 ## Bugs / Defects Found
 
 - **BUG-BGA-001** (Open, Medium) — Re-uploading the downloaded CSV import template unmodified fails with
@@ -94,14 +121,17 @@
   TC-BGA-064 in `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`. See `bugs/open/BUG-BGA-001.md`.
 
 No other application bugs found this session (Core View Overrides suite: zero; Estimated vs Approved suite:
-zero). Every other failure encountered during spec authoring across all three suites was a test-design or
-environment issue, fixed in place via the fix-loop (see `docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for the
-full list: parallel-worker contention against shared project state, missing budget approval before logging
-time in two TCs, a DOM-structure assumption in the "Estimated time" total reader, a Redmine-core form quirk
-with Playwright's `.fill()` not triggering Identifier auto-fill, a mislocated `<label>` lookup, a navigation
-race in `filterHistoryByCategory()` under this environment's now-very-large category dropdown, dashboard-reload
-timeouts under that same environment scale, and a fixture-cleanup gap in TC-BGA-087/088 that leaked a
-permanent estimated-vs-approved mismatch into a later run's own "state is absent" assertion).
+zero; Export PDF/CSV suite: zero). Every other failure encountered during spec authoring across all four suites
+was a test-design or environment issue, fixed in place via the fix-loop (see `docs/BUDGET_AUDIT_HANDOFF.md`'s Run
+History for the full list: parallel-worker contention against shared project state, missing budget approval
+before logging time in two TCs, a DOM-structure assumption in the "Estimated time" total reader, a Redmine-core
+form quirk with Playwright's `.fill()` not triggering Identifier auto-fill, a mislocated `<label>` lookup, a
+navigation race in `filterHistoryByCategory()` under this environment's now-very-large category dropdown,
+dashboard-reload timeouts under that same environment scale, a fixture-cleanup gap in TC-BGA-087/088 that leaked
+a permanent estimated-vs-approved mismatch into a later run's own "state is absent" assertion, a missing
+navigation to the Approved Hours sub-page before TC-BGA-094's "Add Approved Hours" click, a relative-`fetch()`-
+before-navigation failure on several freshly-created `about:blank` pages, and a false-positive raw-HTML match in
+TC-BGA-096 against the "Jump to a project" flyout's unrelated "Recently used" project list).
 
 ## Notes / Findings
 
@@ -127,3 +157,12 @@ permanent estimated-vs-approved mismatch into a later run's own "state is absent
   `test.setTimeout()` values), and a fixture-cleanup gap in TC-BGA-087/088 (their popup-hint fixture categories
   were left permanently estimated-above-approved since those tests only read the hint and Cancel, which broke
   TC-BGA-086's "summary note is absent" check on a later run until both categories' gaps were closed).
+- Export PDF/CSV suite note: confirmed the project Dashboard and global Budget report export two separate,
+  independently-permissioned endpoints ("View budget dashboard" vs "View budget report (all projects)"), and
+  that the global report's status filter (`status=over|warning|on_track`) matches `over` against a project's
+  over-budget-category count rather than its own on-screen Status column. Three test-design issues were fixed
+  via the fix-loop before the suite stabilized at 14/14 Pass: TC-BGA-094 missing a navigation to the Approved
+  Hours sub-page before clicking "Add Approved Hours" (misdiagnosed twice before the real cause was found);
+  several tests' freshly-created pages attempting a relative `fetch()` from `about:blank` before ever
+  navigating; and TC-BGA-096's raw-HTML assertion false-matching the "Jump to a project" flyout's unrelated
+  "Recently used" project list.

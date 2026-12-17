@@ -8,7 +8,12 @@
 > **This plugin has not yet been installed/executed anywhere in this repo. These are pre-execution authored
 > test cases per CLAUDE.md's automation-first workflow, written directly from the production ticket ahead of
 > the plugin being installed for execution.**
-> **Status: authored 2026-12-16. Not yet executed.**
+> **Status: authored 2026-12-16, executed 2026-12-17 — 14/14 Pass (run twice consecutively clean).** Automated
+> in `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts`. Zero app bugs found. See
+> `reports/BGA-Functional-2026-12-17.md` and `docs/BUDGET_AUDIT_HANDOFF.md` for the fix-loop's three test-bug
+> fixes (TC-BGA-094's missing navigation to the Approved Hours sub-page, TC-BGA-095's relative-fetch-before-
+> navigation on a fresh `about:blank` page, TC-BGA-096's false-positive HTML match against the "recently used
+> projects" sidebar menu).
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin
@@ -260,4 +265,4 @@ confirm the real behaviour and tighten the expected result once observed.
 
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
-| | | | |
+| TC-BGA-091–104 | — (no bugs found) | `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts` — 14/14 Pass, run twice | — |

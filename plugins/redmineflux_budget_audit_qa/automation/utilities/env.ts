@@ -34,3 +34,21 @@ export function getAdminCredentials(): Credentials {
 export function getNoPermCredentials(): Credentials {
   return { username: required('NOPERM_USERNAME'), password: required('NOPERM_PASSWORD') };
 }
+
+/**
+ * Seed user provisioned with a role that has ONLY "Lock and unlock budget
+ * categories" (plus View budget dashboard) — not "Manage approved hours" —
+ * for TC-BGA-037/039.
+ */
+export function getLockOnlyCredentials(): Credentials {
+  return { username: required('LOCKONLY_USERNAME'), password: required('LOCKONLY_PASSWORD') };
+}
+
+/**
+ * Seed user provisioned with a role that has ONLY "Manage approved hours"
+ * (plus View budget dashboard) — not "Lock and unlock budget categories" —
+ * for TC-BGA-038.
+ */
+export function getApproveOnlyCredentials(): Credentials {
+  return { username: required('APPROVEONLY_USERNAME'), password: required('APPROVEONLY_PASSWORD') };
+}

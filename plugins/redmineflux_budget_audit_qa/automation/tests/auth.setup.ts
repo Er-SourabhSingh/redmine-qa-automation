@@ -1,5 +1,11 @@
 import { test as setup, expect } from '@playwright/test';
-import { baseURL, getAdminCredentials, getNoPermCredentials } from '../utilities/env';
+import {
+  baseURL,
+  getAdminCredentials,
+  getNoPermCredentials,
+  getLockOnlyCredentials,
+  getApproveOnlyCredentials,
+} from '../utilities/env';
 
 /**
  * Logs in once per role and saves the session, referenced by `storageState`
@@ -26,4 +32,16 @@ setup('authenticate as no-perm user', async ({ page }) => {
   const noPerm = getNoPermCredentials();
   await login(page, noPerm.username, noPerm.password);
   await page.context().storageState({ path: '.auth/noperm.json' });
+});
+
+setup('authenticate as lock-only user', async ({ page }) => {
+  const lockOnly = getLockOnlyCredentials();
+  await login(page, lockOnly.username, lockOnly.password);
+  await page.context().storageState({ path: '.auth/lockonly.json' });
+});
+
+setup('authenticate as approve-only user', async ({ page }) => {
+  const approveOnly = getApproveOnlyCredentials();
+  await login(page, approveOnly.username, approveOnly.password);
+  await page.context().storageState({ path: '.auth/approveonly.json' });
 });

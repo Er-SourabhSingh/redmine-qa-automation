@@ -5,8 +5,9 @@
 > separate from `Manage approved hours`; the lock page is **Budget → Category locks** (form on top, locked-list
 > below); Unlock asks via an HTML confirmation popup, not a browser alert. Explicitly **not in scope**: locking
 > the whole project; scheduled/automatic locking.
-> **Status: authored 2026-12-16. Not yet executed — plugin not yet installed in this repo; written from the
-> ticket text ahead of first execution.**
+> **Status: authored 2026-12-16, executed 2026-12-16 via `automation/tests/BUDGET_AUDIT_CATEGORY_LOCK.spec.ts`
+> — 21/21 Pass (full suite, run twice for stability). See `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and
+> `reports/BGA-Functional-2026-12-16.md` for the per-TC result and full detail.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit

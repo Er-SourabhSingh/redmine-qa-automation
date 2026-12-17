@@ -1,5 +1,12 @@
 import { test as setup, expect } from '@playwright/test';
-import { baseURL, getAdminCredentials, getNoPermCredentials, projectIdentifier } from '../utilities/env';
+import {
+  baseURL,
+  getAdminCredentials,
+  getNoPermCredentials,
+  getLockOnlyCredentials,
+  getApproveOnlyCredentials,
+  projectIdentifier,
+} from '../utilities/env';
 
 /**
  * Idempotently provisions what this plugin's suite depends on, via real UI
@@ -11,6 +18,10 @@ import { baseURL, getAdminCredentials, getNoPermCredentials, projectIdentifier }
  *    6 Budget permissions) — used by permission-boundary TCs (e.g. TC-BGA-007).
  *  - A seed user from QA_CREDENTIALS.md's shared pool (not an ad-hoc user)
  *    assigned that role as a member of the target project.
+ *  - Two more single-permission roles ("Budget Lock Only", "Budget Approve
+ *    Only") + seed-pool members, for the Category Lock suite's TC-BGA-037/
+ *    038/039 — confirming the two budget permissions are independently
+ *    gated, not bundled.
  *
  * Everything else this suite needs (the "Budget QA" project, its 13 seeded
  * issue categories, at least one tracker enabled) already exists from this
@@ -72,4 +83,87 @@ setup('provision environment', async ({ page }) => {
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('link', { name: NO_PERM_DISPLAY_NAME, exact: true })).toBeVisible();
   }
+
+  // --- Two single-permission roles + members, for TC-BGA-037/038/039 ---
+  // Deliberately NOT given "View budget dashboard" — TC-BGA-039 depends on
+  // the Lock-only role having no dashboard access, so opening the Budget tab
+  // lands it straight on Category locks instead.
+  await provisionSinglePermissionMember(page, {
+    roleName: LOCK_ONLY_ROLE,
+    permissionLabel: 'Lock and unlock budget categories',
+    credentials: getLockOnlyCredentials(),
+    displayName: LOCK_ONLY_DISPLAY_NAME,
+  });
+  await provisionSinglePermissionMember(page, {
+    roleName: APPROVE_ONLY_ROLE,
+    permissionLabel: 'Manage approved hours',
+    credentials: getApproveOnlyCredentials(),
+    displayName: APPROVE_ONLY_DISPLAY_NAME,
+  });
 });
+
+async function provisionSinglePermissionMember(
+  page: import('@playwright/test').Page,
+  opts: { roleName: string; permissionLabel: string; credentials: { username: string; password: string }; displayName: string }
+) {
+  const { roleName, permissionLabel, credentials, displayName } = opts;
+
+  await page.goto(`${baseURL}/roles`);
+  const roleExists = await page
+    .getByRole('link', { name: roleName })
+    .first()
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!roleExists) {
+    await page.goto(`${baseURL}/roles/new`);
+    await page.getByRole('textbox', { name: 'Name *' }).fill(roleName);
+    await page.getByRole('checkbox', { name: 'View Issues' }).check();
+    await page.getByRole('checkbox', { name: permissionLabel, exact: true }).check();
+    await page.getByRole('button', { name: 'Create' }).click();
+    await expect(page.getByRole('link', { name: roleName })).toBeVisible();
+  }
+
+  // The /users?name= filtered list proved unreliable for an existence probe
+  // in this environment (its accessible-name match intermittently missed an
+  // existing user — observed live during this suite's authoring). Attempt
+  // creation unconditionally instead, and treat Redmine's own "Login has
+  // already been taken" validation error as proof the seed user already
+  // exists, rather than probing first.
+  const [first, last] = displayName.split(' ');
+  await page.goto(`${baseURL}/users/new`);
+  await page.getByRole('textbox', { name: 'Login *' }).fill(credentials.username);
+  await page.getByRole('textbox', { name: 'First name *' }).fill(first);
+  await page.getByRole('textbox', { name: 'Last name *' }).fill(last);
+  await page.getByRole('textbox', { name: 'Email *' }).fill(`${credentials.username}@example.test`);
+  await page.getByRole('textbox', { name: 'Password *' }).fill(credentials.password);
+  await page.getByRole('textbox', { name: 'Confirmation *' }).fill(credentials.password);
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const created = await page.waitForURL(/\/users\/\d+\/edit/, { timeout: 3000 }).then(() => true).catch(() => false);
+  if (!created) {
+    const alreadyTaken = await page.getByText('Login has already been taken').isVisible().catch(() => false);
+    if (!alreadyTaken) {
+      throw new Error(`User creation for ${credentials.username} failed for a reason other than a duplicate login — check test-results for the actual page state.`);
+    }
+  }
+
+  await page.goto(`${baseURL}/projects/${projectIdentifier}/settings/members`);
+  const isMember = await page
+    .getByRole('link', { name: displayName, exact: true })
+    .first()
+    .waitFor({ state: 'visible', timeout: 3000 })
+    .then(() => true)
+    .catch(() => false);
+  if (!isMember) {
+    await page.getByRole('link', { name: 'New member' }).click();
+    await page.getByRole('checkbox', { name: displayName, exact: true }).check();
+    await page.getByRole('checkbox', { name: roleName }).check();
+    await page.getByRole('button', { name: 'Add' }).click();
+    await expect(page.getByRole('link', { name: displayName, exact: true })).toBeVisible();
+  }
+}
+
+const LOCK_ONLY_ROLE = 'Budget Lock Only';
+const LOCK_ONLY_DISPLAY_NAME = 'Luna Blossom';
+const APPROVE_ONLY_ROLE = 'Budget Approve Only';
+const APPROVE_ONLY_DISPLAY_NAME = 'Autumn Grace';

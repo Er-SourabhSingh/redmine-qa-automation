@@ -25,7 +25,7 @@
 | 8 | Budget dashboard — Approved/Spent/Remaining/Estimated/Status table | RBA-019/020/024 | TC-BGA-081–090, TC-BGA-091–104, TC-BGA-011–026 | — | Covered |
 | 9 | Estimated vs Approved column + warning chip + popup hint | RBA-019 (`#132724`) | TC-BGA-081–090 | — | Covered |
 | 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | 11 Pass (011/012/015–020/022/025/026), 5 Not Automated (013/014/021/023/024) (2026-12-16) | Covered |
-| 11 | Category lock/unlock, `lock_budget_category` permission, audit trail | RBA-018 (`#132723`) | TC-BGA-027–042 | — | Covered |
+| 11 | Category lock/unlock, `lock_budget_category` permission, audit trail | RBA-018 (`#132723`) | TC-BGA-027–042 | 21/21 Pass (2026-12-16) | Covered |
 | 12 | Budget rule modes (Block/Warn) — general | RBA-010 (`#132715`) description | Cross-cut: TC-BGA-043–050, TC-BGA-027–042, TC-BGA-011–026 | — | Covered |
 | 13 | Category-move budget check (Block mode refuses, Warn always allows) | RBA-010 (`#132715`) | TC-BGA-043–050 | — | Covered |
 | 14 | Dashboard → Timesheet link-through (Spent figure, Logged by) | RBA-021 (`#132726`) | TC-BGA-129–138 | — | Covered |

@@ -77,7 +77,27 @@
   for the full numbered list) — no application bugs. Added `createIssueCategory()` to `BudgetAuditPage.ts`
   (core Redmine Project Settings, not a plugin feature) as the standing pattern for any TC that needs a category
   guaranteed to have no prior history/period/lock state.
-- Remaining **10 suites (124 TCs) still unautomated**, alphabetically: CATEGORY_LOCK, CORE_VIEW_OVERRIDES,
+- **Third suite executed**: `BUDGET_AUDIT_CATEGORY_LOCK.spec.ts` (TC-BGA-027–042) — **21/21 Pass**, run twice for
+  stability. Live exploration (via MCP Playwright, per the user's own preference for this workflow) confirmed the
+  full lock/unlock mechanics: a locked category disappears from the lock form's own dropdown (the UI's own
+  protection against double-locking); time-entry creation and edits on a locked category are refused with
+  `#errorExplanation` text `"{Category} is locked. Ask a project manager to unlock it."`, identically in both
+  Block and Warn budget-rule modes; an issue category-move onto a locked category is refused the same way, and
+  the issue's category stays the literal placeholder `"-"`, not empty string; Unlock uses a real in-page HTML
+  `alertdialog`, not a native `confirm()`; lock/unlock each write a distinct Budget audit log event, with the
+  reason recorded on the lock event; `Lock and unlock budget categories` and `Manage approved hours` are
+  independently gated 403s in both directions; a role with only the Lock permission (no dashboard view) lands
+  directly on Category locks when opening the Budget tab, and its own sub-nav shows only that one link. Fixed a
+  repeatable (not flaky) provisioning race: the existence-probe for a seed user (`isVisible()` on a filtered
+  `/users` list right after `page.goto()`) intermittently reported "doesn't exist" for a user that did exist —
+  replaced with "attempt creation unconditionally, tolerate Redmine's own 'Login has already been taken' error"
+  instead of probing first. Also fixed the same unawaited-`selectOption()`-navigation-race bug class as an
+  earlier suite (this time in `filterHistoryByCategory`), and a locator bug: the Budget sub-nav's links are
+  icon-only SVGs with no text node at all — their accessible name comes purely from `aria-label`/`title`, so a
+  text-content-based list filter (`getByRole('list').filter({hasText})`) can never match them even though the
+  accessibility-tree snapshot shows the name correctly; fixed by scoping to the sub-nav's own `<ul>` and asserting
+  on `getByRole('link', {name})` instead. No application bugs found. See `reports/BGA-Functional-2026-12-16.md`.
+- Remaining **9 suites (108 TCs) still unautomated**, alphabetically: CORE_VIEW_OVERRIDES,
   CSV_IMPORT_EXPORT_APPROVED_HOURS, ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV, OVERVIEW_CARD, PERMISSIONS_UPGRADE,
   TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER. (`testcases/` holds 12 suite files total, not 13 — correcting an
   inaccurate count from an earlier session.)
@@ -101,7 +121,7 @@
 ## Next Session Start Point
 
 1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
-   `BUDGET_AUDIT_CATEGORY_LOCK.md` (next suite alphabetically after Budget by Period) — write the spec, run it
+   `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.md` (next suite alphabetically after Category Lock) — write the spec, run it
    with `npx playwright test --project=admin --reporter=line` from `automation/`, triage any failures via the
    fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the result. Read this
    file's Blockers section first — the environment caveat above applies to every new spec.
@@ -136,3 +156,4 @@ negative TC, not yet confirmed as a defect (the actual submit behavior for a sam
 | 2026-12-16 (continued, 4th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Scaffolded the Playwright automation framework (`playwright.config.ts` provision→auth→admin project chain, `provision.setup.ts`, `auth.setup.ts`, `pages/BudgetAuditPage.ts`). Wrote and ran `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` (TC-BGA-001–010): 9 Pass, 1 Blocked (TC-BGA-003, pagination page-size unconfirmed). Fixed 2 test bugs found via the fix-loop (display-name-vs-login selector, wrong empty-state assertion) — no application bugs. Replaced the manually-created ad-hoc `noperm` user with seed user `daisy.skye` per `QA_CREDENTIALS.md`'s Authentication Rules. See `reports/BGA-Functional-2026-12-16.md`. |
 | 2026-12-16 (continued, 5th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Unblocked TC-BGA-003: confirmed live (direct DOM inspection) that the History table pages at 20 rows and that a category filter's Page 2 link carries `history_category` together with `page=2`. Rewrote the test to seed 25 rows via the UI and assert structurally rather than a hardcoded count (this is a shared, cumulative environment — no category starts at 0 rows). Fixed 2 more test bugs via the fix-loop (too-short test timeout for 25 sequential UI adds; an initial hardcoded-count assumption that broke against pre-existing data). `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` is now **10/10 Pass, 0 Blocked** — first suite fully complete. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
 | 2026-12-16 (continued, 6th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored the Budget by Period feature (Dashboard Period filter, History period chip, Transfer/Undo interaction) and wrote `BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts` (TC-BGA-011–026): 21 Pass, 5 deliberately deferred (013/014/021/023/024 — need time-entry fixtures or alert-threshold interaction; 023 has no UI path at all). Fixed 7 test bugs via the fix-loop — cross-test and cross-suite-file category collisions (two TCs' fixtures landing on the same category while `fullyParallel` ran them concurrently, three times over), absolute-value assertions that broke on a suite re-run in this cumulative environment (fixed to delta-based), and an unwaited Period-filter navigation race. Added `createIssueCategory()` to `BudgetAuditPage.ts` as the standing fix for "needs a guaranteed-clean category" — discovered mid-session that every one of the project's 13 seeded categories had, by this point, been touched by some TC. Re-ran both suites together twice more to confirm stability (23/23 both times). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
+| 2026-12-16 (continued, 7th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored the Category Lock feature (RBA-018, `#132723`) via MCP Playwright per the user's own preference, then wrote `BUDGET_AUDIT_CATEGORY_LOCK.spec.ts` (TC-BGA-027–042): 21/21 Pass, run twice for stability. Provisioned two new single-permission roles/users (`Budget Lock Only`/`luna.blossom`, `Budget Approve Only`/`autumn.grace`) in `provision.setup.ts` and two matching `auth.setup.ts` sessions. Fixed a repeatable (not flaky) user-provisioning race by replacing an unreliable existence-probe with "attempt creation unconditionally, tolerate Redmine's own duplicate-login error"; fixed the same unawaited-`selectOption()`-navigation-race bug class as the Budget-by-Period suite (this time in `filterHistoryByCategory`); fixed a locator bug on TC-BGA-041 where the Budget sub-nav's icon-only SVG links (accessible name from `aria-label`/`title` only, no text node) couldn't be matched by a text-content list filter despite the accessibility snapshot showing the name correctly — fixed by scoping to the sub-nav's own `<ul>` and asserting `getByRole('link', {name})` instead. No application bugs found. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |

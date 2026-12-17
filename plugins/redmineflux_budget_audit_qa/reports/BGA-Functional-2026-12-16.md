@@ -1,9 +1,9 @@
 # Redmineflux Budget and Audit — Functional Testing Report — 2026-12-16
 
-> First two automated execution passes for this plugin — see CLAUDE.md §7/§13. Sourced directly from
-> `npx playwright test --project=admin` runs against `automation/tests/BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts`
-> and `automation/tests/BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts` (same day, both Functional — one file per
-> CLAUDE.md §7's naming rule).
+> First three automated execution passes for this plugin — see CLAUDE.md §7/§13. Sourced directly from
+> `npx playwright test --project=admin` runs against `automation/tests/BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts`,
+> `automation/tests/BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts` and `automation/tests/BUDGET_AUDIT_CATEGORY_LOCK.spec.ts`
+> (same day, all Functional — one file per CLAUDE.md §7's naming rule).
 
 ## Test Case Execution
 
@@ -35,8 +35,38 @@
 | TC-BGA-024 | Skipped (not yet automated — needs time-entry fixtures dated in the past) |
 | TC-BGA-025 | Pass |
 | TC-BGA-026 | Pass |
+| TC-BGA-027 | Pass |
+| TC-BGA-028 | Pass |
+| TC-BGA-029 | Pass |
+| TC-BGA-030 | Pass |
+| TC-BGA-031 | Pass |
+| TC-BGA-032 | Pass |
+| TC-BGA-033 | Pass |
+| TC-BGA-034 | Pass |
+| TC-BGA-035 | Pass |
+| TC-BGA-036 | Pass |
+| TC-BGA-037 | Pass |
+| TC-BGA-038 | Pass |
+| TC-BGA-039 | Pass |
+| TC-BGA-040 | Pass |
+| TC-BGA-041 | Pass |
+| TC-BGA-042 | Pass |
 
-**Summary:** Total executed — 26. Pass 21 / Fail 0 / Blocked 0 / Skipped 5.
+**Summary:** Total executed — 42. Pass 37 / Fail 0 / Blocked 0 / Skipped 5.
+
+### TC-BGA-027–042 (Category Lock) — 21/21 automated and passing
+
+Confirmed live (via MCP Playwright, per the user's own preference) before writing the spec: locking a category
+removes it from the lock form's own dropdown (the UI's own protection against double-locking); a locked
+category refuses both a brand-new time entry and an edit to an existing one, with the exact error text
+`"{Category} is locked. Ask a project manager to unlock it."` in `#errorExplanation`, identically in both Block
+and Warn budget-rule modes; moving an issue into a locked category is refused the same way, leaving the issue's
+category at the literal `"-"` placeholder; Unlock requires an in-page HTML `alertdialog`, not a native
+`confirm()`; lock and unlock each write a distinct Budget audit log event (the reason appears on the lock event);
+`Lock and unlock budget categories` and `Manage approved hours` are independently gated 403s in both directions;
+a role with only the Lock permission (no dashboard view) lands directly on Category locks from the Budget tab,
+and its sub-nav shows only that link; a no-permission member sees no Budget tab link at all and gets 403 on a
+direct `/budget/locks` request.
 
 ### TC-BGA-011–026 (Budget by Period) — 21/26 automated and passing
 
@@ -118,6 +148,36 @@ below) — no application behavior deviated from the test case's expected result
     history forever. Fixed the same way as #11 — TC-BGA-010 now creates its own fresh, uniquely-named issue
     category via `createIssueCategory()` instead of pointing at a supposedly-untouched one.
 
+### Fix-loop triage — Category Lock suite (all test bugs, no application bugs)
+
+13. **`provision.setup.ts`** — a repeatable (not flaky) failure creating the two new single-permission seed
+    users: the existence-probe (`isVisible()` on a filtered `/users?name=` list right after `page.goto()`)
+    intermittently reported a user as not existing when it demonstrably did (confirmed via a separate live
+    browser session at the same moment). Replaced the probe entirely: attempt `/users/new` creation
+    unconditionally every run, then treat Redmine's own `"Login has already been taken"` validation error as
+    proof of a pre-existing duplicate, instead of probing first.
+14. **TC-BGA-031** — `.check()` on the Budget rules enforcement-mode radio timed out; the native
+    `<input type="radio">` is visually hidden by custom styling, so Playwright's visibility wait never resolves.
+    Fixed `setEnforcementMode()` to click the wrapping, actually-clickable `<label>` by its full title+description
+    text instead.
+15. **TC-BGA-034** — `issueCategoryText()` returned `""` instead of the expected category name; it used a wrong
+    `li`-based selector. Fixed to the real markup, `.category.attribute .value`.
+16. **TC-BGA-030/033/036** — a navigation race: `filterHistoryByCategory()` called `selectOption()` without
+    awaiting the full-page reload it triggers, so a subsequent `page.goto()` elsewhere in the same test could
+    interrupt it mid-flight. Same bug class as an earlier Budget-by-Period fix. Fixed by racing the select
+    against an explicit `page.waitForURL(/history_category=/)`.
+17. **TC-BGA-033** — asserted the post-refusal category value was an empty string; Redmine actually renders the
+    no-category placeholder as the literal character `"-"`. Fixed to `not.toContain(category)`.
+18. **TC-BGA-042** — a page-wide "zero Unlock links anywhere" assertion failed under `fullyParallel`, since other
+    tests' own locked categories legitimately had Unlock links at that moment. Fixed to a scoped check on only
+    this test's own category's locked row.
+19. **TC-BGA-041** — `getByRole('list').filter({hasText: 'Category locks'})` timed out, even though the
+    accessibility-tree snapshot clearly showed that link. Root cause: the Budget sub-nav's links are icon-only
+    SVGs with no text node at all — their accessible name comes purely from `aria-label`/`title`, which a
+    text-content-based filter can never see. Fixed by scoping to the sub-nav's own `<ul>` (via the known
+    "Category locks" link's ancestor) and asserting with `getByRole('link', {name})` on accessible names instead
+    of raw text content.
+
 ## Fix Verification / Retesting
 
 N/A — not a Retest-type report.
@@ -135,8 +195,8 @@ N/A — not a Regression-type report. This is the suite's first-ever automated r
   "No Budget Permissions" role and assigns seed user `daisy.skye` — from `QA_CREDENTIALS.md`'s shared pool, not
   an ad-hoc user — as a project member with it), `auth.setup.ts` (admin + no-perm sessions), and
   `tests/pages/BudgetAuditPage.ts` (page object for the Budget module's 6 screens).
-- Two of 12 suites now fully automated (Approved Hours History, Budget by Period, modulo 5 deliberately-
-  deferred TCs in the latter); the remaining 10 suites (124 TCs) are still queued for automation per
+- Three of 12 suites now fully automated (Approved Hours History, Budget by Period — modulo 5 deliberately-
+  deferred TCs — and Category Lock); the remaining 9 suites (108 TCs) are still queued for automation per
   `BUDGET_AUDIT_HANDOFF.md`'s Next Session Start Point.
 - Added `createIssueCategory()` to `BudgetAuditPage.ts` (core Redmine Project Settings → Issue categories, not
   a plugin feature) — the standing pattern going forward whenever a TC needs a category guaranteed to have no

@@ -27,9 +27,9 @@ controller/page, the other 11 share the generic `entities#index` + `_filter_bar`
 | Leave Types | `status`, `paid` | 2 |
 | Leave Policy Bands | `status` | 1 |
 | User Band Assignments | `year`, `band_id` | 2 |
-| Leaves | `whose` | 1 |
+| Leaves | `whose`, `status`, `leave_type`, `person`, `year`, `from_date`, `to_date` | 7 |
 | Audit Events | `event`, `record_type`, `performed_by`, `period` | 4 |
-| **Total** | | **32** |
+| **Total** | | **38** (originally counted as 32 on 2026-10-16; 6 more were found on `leaves` during a 2026-12-17 re-check — see TC-PLT-425) |
 
 Every filter is a `:select` dropdown (`Entry#filters` — "the only type today"), applied by `Entry#apply_filters` via
 one `where(...)` lambda per declared filter, reduced over the relation — so combining filters is plain `AND`
@@ -259,6 +259,55 @@ re-derived here.)
 
 ---
 
+### TC-PLT-425 — Leaves: `status`, `leave_type`, `person`, `year`, `from_date`, `to_date` filters — the 6 filters this screen gained since the original 2026-10-16 sweep, never individually tested
+
+**Origin:** the 2026-10-16 sweep (TC-PLT-352 above) found and tested exactly one filter (`whose`) on the Leaves
+screen, matching `shared_entities.rb` at that time. On 2026-12-17, re-checking this suite against a user-supplied
+screenshot of the live "Leave requests" tab (which visibly showed Status/Leave Type/Person dropdowns beyond the
+single documented `whose` filter), a fresh `grep` of the current `leaves` entity's `filters: [` block
+(`shared_entities.rb` ~line 3242) found **6 more filters that did not exist, or were not declared, at the time of
+the original sweep**: `status`, `leave_type`, `person`, `year`, `from_date`, `to_date`. None had ever been
+individually tested. This TC closes that gap.
+
+**Environment:** `redmine-docker-6-platform` (`localhost:3013`), Admin.
+
+**Fixture gaps found and filled:** every existing Leave record (13 rows) fell in 2026 — no cross-year data existed
+to prove the `year` filter actually discriminates rather than matching everything by coincidence. Created one
+disposable fixture, Leave id 47 (Redmine Admin, Planned Leave, 2025-06-16, Approved), specifically to give `year`
+a second real value to exclude against. Also created Leave id 46 (Aurora Wren, Emergency Leave, 2026-12-22,
+Pending) as a byproduct of this same session's TC-PLT-325 re-test below — reused here for the `person` filter.
+
+1. `status=pending` → 6 rows, all Pending (Casual×2, Earned, Sick, Planned, Emergency). **PASS.**
+2. `status=approved` → 6 rows, all Approved. **PASS.**
+3. `status=rejected` → 2 rows, both Rejected. **PASS.**
+4. `status=cancelled` → 1 row, Cancelled. **PASS.** (4/4 status values exactly partition the 15 total rows.)
+5. `leave_type=<id>` for all 7 types (Planned=1, Sick=2, Emergency=3, Unpaid=4, Comp-Off=5, Casual=6, Earned=7) →
+   each returned exactly the rows of that type and no others (3, 3, 2, 1, 1, 3, 2 rows respectively, summing to
+   15). **PASS, 7/7.**
+6. `person=156` (Aurora Wren) → 1 row. `person=18` (John Anderson) → 3 rows, all his. **PASS** (spot-check of 2 of
+   10 available values; mechanism is a plain `user_id` equality match, same pattern already proven exhaustively
+   correct for `performed_by` on Audit Events, TC-PLT-353).
+7. `year=2025` → exactly 1 row (the new fixture) — confirms real discriminating power, not a coincidental match.
+   `year=2026` → 14 rows (15 total minus the 1 fixture). **PASS.**
+8. `from_date=2026-10-01` (leaves ending on/after this date) → 6 rows, all Oct–Dec 2026. **PASS.**
+9. `to_date=2026-09-30` (leaves starting on/before this date) → 9 rows, the 2025 fixture plus every leave
+   starting in Aug/Sep 2026, correctly excluding every Oct+ row. **PASS.**
+10. `from_date=2026-09-01&to_date=2026-09-30` (combination — a date window) → 7 rows, exactly the September-only
+    leaves, correctly excluding the Aug 28 leave (ends before the window) and every Oct+ leave. **PASS.**
+11. `status=pending&leave_type=6` (combination) → 2 rows (both Pending Casual Leave requests), correctly narrower
+    than either filter alone. **PASS.**
+12. `status=approved&leave_type=4` (deliberately contradictory — Unpaid Leave only exists as Rejected on this
+    data) → 0 rows, clean empty state (header count shows "0"), no error. **PASS.**
+13. `search=Aurora&status=pending` (search + filter combination) → 1 row, Aurora Wren's own Pending leave. **PASS.**
+
+**Status: PASS, all 13 checks (4 status values, 7 leave_type values, 2 person spot-checks, 2 year values, 2 date
+filters, 3 combinations including 1 contradictory).** Same `Entry#apply_filters` plain-`AND`-chaining mechanism
+already proven correct everywhere else in this suite — no defects. The Leaves screen's full, current filter set
+(7 filters: `whose` + these 6) is now completely covered; `PLATFORM_FEATURES_LIST.md`'s filter count updated from
+32 to 38 total registered filters across 12 entities.
+
+---
+
 ### TC-PLT-353 — Audit Events: `event`, `record_type`, `performed_by`, `period` filters, individually and combined
 
 **Fixtures used (pre-existing — this entity already has 175 rows from the cycle's own testing history, the
@@ -304,12 +353,16 @@ its boundary.
 | TC-PLT-350 | Leave Policy Bands | status | PASS |
 | TC-PLT-351 | User Band Assignments | year, band_id | PASS |
 | TC-PLT-352 | Leaves | whose | PASS |
+| TC-PLT-425 | Leaves | status, leave_type, person, year, from_date, to_date | PASS |
 | TC-PLT-353 | Audit Events | event, record_type, performed_by, period | PASS (period source-verified) |
 
-## Summary (2026-10-16)
+## Summary (2026-10-16, updated 2026-12-17)
 
-**12/12 PASS. All 32 of Platform's registered filters, across all 12 filterable entities, tested individually and
-in combination — zero defects found.** Every filter applies as a plain `AND`-chained `where(...)` scope
+**13/13 PASS. All 38 of Platform's currently-registered filters, across all 12 filterable entities, tested
+individually and in combination — zero defects found.** (Originally 12/12 on 32 filters, 2026-10-16; the Leaves
+screen gained 6 more filters since then, closed by TC-PLT-425 on 2026-12-17 — see that TC for why.)
+
+Every filter applies as a plain `AND`-chained `where(...)` scope
 (`Entry#apply_filters`), confirmed live: every 2-way through 5-way combination narrowed results exactly as
 expected, every deliberately contradictory combination returned a clean empty state (no error, no silently-wrong
 unfiltered list), and every filter's two mutually-exclusive values (where applicable — `status`, `visibility`,

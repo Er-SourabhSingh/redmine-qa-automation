@@ -499,3 +499,38 @@ enforcement gate (`BUG-PLT-053`'s corrected scope) is unaffected by the fix. Fix
 EmergencyOnly` band id 3, Band Assignment id 6 for Alice QA/2026, Leave #7 for Alice QA) left in place as
 reusable regression data, per this session's established convention (Band Assignment id 5 for Bob QA/2029 was
 itself the disposable subject of TC-PLT-323/324 and was deleted as part of that test).
+
+## Second fresh re-test (2026-12-17) — TC-PLT-320–325 re-run end to end, plus a positive finding
+
+Per explicit user request to re-verify the full band-gate flow once more ("leave type bana ke leave policy bands
+me unhe dal ke, leave band assignment krne ke bad user leave apply kr pa rhaa he uske bina to nhi na" — create a
+leave type, put it in a policy band, and after band assignment confirm a user can/cannot apply accordingly),
+re-ran the entire cycle fresh on `redmine-docker-6-platform` (`localhost:3013`), via the real UI (Playwright),
+not `rails runner` this time:
+
+1. Created Leave Policy Band **`QA-Retest-EmergencyOnly-2026-12-17`** (id 3) via the New Leave Policy Band form,
+   allowing only "Emergency Leave" at 5 days — confirmed on the detail page ("Emergency Leave: 5 days", no other
+   type listed).
+2. Assigned it to **Aurora Wren** for 2026 via the New Leave Band Assignment form (id 3) — confirmed on the
+   detail page ("Aurora Wren · QA-Retest-EmergencyOnly-2026-12-17 · 2026").
+3. Logged in as `aurora.wren` (password reset for this retest) and opened New Leave Request.
+
+**Positive finding — the dropdown pre-filtering gap looks fixed.** Every earlier run of this TC (TC-PLT-319,
+TC-PLT-325's original 2026-10-16 execution, and the 2026-12-15 regression above) documented the Leave Type
+dropdown listing every Active Leave Type unfiltered on initial page load, with only the server-side submit
+catching a disallowed choice. This time, the dropdown on first load showed **only** `"Emergency Leave (5 of 5
+days left)"` — Comp-Off was not offered at all. The cosmetic pre-filtering gap this suite has documented three
+times since 2026-10-16 no longer reproduces on this environment. Not re-filed as fixed against any specific bug
+(no bug was ever opened for the cosmetic gap itself — it was always folded into `BUG-PLT-053`'s write-up as a
+secondary note), but worth flagging as a genuine behavior change for whoever next touches this form.
+
+4. Submitted Emergency Leave for 2026-12-22 (a working day) — succeeded (Leave #46, Status Pending).
+5. Since the UI no longer offers a disallowed type to select at all, verified the server-side guard still holds
+   independently via a direct model-level test (`rails runner`, `User.current = aurora.wren`,
+   `Leave.new(leave_type: Comp-Off, ...).save`) — **rejected**, `"Leave type is not one the leave policy band
+   (QA-Retest-EmergencyOnly-2026-12-17) allows"`. Confirms the enforcement is still real even though the UI path
+   to trigger it no longer exists for a normal user — defense in depth, not a regression.
+
+**Result: PASS, full cycle confirmed again, plus a positive UI improvement.** Fixtures left in place (Leave
+Policy Band id 3, Band Assignment id 3, Leave #46 for Aurora Wren, plus Leave #47 — a disposable 2025-dated
+fixture created for the same session's filter-testing, see `PLATFORM_FILTERS.md` TC-PLT-425).

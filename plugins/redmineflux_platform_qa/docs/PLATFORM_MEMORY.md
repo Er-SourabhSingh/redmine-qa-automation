@@ -1193,5 +1193,29 @@ enough to call directly, `require`/`load` the migration file and invoke `migrati
 explicit env var for `rails runner` specifically — the container's own `REDMINE_SECRET_KEY_BASE` var isn't picked
 up as Rails' `SECRET_KEY_BASE` automatically outside the normal boot path.
 
-`redmine-tc013-fresh` is being kept running for now in case further clean-instance testing is needed; tear down
-with `docker compose -p redmine-tc013-fresh down -v` when no longer needed (see `C:\redmine-tc013-fresh\`).
+`redmine-tc013-fresh` was torn down (2026-12-17) per explicit user instruction — containers, volumes, and its
+`C:\redmine-tc013-fresh\` source folder removed. (The folder itself was blocked by Claude Code's own built-in
+destructive-command safety check, since it's a top-level `C:\` directory; the user deleted it manually.)
+
+## ✅ Leave filter coverage gap closed + a positive finding (2026-12-17)
+
+User asked directly whether the full Leave Type → Leave Policy Band → Leave Band Assignment → Leave apply cycle
+had been genuinely tested, and separately flagged (from a screenshot of the live "Leave requests" tab) that it
+showed more filters — Status, Leave Type, Person — than `PLATFORM_FILTERS.md`'s 2026-10-16 sweep had ever
+documented for this screen (that sweep found only 1 filter, `whose`).
+
+**Confirmed genuine gap**: a fresh `grep` of `shared_entities.rb`'s `leaves` entity `filters: [` block found **6
+filters that did not exist (or weren't yet declared) at the time of the original sweep** — `status`, `leave_type`,
+`person`, `year`, `from_date`, `to_date` — none ever individually tested. Closed via new TC-PLT-425 in
+`PLATFORM_FILTERS.md`: all 6 tested individually (13 checks total including combinations and 1 deliberately
+contradictory combination), 13/13 PASS, zero defects. Platform's total registered-filter count updated from 32 to
+38.
+
+**Positive finding, same session**: re-ran the full band-gate cycle fresh (new Policy Band, new Band Assignment,
+real UI login as the assigned user) and found the Leave Type dropdown's long-documented cosmetic gap (listing
+every Active type unfiltered on initial load, confirmed present as recently as the 2026-12-15 regression) no
+longer reproduces — the dropdown now correctly pre-filters to only the band-allowed type on first load. Confirmed
+the server-side guard is still independently enforced (direct model-level test with a disallowed type still
+rejects). Not tied to any specific bug fix commit (the cosmetic gap was never filed as its own bug), but a real,
+positive behavior change worth knowing about for whoever next touches this form. See
+`PLATFORM_LEAVE_CROSS_PLUGIN_FLOW.md`'s "Second fresh re-test (2026-12-17)" section for full detail.

@@ -50,6 +50,23 @@
   underlying refusal. If a TC needs to build a zero-approved-but-spent fixture under an environment that
   defaults to Block mode, switch enforcement to "Warn only" just long enough to log the entry, then switch it
   back to "Block the time entry" immediately after (see `setEnforcementMode()` in `BudgetAuditPage.ts`).
+- **A spec that shells out (CLI/rake tasks with no UI equivalent) must use `execFileSync` with an argv array,
+  never `execSync` with an interpolated shell string.** On this Windows host, `execSync`'s default shell is
+  `cmd.exe`, which parses `%i[...]`-style Ruby percent-literal arrays as its own variable-expansion token and
+  silently mangles any embedded Ruby/rake invocation containing one — `execFileSync` bypasses the host shell's
+  quoting/expansion entirely (env vars go through `-e` flags, not string interpolation). See
+  `automation/utilities/permissionsRake.ts` (Permissions Upgrade suite, RBA-014) for the working pattern.
+- **A Docker Desktop (Windows) bind mount through a directory symlink snapshots content at container-create
+  time and does not pick up a later `git checkout` inside the symlink's target**, even after a container
+  restart. Testing an actual version upgrade (old plugin commit → new) needs the compose volume pointed at the
+  git worktree directory *directly*, not through a symlink — otherwise the container keeps serving the old
+  commit's files indefinitely, which can look exactly like a missing feature (nearly produced a false app bug
+  for RBA-014's project-module migration before the stale mount was found and fixed).
+- **`rake redmineflux_budget_and_audit:permissions`'s `PERMISSIONS=` flag requires `ROLES=` too** — running it
+  alone aborts cleanly (`"Give PERMISSIONS=... together with ROLES=..."`). This is a deliberate guard in the
+  `.rake` source, not an oversight; confirmed live. `ROLES=`+`PERMISSIONS=` together override the suggestion
+  rules entirely — an admin can force even a "never suggested" permission (e.g. `manage_budget_rules`) onto a
+  named role.
 
 ## Confirmed Working
 
@@ -68,10 +85,20 @@
   "View budget dashboard" permission — absent entirely for a role without it, while the rest of Redmine's own
   Overview page content stays visible. Zero app bugs found once the test fixture itself was built correctly
   (see Known Quirks above on the Block-mode/redirect lesson).
+- Permissions on Upgrade (RBA-014): a real version upgrade (replayed via a disposable Docker stack, pre-rba-014
+  commit → current HEAD) grants zero new Budget and Audit permissions to any existing role automatically, while
+  the "Budget and Audit" project module switches on for every pre-existing project and for new-project defaults
+  — confirmed as two fully independent guarantees (module on ≠ permissions granted). `rake
+  redmineflux_budget_and_audit:permissions` dry-run/`APPLY=1`/`ROLES=`/`PERMISSIONS=` all behave per source:
+  additive only, never removes a manually-granted permission, aborts cleanly on an unknown role/permission with
+  nothing partially applied, and its suggestion rules (manage_approved_hours → dashboard+audit;
+  view_time_entries → dashboard only; neither → nothing; rules/locks/global-report never suggested) match the
+  ticket exactly. RELEASE_NOTES.md documents the new permissions and roles. The Configure-page reminder table is
+  confirmed absent (deliberately removed per the ticket). Zero app bugs.
 
 ## Recurring Issues
 
-- One confirmed application bug so far across 8 suites (135 TCs): `BUG-BGA-001` (CSV import round-trip of a
+- One confirmed application bug so far across 9 suites (145 TCs): `BUG-BGA-001` (CSV import round-trip of a
   formula-escaped category name, see Known Quirks above). Every other fix-loop iteration to date has been a
   test-design or environment issue, not a real app defect.
 - When a raw-HTML assertion needs to check "does this project/category name appear in the result", scope it to

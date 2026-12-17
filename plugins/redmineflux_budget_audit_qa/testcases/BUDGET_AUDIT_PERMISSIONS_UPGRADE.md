@@ -5,10 +5,15 @@
 > the `rake redmineflux_budget_and_audit:permissions` dry-run/APPLY/ROLES/PERMISSIONS tool and its suggestion
 > rules, the new permission heading's UI placement, the project-module migration, and the explicitly-removed
 > Configure-page reminder table.
-> **Status: authored 2026-12-16. Not yet executed.** This plugin has not yet been installed anywhere in this
-> repo — these are pre-execution test cases written directly from the production ticket text, per CLAUDE.md's
-> automation-first workflow. Correct any navigation/wording detail, and the real rake task's exact flag names,
-> against the real UI/CLI on first execution.
+> **Status: authored 2026-12-16, executed 2026-12-17 — 10/10 Pass (run twice consecutively clean).** Automated as
+> `automation/tests/BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts`. Zero application bugs — both core ticket
+> guarantees (no silent grant on upgrade; the module switches on automatically, independent of permissions)
+> confirmed live via a disposable from-scratch Docker stack that replayed a real version upgrade (pre-rba-014
+> commit `76f3b83` → current HEAD `2437c94`); see `docs/BUDGET_AUDIT_HANDOFF.md` Run History for the full
+> transcript, including a corrected TC-BGA-117 flag detail (`PERMISSIONS=` requires `ROLES=` too — confirmed a
+> deliberate guard in the real `.rake` source, not an oversight) and a Windows-Docker-symlink mount pitfall that
+> nearly produced a false "app bug" before the real feature was confirmed working. See
+> `reports/BGA-Functional-2026-12-17.md` for the TC-by-TC results.
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin
@@ -108,17 +113,27 @@ the UI parts; the rake invocation is a legitimate server-side command, not a UI 
 **Priority:** High
 **Steps:**
 1. Reset to a known pre-task permission baseline (new test instance or re-run the role-permission export).
-2. Run with `ROLES="Manager"` and `APPLY=1` only (no `PERMISSIONS`) — confirm only Manager's permissions
+2. Run with `ROLES="Developer"` and `APPLY=1` only (no `PERMISSIONS`) — confirm only Developer's permissions
    changed, and it received every permission the default suggestion rules would give it.
-3. Reset again. Run with `PERMISSIONS="view_budget_dashboard"` and `APPLY=1` only (no `ROLES`) — confirm every
-   eligible role gained **only** `view_budget_dashboard`, none of the other suggested permissions.
-4. Reset again. Run with both `ROLES="Manager"` and `PERMISSIONS="view_budget_dashboard"` together, `APPLY=1`.
+3. Reset again. Run `PERMISSIONS="view_budget_dashboard"` **with no `ROLES=`** — confirm the task aborts cleanly
+   (`"Give PERMISSIONS=... together with ROLES=..."`), applying nothing. Then run again with
+   `ROLES="Developer,Reporter"` **and** `PERMISSIONS="view_budget_dashboard"` together, `APPLY=1` — confirm both
+   named roles gain **only** `view_budget_dashboard`, none of their other suggested permissions.
+4. Reset again. Run with `ROLES="Developer"` and `PERMISSIONS="manage_budget_rules"` together, `APPLY=1` — a
+   permission TC-BGA-120 confirms is *never* suggested by default.
 
 **Expected Result:**
 - Step 2: only the named role(s) are touched.
-- Step 3: only the named permission(s) are granted, across whichever roles would normally qualify for them.
-- Step 4: the intersection of both — only Manager, only `view_budget_dashboard` — nothing broader from either
-  dimension leaks through.
+- **Corrected against the real `.rake` source (confirmed live, 2026-12-17): `PERMISSIONS=` requires `ROLES=` —
+  it cannot run standalone.** This is a deliberate guard (`abort 'Give PERMISSIONS=... together with ROLES=...'`
+  in `lib/tasks/budget_and_audit.rake`), not an oversight — the ticket's "`ROLES=`/`PERMISSIONS=` to choose
+  yourself" phrasing never promised either flag works alone. Step 3's combined run: only the named permission is
+  granted, scoped to exactly the named roles — no broader "every eligible role" semantics exist for `PERMISSIONS=`
+  alone.
+- Step 4: `ROLES=`+`PERMISSIONS=` together force exactly that permission onto exactly that role, **even one the
+  default suggestion rules would never pick** — an admin's explicit choice overrides the suggestion gate
+  entirely. Confirmed live: Developer gained `manage_budget_rules` despite it never appearing in any default
+  suggestion (TC-BGA-120).
 
 ---
 
@@ -216,4 +231,5 @@ the UI parts; the rake invocation is a legitimate server-side command, not a UI 
 
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
-| | | | |
+| TC-BGA-113–120, 122 | — (CLI/doc-review TCs, no UI to capture) | `automation/tests/BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts`, run twice, 2026-12-17 | — |
+| TC-BGA-121 | — | Same spec (UI-placement half); module-migration half verified via a disposable upgrade-replay Docker stack, see `docs/BUDGET_AUDIT_HANDOFF.md` Run History | — |

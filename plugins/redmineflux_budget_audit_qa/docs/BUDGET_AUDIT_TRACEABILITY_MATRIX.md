@@ -34,7 +34,7 @@
 | 17 | Dashboard/report export — CSV (formula-injection safe) | RBA-024 (`#132729`) | TC-BGA-091–104 | 14/14 Pass (2026-12-17) | Covered |
 | 18 | Global Budget report (cross-project, filters, sort, totals) | RBA-024 (`#132729`) | TC-BGA-091–104 | 14/14 Pass (2026-12-17) | Covered |
 | 19 | Audit log — every budget-affecting action | cross-cut, all tickets | Embedded as assertions across TC-BGA-001–150 | — | Covered |
-| 20 | Permissions model on upgrade — no auto-grant, rake task, module auto-enable | RBA-014 (`#132719`) | TC-BGA-113–122 | — | Covered |
+| 20 | Permissions model on upgrade — no auto-grant, rake task, module auto-enable | RBA-014 (`#132719`) | TC-BGA-113–122 | 10/10 Pass (2026-12-17, run twice) | Covered |
 | 21 | Core Redmine view patches (not full overrides) — Spent time, Versions, Plugins admin | RBA-017 (`#132722`) | TC-BGA-043 (shared file) + TC-BGA-051–062 | 13/13 Pass, 3 Blocked (060/061/062) (2026-12-17) | Covered |
 | 22 | Minitest suite / disposable test DB release gate | RBA-015 (`#132720`) | TC-BGA-123–128 | — | Covered |
 | 23 | Redmine 5.x/7.x compatibility of RBA-017's rewrite | RBA-017 dev note ("not yet checked") | TC-BGA-054 | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |

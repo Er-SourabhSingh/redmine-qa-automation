@@ -68,3 +68,15 @@ export function getApproveOnlyCredentials(): Credentials {
 export function getViewOnlyCredentials(): Credentials {
   return { username: required('VIEWONLY_USERNAME'), password: required('VIEWONLY_PASSWORD') };
 }
+
+/**
+ * The Redmine Docker container name for this environment, used only by the
+ * Permissions-on-Upgrade suite (RBA-014) to invoke
+ * `rake redmineflux_budget_and_audit:permissions` via `docker exec` — the
+ * task has no UI equivalent, per the suite's own Navigation methodology note
+ * ("the rake invocation is a legitimate server-side command, not a UI
+ * shortcut").
+ */
+export function getDockerContainerName(): string {
+  return required('DOCKER_CONTAINER');
+}

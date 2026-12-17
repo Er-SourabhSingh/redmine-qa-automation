@@ -5,12 +5,14 @@
 > `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`, and (same day, third pass)
 > `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts`, and (same day, fourth pass)
 > `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts`, and (same day, fifth pass)
-> `automation/tests/BUDGET_AUDIT_OVERVIEW_CARD.spec.ts` (Functional — one file per CLAUDE.md §7's naming
-> rule covers all five suites run today). Core View Overrides run three times, CSV Import/Export twice,
+> `automation/tests/BUDGET_AUDIT_OVERVIEW_CARD.spec.ts`, and (same day, sixth pass)
+> `automation/tests/BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts` (Functional — one file per CLAUDE.md §7's naming
+> rule covers all six suites run today). Core View Overrides run three times, CSV Import/Export twice,
 > Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs), Export
-> PDF/CSV five times (three fix-loop iterations, then two clean confirmation runs), and Overview Card four
+> PDF/CSV five times (three fix-loop iterations, then two clean confirmation runs), Overview Card four
 > times (one fix-loop iteration, then two clean confirmation runs, after an initial manual-exploration false
-> alarm) for stability; the reported results below are each suite's final, stable state.
+> alarm), and Permissions Upgrade three times (one fix-loop iteration, then two clean confirmation runs) for
+> stability; the reported results below are each suite's final, stable state.
 
 ## Test Case Execution — BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts
 
@@ -135,6 +137,28 @@
 
 **Summary:** Total executed — 7 Pass / 0 Fail / 1 Blocked / 0 Skipped
 
+## Test Case Execution — BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts
+
+> Run three times total for stability (one fix-loop iteration, then two consecutive clean confirmation runs);
+> all later runs agreed once the TC-BGA-120 fixture-reset fix was applied. Runs serially
+> (`test.describe.configure({ mode: 'serial' })`). CLI-heavy suite — most TCs drive
+> `rake redmineflux_budget_and_audit:permissions` directly via `docker exec` (no UI equivalent exists).
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-113 | Pass |
+| TC-BGA-114 | Pass |
+| TC-BGA-115 | Pass |
+| TC-BGA-116 | Pass |
+| TC-BGA-117 | Pass |
+| TC-BGA-118 | Pass |
+| TC-BGA-119 | Pass |
+| TC-BGA-120 | Pass |
+| TC-BGA-121 | Pass |
+| TC-BGA-122 | Pass |
+
+**Summary:** Total executed — 10 Pass / 0 Fail / 0 Blocked / 0 Skipped
+
 ## Bugs / Defects Found
 
 - **BUG-BGA-001** (Open, Medium) — Re-uploading the downloaded CSV import template unmodified fails with
@@ -142,9 +166,10 @@
   TC-BGA-064 in `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`. See `bugs/open/BUG-BGA-001.md`.
 
 No other application bugs found this session (Core View Overrides suite: zero; Estimated vs Approved suite:
-zero; Export PDF/CSV suite: zero; Overview Card suite: zero — a promising manual-exploration finding was
-retracted before ever being filed, see below). Every other failure encountered during spec authoring across all
-five suites was a test-design or environment issue, fixed in place via the fix-loop (see
+zero; Export PDF/CSV suite: zero; Overview Card suite: zero; Permissions Upgrade suite: zero — two promising
+manual-exploration findings were retracted before ever being filed, see below). Every other failure encountered
+during spec authoring across all six suites was a test-design or environment issue, fixed in place via the
+fix-loop (see
 `docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for the full list: parallel-worker contention against shared
 project state, missing budget approval before logging time in two TCs, a DOM-structure assumption in the
 "Estimated time" total reader, a Redmine-core form quirk with Playwright's `.fill()` not triggering Identifier
@@ -154,8 +179,9 @@ fixture-cleanup gap in TC-BGA-087/088 that leaked a permanent estimated-vs-appro
 own "state is absent" assertion, a missing navigation to the Approved Hours sub-page before TC-BGA-094's "Add
 Approved Hours" click, a relative-`fetch()`-before-navigation failure on several freshly-created `about:blank`
 pages, a false-positive raw-HTML match in TC-BGA-096 against the "Jump to a project" flyout's unrelated "Recently
-used" project list, and the Overview Card suite's own Block-mode/redirect-false-success fixture-building issue
-— see Notes below).
+used" project list, the Overview Card suite's own Block-mode/redirect-false-success fixture-building issue, and
+the Permissions Upgrade suite's own stale-Docker-mount false alarm plus a TC-BGA-120 fixture-reset gap — see
+Notes below).
 
 ## Notes / Findings
 
@@ -202,3 +228,15 @@ used" project list, and the Overview Card suite's own Block-mode/redirect-false-
   exactly per RBA-011, with zero app bugs. TC-BGA-110 (Scarlet theme check) is Blocked — this environment's
   Administration → Settings → Display Theme dropdown offers only Default/Alternate/Classic, no Scarlet theme
   installed to test against.
+- Permissions Upgrade suite note: both of RBA-014's core guarantees confirmed with zero app bugs — a real
+  version upgrade (replayed via a disposable Docker stack built from a `git worktree` at the pre-rba-014 commit,
+  then checked out to current HEAD and restarted) grants zero new permissions to any existing role
+  automatically, while the "Budget and Audit" project module switches on for every pre-existing project and for
+  new-project defaults, independently of permissions. `rake redmineflux_budget_and_audit:permissions`'s
+  dry-run/APPLY/ROLES/PERMISSIONS behavior and suggestion rules all match the ticket. Two near-misses this
+  session, both caught before causing harm: (1) a Windows-Docker-symlink bind-mount staleness issue made the
+  module feature look entirely unimplemented until the mount was pointed at the worktree directly (an almost-
+  filed false `BUG-BGA-002`); (2) TC-BGA-120's fixture roles were accidentally swept into an earlier TC's
+  unscoped `APPLY=1` run on the first pass, fixed by force-resetting their permissions immediately before the
+  assertion. TC-BGA-117 was corrected against the real `.rake` source: `PERMISSIONS=` requires `ROLES=` too (a
+  deliberate guard, not an oversight).

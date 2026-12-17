@@ -26,6 +26,12 @@ export function getAdminCredentials(): Credentials {
   return { username: required('ADMIN_USERNAME'), password: required('ADMIN_PASSWORD') };
 }
 
+/** Admin's Redmine REST API key (from /my/account → API access key → Show),
+ * used only by TC-BGA-049's direct-API assertion. */
+export function getAdminApiKey(): string {
+  return required('ADMIN_API_KEY');
+}
+
 /**
  * Seed user (QA_CREDENTIALS.md "Seed Users" pool) provisioned with the
  * "No Budget Permissions" role for permission-boundary TCs — never a new

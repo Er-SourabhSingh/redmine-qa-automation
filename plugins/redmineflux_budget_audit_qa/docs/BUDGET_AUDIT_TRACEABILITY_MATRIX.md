@@ -27,7 +27,7 @@
 | 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | 11 Pass (011/012/015–020/022/025/026), 5 Not Automated (013/014/021/023/024) (2026-12-16) | Covered |
 | 11 | Category lock/unlock, `lock_budget_category` permission, audit trail | RBA-018 (`#132723`) | TC-BGA-027–042 | 21/21 Pass (2026-12-16) | Covered |
 | 12 | Budget rule modes (Block/Warn) — general | RBA-010 (`#132715`) description | Cross-cut: TC-BGA-043–050, TC-BGA-027–042, TC-BGA-011–026 | — | Covered |
-| 13 | Category-move budget check (Block mode refuses, Warn always allows) | RBA-010 (`#132715`) | TC-BGA-043–050 | — | Covered |
+| 13 | Category-move budget check (Block mode refuses, Warn always allows) | RBA-010 (`#132715`) | TC-BGA-043–050 | 8/8 Pass (2026-12-17) | Covered |
 | 14 | Dashboard → Timesheet link-through (Spent figure, Logged by) | RBA-021 (`#132726`) | TC-BGA-129–138 | — | Covered |
 | 15 | Project Overview budget card — "No budget" chip, permission gate | RBA-011 (`#132716`) | TC-BGA-105–112 | — | Covered |
 | 16 | Dashboard/report export — PDF (multi-page, restyled) | RBA-024 (`#132729`) | TC-BGA-091–104 | — | Covered |
@@ -35,7 +35,7 @@
 | 18 | Global Budget report (cross-project, filters, sort, totals) | RBA-024 (`#132729`) | TC-BGA-091–104 | — | Covered |
 | 19 | Audit log — every budget-affecting action | cross-cut, all tickets | Embedded as assertions across TC-BGA-001–150 | — | Covered |
 | 20 | Permissions model on upgrade — no auto-grant, rake task, module auto-enable | RBA-014 (`#132719`) | TC-BGA-113–122 | — | Covered |
-| 21 | Core Redmine view patches (not full overrides) — Spent time, Versions, Plugins admin | RBA-017 (`#132722`) | TC-BGA-043 (shared file) + TC-BGA-051–062 | — | Covered |
+| 21 | Core Redmine view patches (not full overrides) — Spent time, Versions, Plugins admin | RBA-017 (`#132722`) | TC-BGA-043 (shared file) + TC-BGA-051–062 | 13/13 Pass, 3 Blocked (060/061/062) (2026-12-17) | Covered |
 | 22 | Minitest suite / disposable test DB release gate | RBA-015 (`#132720`) | TC-BGA-123–128 | — | Covered |
 | 23 | Redmine 5.x/7.x compatibility of RBA-017's rewrite | RBA-017 dev note ("not yet checked") | TC-BGA-054 | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |
 | 24 | CI integration of the Minitest suite | RBA-015 dev note ("Not done yet") | TC-BGA-128 (flagged deferred) | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |

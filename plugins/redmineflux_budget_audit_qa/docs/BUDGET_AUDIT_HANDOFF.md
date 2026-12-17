@@ -2,12 +2,10 @@
 
 ## Last Session
 
-- Date: 2026-12-16
+- Date: 2026-12-17
 - Redmine Version: Redmine 6.0-bookworm (Docker, `budget-audit-redmine6-redmine-custom:latest`)
 - Environment: `C:\budget-audit-redmine` — local Docker Compose (Redmine on `localhost:3020`, Postgres 16-alpine
-  on `localhost:5450`), plugin on `development` branch, pulled forward mid-session from commit `d85a8eb` to
-  `2437c94` (picked up `76aeb94` RBA-034 and `2437c94` RBA-035), container restarted, no migration/regression
-  issues
+  on `localhost:5450`), plugin on `development` branch@`2437c94` (unchanged this session)
 
 ## Completed This Session
 
@@ -97,10 +95,48 @@
   text-content-based list filter (`getByRole('list').filter({hasText})`) can never match them even though the
   accessibility-tree snapshot shows the name correctly; fixed by scoping to the sub-nav's own `<ul>` and asserting
   on `getByRole('link', {name})` instead. No application bugs found. See `reports/BGA-Functional-2026-12-16.md`.
-- Remaining **9 suites (108 TCs) still unautomated**, alphabetically: CORE_VIEW_OVERRIDES,
-  CSV_IMPORT_EXPORT_APPROVED_HOURS, ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV, OVERVIEW_CARD, PERMISSIONS_UPGRADE,
-  TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER. (`testcases/` holds 12 suite files total, not 13 — correcting an
-  inaccurate count from an earlier session.)
+- **Fourth suite executed**: `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` (TC-BGA-043–062, covering RBA-010
+  category-move budget check and RBA-017 core view patches) — **21/21 Pass, 4 Blocked** (TC-BGA-054/060/061/062,
+  each `test.skip()` with its own blocking reason — no Redmine 5.x/7.x instance, no vanilla-6.x instance to diff
+  against, no second plugin to test a conflict with, and a code/doc-review TC with no UI action respectively), run
+  three times for stability. Live exploration (MCP Playwright + `curl` with the admin REST API key, added as
+  `ADMIN_API_KEY` in `.env`/`.env.example` and `getAdminApiKey()` in `utilities/env.ts`) confirmed: the exact
+  category-move refusal message format and its exact-equality boundary; bulk-edit applies the check per issue, not
+  as an all-or-nothing batch; the same check applies via the REST API (422, same message, no partial apply); the
+  Spent time "Estimated time" total column is correct both overall and filtered; and — an important nuance, not a
+  defect — the Roadmap page's "Versions" list is a **descending-name sort**, not a creation-timestamp sort (the
+  Settings → Versions admin table is a separate, unpatched, alphabetical-ascending listing); confirmed Admin →
+  Plugins' external links carry `target="_blank" rel="noopener"`. One MCP exploration step (an in-page `fetch()`
+  against a bad category id) triggered a native browser HTTP Basic-Auth popup that only the user could dismiss —
+  switched to `curl`/Node's own `fetch()` outside the page context for all further API checks, with no further
+  issues. Zero application bugs found; six test bugs found and fixed via the fix-loop, all test-design/environment
+  issues: (a) the suite's own tests mutate shared project-level budget-rule state (TC-BGA-046 flips Block/Warn)
+  and heavily hit the same project's forms, which under the config's default `fullyParallel` across 4 workers
+  produced pure-contention navigation timeouts — fixed by adding `test.describe.configure({ mode: 'serial' })` to
+  the spec file itself, confirmed passing with the CLI's default worker count afterward; (b) TC-BGA-051/055 created
+  a fixture issue with no approved-hours budget on its category and then logged time against it — Block mode
+  correctly refused with "Hours exceed the approved limit" shown in `#errorExplanation`, which the test never
+  checked, so the Spent time assertion then failed against zero actually-logged hours — fixed by approving a
+  budget for the category before logging time, as every other TC in this file already does, and asserting
+  `attemptTimeEntry(...).succeeded` is `true`; (c) `spentTimeEstimatedTotal()` read only the inner leaf `<span>`
+  holding the literal label "Estimated time:" (its value lives in a separate sibling text node, confirmed via DOM
+  inspection), always returning an empty string — fixed to read the full rendered body text and extract the value
+  by regex; (d) the same helper hung forever when zero time entries matched the filter, because Redmine shows a
+  plain "No data to display" message instead of any "Estimated time:" total in that case (TC-BGA-056's exact
+  scenario) — fixed to detect that message and return `'0:00'`; (e) `createProject()` used Playwright's `.fill()`
+  on the Name field only, but Redmine's own Identifier auto-fill is driven by a keyup/keypress JS listener that
+  `.fill()` never triggers (confirmed live, independent of this plugin — plain Redmine-core form behavior) —
+  fixed by filling the Identifier field explicitly too; (f) `currentEnforcementMode()` looked for a `<label
+  for="...">` linked to the radio by id, but the radio has no such label — it is itself the child of its own
+  enclosing `<label class="budget_rf_tile">` (confirmed via DOM inspection) — fixed to read that ancestor label's
+  text instead. Also deleted three ad-hoc versions (`v1.0`, `a-early-alpha-name`, `z-latest-created-alpha-last`)
+  left over from this session's own earlier live exploration, since their names (particularly the one starting
+  with `z`) otherwise dominated every version-ordering assertion regardless of what a TC actually created.
+  Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, `testcases/BUDGET_AUDIT_CORE_VIEW_OVERRIDES.md`'s own status
+  line, and `reports/BGA-Functional-2026-12-17.md` accordingly.
+- Remaining **8 suites (~104 TCs) still unautomated**, alphabetically: CSV_IMPORT_EXPORT_APPROVED_HOURS,
+  ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV, OVERVIEW_CARD, PERMISSIONS_UPGRADE, TEST_SUITE_DB, TIMESHEET_LINK,
+  UNDO_TRANSFER.
 
 ## Blockers
 
@@ -121,10 +157,10 @@
 ## Next Session Start Point
 
 1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
-   `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.md` (next suite alphabetically after Category Lock) — write the spec, run it
-   with `npx playwright test --project=admin --reporter=line` from `automation/`, triage any failures via the
-   fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the result. Read this
-   file's Blockers section first — the environment caveat above applies to every new spec.
+   `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.md` (next suite alphabetically after Core View Overrides) —
+   write the spec, run it with `npx playwright test --project=admin --reporter=line` from `automation/`, triage
+   any failures via the fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the
+   result. Read this file's Blockers section first — the environment caveat above applies to every new spec.
 2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, and update/
    append that day's `reports/BGA-<TestingType>-<date>.md`.
 3. Come back to TC-BGA-013/014/024 (need an issue + logged time dated inside/outside a budgeted period) and
@@ -157,3 +193,4 @@ negative TC, not yet confirmed as a defect (the actual submit behavior for a sam
 | 2026-12-16 (continued, 5th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Unblocked TC-BGA-003: confirmed live (direct DOM inspection) that the History table pages at 20 rows and that a category filter's Page 2 link carries `history_category` together with `page=2`. Rewrote the test to seed 25 rows via the UI and assert structurally rather than a hardcoded count (this is a shared, cumulative environment — no category starts at 0 rows). Fixed 2 more test bugs via the fix-loop (too-short test timeout for 25 sequential UI adds; an initial hardcoded-count assumption that broke against pre-existing data). `BUDGET_AUDIT_APPROVED_HOURS_HISTORY.spec.ts` is now **10/10 Pass, 0 Blocked** — first suite fully complete. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
 | 2026-12-16 (continued, 6th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored the Budget by Period feature (Dashboard Period filter, History period chip, Transfer/Undo interaction) and wrote `BUDGET_AUDIT_BUDGET_BY_PERIOD.spec.ts` (TC-BGA-011–026): 21 Pass, 5 deliberately deferred (013/014/021/023/024 — need time-entry fixtures or alert-threshold interaction; 023 has no UI path at all). Fixed 7 test bugs via the fix-loop — cross-test and cross-suite-file category collisions (two TCs' fixtures landing on the same category while `fullyParallel` ran them concurrently, three times over), absolute-value assertions that broke on a suite re-run in this cumulative environment (fixed to delta-based), and an unwaited Period-filter navigation race. Added `createIssueCategory()` to `BudgetAuditPage.ts` as the standing fix for "needs a guaranteed-clean category" — discovered mid-session that every one of the project's 13 seeded categories had, by this point, been touched by some TC. Re-ran both suites together twice more to confirm stability (23/23 both times). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
 | 2026-12-16 (continued, 7th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored the Category Lock feature (RBA-018, `#132723`) via MCP Playwright per the user's own preference, then wrote `BUDGET_AUDIT_CATEGORY_LOCK.spec.ts` (TC-BGA-027–042): 21/21 Pass, run twice for stability. Provisioned two new single-permission roles/users (`Budget Lock Only`/`luna.blossom`, `Budget Approve Only`/`autumn.grace`) in `provision.setup.ts` and two matching `auth.setup.ts` sessions. Fixed a repeatable (not flaky) user-provisioning race by replacing an unreliable existence-probe with "attempt creation unconditionally, tolerate Redmine's own duplicate-login error"; fixed the same unawaited-`selectOption()`-navigation-race bug class as the Budget-by-Period suite (this time in `filterHistoryByCategory`); fixed a locator bug on TC-BGA-041 where the Budget sub-nav's icon-only SVG links (accessible name from `aria-label`/`title` only, no text node) couldn't be matched by a text-content list filter despite the accessibility snapshot showing the name correctly — fixed by scoping to the sub-nav's own `<ul>` and asserting `getByRole('link', {name})` instead. No application bugs found. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
+| 2026-12-17 | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-010 (category-move budget check) and RBA-017 (core view patches) via MCP Playwright + `curl`/REST API, then wrote `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` (TC-BGA-043–062): 21/21 Pass, 4 Blocked (054/060/061/062), run three times for stability. Added `ADMIN_API_KEY` (`.env`/`.env.example`) and `getAdminApiKey()` (`utilities/env.ts`) for TC-BGA-049's direct-API assertion. Fixed 6 test bugs via the fix-loop: suite forced to `test.describe.configure({ mode: 'serial' })` after parallel workers produced pure-contention timeouts against shared project state; TC-BGA-051/055 fixed to approve a budget before logging time (were silently refused with "Hours exceed the approved limit", unchecked); `spentTimeEstimatedTotal()` fixed to read the full body text by regex (was reading only a label-only leaf span) and to treat Redmine's "No data to display" as `0:00`; `createProject()` fixed to fill the Identifier field explicitly (Redmine's own JS auto-fill doesn't fire on Playwright's `.fill()`); `currentEnforcementMode()` fixed to read the radio's own enclosing `<label>` instead of a non-existent `for`-linked one. Deleted 3 leftover manual-exploration versions that were skewing version-ordering assertions. Zero application bugs found. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status line, and `reports/BGA-Functional-2026-12-17.md`. |

@@ -4,8 +4,40 @@
 
 ## Known Quirks
 
+- The Roadmap page's "Versions" sidebar/article list sorts **descending by version name**, not by creation
+  timestamp — the Settings → Versions admin table is a separate, unpatched, ascending-alphabetical listing.
+  "Newest version first" only reads correctly when versions are named so later ones sort alphabetically after
+  earlier ones (e.g. `v1.0` < `v2.0`).
+- Logging time on an issue whose category has no approved-hours budget (or insufficient budget) is correctly
+  refused in Block mode with `#errorExplanation` text `"Hours exceed the approved limit"` — but this is easy to
+  miss in a test: the redirect/re-render looks like any other page load if the result isn't checked.
+- The Budget rules page's enforcement-mode radios (`#rules_over_budget_mode_block`/`_warn`) have **no `for`-linked
+  `<label>`** — each radio is itself the child of its own enclosing `<label class="budget_rf_tile">`.
+
 ## Confirmed Working
+
+- Category-move budget check (RBA-010): Block mode refuses a move the target category's approved-and-unused
+  hours can't cover, exact message `"<category> has only Xh approved and unused, but Yh logged on this issue
+  would move with it. Approve or transfer hours first."`; allows at exact-equality boundary; Warn mode always
+  allows; applies identically via single-issue edit, bulk-edit (per-issue, not all-or-nothing), and the REST API
+  (422, same message, no partial apply).
+- Core view patches (RBA-017): Spent time's "Estimated time" total column is correct overall and filtered to one
+  issue; Admin → Plugins' external links (plugin URL + author link) carry `target="_blank" rel="noopener"`.
 
 ## Recurring Issues
 
+- None application-side so far across 4 suites (85 TCs) — every fix-loop iteration to date has been a test-design
+  or environment issue, never a real app defect.
+
 ## Environment Notes
+
+- Redmine's own "auto-fill Identifier from Name" on `/projects/new` is driven by a keyup/keypress JS listener
+  that Playwright's `.fill()` never triggers (it sets the value directly) — this is plain Redmine-core behavior,
+  unrelated to this plugin. Any spec creating a project via the UI must fill the Identifier field explicitly.
+- This Redmine instance's data is shared and cumulative across every session/suite (see Handoff's Blockers
+  section) — in particular, ad-hoc fixtures created during live MCP exploration (e.g. versions, categories) are
+  NOT automatically cleaned up and can skew a later automated assertion (e.g. a version literally named starting
+  with `z` dominating every "first in descending order" check) until explicitly deleted.
+- Running `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` under the repo's default `fullyParallel` config (4 workers)
+  produces pure-contention navigation timeouts, because its tests mutate shared project-level budget-rule state —
+  the spec forces `test.describe.configure({ mode: 'serial' })` to stay reliable regardless of invocation.

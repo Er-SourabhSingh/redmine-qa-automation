@@ -9,8 +9,12 @@
 >   view-hooks/patches: an "Estimated time" total column on Spent time (incl. grouped views), newest-version-
 >   first ordering on Versions, and plugin/author links on Administration → Plugins opening in a new tab. Dev's
 >   own journal states Redmine 5.x/7.x were **not yet checked** for this rewrite (target is Redmine 6.x).
-> **Status: authored 2026-12-16. Not yet executed — plugin not yet installed in this repo; written from the
-> ticket text ahead of first execution.**
+> **Status: automated and executed 2026-12-17 — `automation/tests/BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts`,
+> 21/21 Pass (run three times for stability; the suite forces `test.describe.configure({ mode: 'serial' })`
+> since it shares one project's mutable budget-rule state), 4 Blocked (TC-BGA-054, TC-BGA-060, TC-BGA-061,
+> TC-BGA-062 — see each TC's own note; `test.skip()` in the spec). Zero app bugs found. TC-BGA-052's "newest
+> version first" is implemented as a descending-name sort on the Roadmap page specifically (not by creation
+> timestamp) — see that TC's note.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit

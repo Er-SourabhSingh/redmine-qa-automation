@@ -308,4 +308,130 @@ export class BudgetAuditPage {
   get auditCategoryFilter(): Locator {
     return this.page.locator('select#category_id');
   }
+
+  // --- RBA-010 category-move budget check / bulk-edit / core view patches ---
+
+  /** Bulk-edits the given issue ids' Category in one submit. Returns, per
+   * issue id, whether it was refused and (if so) the message shown — Redmine
+   * renders a combined "Failed to save N issue(s)..." banner plus one list
+   * item per refused id, e.g. "<msg>: #46". */
+  async bulkSetCategory(issueIds: number[], categoryName: string): Promise<Map<number, { succeeded: boolean; message: string }>> {
+    const idsParam = issueIds.map((id) => `ids[]=${id}`).join('&');
+    await this.page.goto(`/issues/bulk_edit?${idsParam}`);
+    await this.page.getByRole('combobox', { name: 'Category' }).selectOption({ label: categoryName });
+    await this.page.getByRole('button', { name: 'Submit' }).click();
+
+    const result = new Map<number, { succeeded: boolean; message: string }>();
+    const failureItems = this.page.locator('ul li', { hasText: '#' });
+    const failureCount = await failureItems.count().catch(() => 0);
+    const failedIds = new Set<number>();
+    for (let i = 0; i < failureCount; i++) {
+      const text = (await failureItems.nth(i).textContent()) ?? '';
+      const match = text.match(/:\s*#(\d+)\s*$/);
+      if (match) {
+        const id = Number(match[1]);
+        failedIds.add(id);
+        result.set(id, { succeeded: false, message: text.replace(/:\s*#\d+\s*$/, '').trim() });
+      }
+    }
+    for (const id of issueIds) {
+      if (!failedIds.has(id)) result.set(id, { succeeded: true, message: '' });
+    }
+    return result;
+  }
+
+  /** Navigates to Spent time, grouped by issue, optionally filtered to a
+   * single issue id. Returns the page's top-level "Estimated time: X" total
+   * text (e.g. "8:00") — see TC-BGA-051/055/056. */
+  async spentTimeEstimatedTotal(issueId?: number): Promise<string> {
+    const url = issueId
+      ? `/projects/${this.projectIdentifier}/time_entries?set_filter=1&group_by=issue&f[]=issue_id&op[issue_id]=%3D&v[issue_id][]=${issueId}`
+      : `/projects/${this.projectIdentifier}/time_entries?set_filter=1&group_by=issue`;
+    await this.page.goto(url);
+    // Redmine renders a plain "No data to display" message instead of any
+    // "Estimated time:" total when zero time entries match the filter
+    // (confirmed live — see TC-BGA-056) — treat that as a 0:00 total rather
+    // than waiting forever for text that will never appear.
+    const noData = this.page.getByText('No data to display');
+    if (await noData.isVisible().catch(() => false)) {
+      return '0:00';
+    }
+    // The label "Estimated time:" and its value live in separate DOM nodes
+    // (a leaf <span>"Estimated time:"</span> next to a sibling text node
+    // holding the value) — confirmed live via DOM inspection — so reading a
+    // single locator's textContent only ever returns the bare label. Read
+    // the rendered body text instead and extract the value by regex.
+    await this.page.getByText(/Estimated time:/).first().waitFor();
+    const bodyText = await this.page.evaluate(() => document.body.innerText);
+    const match = bodyText.match(/Estimated time:\s*([\d:]+)/);
+    if (!match) throw new Error('"Estimated time:" total not found on Spent time page');
+    return match[1];
+  }
+
+  async createVersion(name: string) {
+    await this.page.goto(this.projectUrl('/versions/new'));
+    await this.page.getByRole('textbox', { name: 'Name' }).fill(name);
+    await this.page.getByRole('button', { name: 'Create' }).click();
+  }
+
+  /** Returns version names in the order the Roadmap page's own "Versions"
+   * sidebar list shows them — this is the user-facing display RBA-017's
+   * "newest version first" patch targets (the admin Settings > Versions
+   * table is a separate, unpatched, alphabetically-sorted listing). */
+  async roadmapVersionOrder(): Promise<string[]> {
+    await this.page.goto(this.projectUrl('/roadmap'));
+    const items = this.page.getByRole('heading', { name: 'Versions' }).locator('xpath=following::ul[1]/li/a');
+    return items.allTextContents();
+  }
+
+  async gotoAdminPlugins() {
+    await this.page.goto('/admin/plugins');
+  }
+
+  /** Creates a brand-new core Redmine project (not this page object's own
+   * `projectIdentifier`) and returns its identifier — used only by
+   * TC-BGA-050 to check the plugin's default budget-rule mode for a project
+   * that has never had its rules touched. */
+  async createProject(name: string): Promise<string> {
+    await this.page.goto('/projects/new');
+    await this.page.getByRole('textbox', { name: 'Name' }).fill(name);
+    // Redmine's own "auto-fill Identifier from Name" behaviour is driven by a
+    // keyup/keypress JS listener that Playwright's fill() never fires (it sets
+    // the value directly) — confirmed live: Identifier stays blank and the
+    // create is refused with "Identifier cannot be blank". Fill it explicitly.
+    const identifier = `tc-bga-050-${Date.now()}`;
+    await this.page.getByRole('textbox', { name: 'Identifier' }).fill(identifier);
+    await this.page.getByRole('button', { name: 'Create', exact: true }).click();
+    const match = this.page.url().match(/\/projects\/([^/]+)/);
+    if (!match) throw new Error(`Project creation did not redirect to /projects/:id (got ${this.page.url()})`);
+    return match[1];
+  }
+
+  /** Reads the currently-saved enforcement-mode radio on Budget rules
+   * ("Block the time entry" vs "Warn only") without changing it. */
+  async currentEnforcementMode(): Promise<string> {
+    await this.gotoBudgetRules();
+    // The radio has no `for`-linked <label> — it is itself the child of its
+    // own enclosing <label class="budget_rf_tile"> (confirmed live via DOM
+    // inspection), so read that ancestor's text instead of looking up a
+    // separate label element by id.
+    const checked = this.page.locator('input[type="radio"][name="rules[over_budget_mode]"]:checked').first();
+    const tile = checked.locator('xpath=ancestor::label[1]');
+    return ((await tile.textContent()) ?? '').trim();
+  }
+
+  /** Every link in the Plugins table pointing at an external (non-Redmine)
+   * URL for this plugin's row, with target/rel — see TC-BGA-053/059. */
+  async pluginExternalLinks(): Promise<{ href: string; target: string; rel: string }[]> {
+    return this.page.evaluate(() => {
+      const links = Array.from(document.querySelectorAll('a[href^="http"]'));
+      return links
+        .filter((a) => !(a as HTMLAnchorElement).href.includes(location.host))
+        .map((a) => ({
+          href: (a as HTMLAnchorElement).href,
+          target: (a as HTMLAnchorElement).target,
+          rel: (a as HTMLAnchorElement).rel,
+        }));
+    });
+  }
 }

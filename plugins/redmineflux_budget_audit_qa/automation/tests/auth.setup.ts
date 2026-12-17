@@ -5,6 +5,7 @@ import {
   getNoPermCredentials,
   getLockOnlyCredentials,
   getApproveOnlyCredentials,
+  getViewOnlyCredentials,
 } from '../utilities/env';
 
 /**
@@ -44,4 +45,10 @@ setup('authenticate as approve-only user', async ({ page }) => {
   const approveOnly = getApproveOnlyCredentials();
   await login(page, approveOnly.username, approveOnly.password);
   await page.context().storageState({ path: '.auth/approveonly.json' });
+});
+
+setup('authenticate as view-only user', async ({ page }) => {
+  const viewOnly = getViewOnlyCredentials();
+  await login(page, viewOnly.username, viewOnly.password);
+  await page.context().storageState({ path: '.auth/viewonly.json' });
 });

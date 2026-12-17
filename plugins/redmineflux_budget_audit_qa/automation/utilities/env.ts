@@ -58,3 +58,13 @@ export function getLockOnlyCredentials(): Credentials {
 export function getApproveOnlyCredentials(): Credentials {
   return { username: required('APPROVEONLY_USERNAME'), password: required('APPROVEONLY_PASSWORD') };
 }
+
+/**
+ * Seed user provisioned with a role that has ONLY "View budget dashboard" —
+ * no "Manage approved hours", no "Lock and unlock budget categories" — for
+ * TC-BGA-089's role (a), confirming the Estimated column/chip/hint need no
+ * permission beyond the existing dashboard-view one.
+ */
+export function getViewOnlyCredentials(): Credentials {
+  return { username: required('VIEWONLY_USERNAME'), password: required('VIEWONLY_PASSWORD') };
+}

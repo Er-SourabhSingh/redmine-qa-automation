@@ -1,10 +1,12 @@
 # Redmineflux Budget and Audit — Functional Testing Report — 2026-12-17
 
 > Sourced directly from `npx playwright test --project=admin` runs against
-> `automation/tests/BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` and (same day, second pass)
-> `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` (Functional — one file per
-> CLAUDE.md §7's naming rule covers both suites run today). Each suite run three/two times for stability
-> respectively; all runs agreed.
+> `automation/tests/BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts`, (same day, second pass)
+> `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`, and (same day, third pass)
+> `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts` (Functional — one file per CLAUDE.md §7's naming
+> rule covers all three suites run today). Core View Overrides run three times, CSV Import/Export twice, and
+> Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs) for stability;
+> the reported results below are each suite's final, stable state.
 
 ## Test Case Execution — BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts
 
@@ -64,19 +66,42 @@
 
 **Summary:** Total executed — 17 Pass / 1 Fail / 0 Blocked / 0 Skipped
 
+## Test Case Execution — BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts
+
+> Run four times total for stability (two fix-loop iterations, then two consecutive clean runs); all agreed
+> once the fix-loop's two issues (below) were resolved. Runs serially
+> (`test.describe.configure({ mode: 'serial' })`).
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-081 | Pass |
+| TC-BGA-082 | Pass |
+| TC-BGA-083 | Pass |
+| TC-BGA-084 | Pass |
+| TC-BGA-085 | Pass |
+| TC-BGA-086 | Pass |
+| TC-BGA-087 | Pass |
+| TC-BGA-088 | Pass |
+| TC-BGA-089 | Pass |
+| TC-BGA-090 | Pass |
+
+**Summary:** Total executed — 10 Pass / 0 Fail / 0 Blocked / 0 Skipped
+
 ## Bugs / Defects Found
 
 - **BUG-BGA-001** (Open, Medium) — Re-uploading the downloaded CSV import template unmodified fails with
   "Unknown category" for any category whose name needed formula-injection-safe escaping. Caught by
   TC-BGA-064 in `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`. See `bugs/open/BUG-BGA-001.md`.
 
-No other application bugs found this session (Core View Overrides suite: zero). Every other failure
-encountered during spec authoring across both suites was a test-design or environment issue, fixed in place
-via the fix-loop (see `docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for the full list: parallel-worker
-contention against shared project state, missing budget approval before logging time in two TCs, a
-DOM-structure assumption in the "Estimated time" total reader, a Redmine-core form quirk with Playwright's
-`.fill()` not triggering Identifier auto-fill, a mislocated `<label>` lookup, and a navigation race in
-`filterHistoryByCategory()` under this environment's now-very-large category dropdown).
+No other application bugs found this session (Core View Overrides suite: zero; Estimated vs Approved suite:
+zero). Every other failure encountered during spec authoring across all three suites was a test-design or
+environment issue, fixed in place via the fix-loop (see `docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for the
+full list: parallel-worker contention against shared project state, missing budget approval before logging
+time in two TCs, a DOM-structure assumption in the "Estimated time" total reader, a Redmine-core form quirk
+with Playwright's `.fill()` not triggering Identifier auto-fill, a mislocated `<label>` lookup, a navigation
+race in `filterHistoryByCategory()` under this environment's now-very-large category dropdown, dashboard-reload
+timeouts under that same environment scale, and a fixture-cleanup gap in TC-BGA-087/088 that leaked a
+permanent estimated-vs-approved mismatch into a later run's own "state is absent" assertion).
 
 ## Notes / Findings
 
@@ -95,3 +120,10 @@ DOM-structure assumption in the "Estimated time" total reader, a Redmine-core fo
   "Export CSV" link (`?format=csv`), not a separate action on the Import/export sub-page as the ticket/
   testcase text implies — a wording nuance, confirmed live, not a defect; the export is still a distinct
   action from the template download, which is all the testcase actually requires.
+- Estimated vs Approved suite note: a new "Budget View Only" role/seed user (`willow.belle`, only "View budget
+  dashboard") was added to the provisioning infrastructure for TC-BGA-089 — no existing role had exactly that
+  single permission. Two test-design issues were fixed via the fix-loop before the suite stabilized at 10/10
+  Pass: dashboard-reload timeouts under this environment's now very-large category table (fixed with generous
+  `test.setTimeout()` values), and a fixture-cleanup gap in TC-BGA-087/088 (their popup-hint fixture categories
+  were left permanently estimated-above-approved since those tests only read the hint and Cancel, which broke
+  TC-BGA-086's "summary note is absent" check on a later run until both categories' gaps were closed).

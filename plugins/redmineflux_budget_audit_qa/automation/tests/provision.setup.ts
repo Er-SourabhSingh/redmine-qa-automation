@@ -5,6 +5,7 @@ import {
   getNoPermCredentials,
   getLockOnlyCredentials,
   getApproveOnlyCredentials,
+  getViewOnlyCredentials,
   projectIdentifier,
 } from '../utilities/env';
 
@@ -100,6 +101,17 @@ setup('provision environment', async ({ page }) => {
     credentials: getApproveOnlyCredentials(),
     displayName: APPROVE_ONLY_DISPLAY_NAME,
   });
+
+  // --- One more single-permission role + member, for TC-BGA-089's role (a) ---
+  // "View budget dashboard" only — no Manage approved hours, no Lock — confirms
+  // the Estimated column/chip/hint need no permission beyond the existing
+  // dashboard-view one (the ticket's own stated "no new permission").
+  await provisionSinglePermissionMember(page, {
+    roleName: VIEW_ONLY_ROLE,
+    permissionLabel: 'View budget dashboard',
+    credentials: getViewOnlyCredentials(),
+    displayName: VIEW_ONLY_DISPLAY_NAME,
+  });
 });
 
 async function provisionSinglePermissionMember(
@@ -167,3 +179,5 @@ const LOCK_ONLY_ROLE = 'Budget Lock Only';
 const LOCK_ONLY_DISPLAY_NAME = 'Luna Blossom';
 const APPROVE_ONLY_ROLE = 'Budget Approve Only';
 const APPROVE_ONLY_DISPLAY_NAME = 'Autumn Grace';
+const VIEW_ONLY_ROLE = 'Budget View Only';
+const VIEW_ONLY_DISPLAY_NAME = 'Willow Belle';

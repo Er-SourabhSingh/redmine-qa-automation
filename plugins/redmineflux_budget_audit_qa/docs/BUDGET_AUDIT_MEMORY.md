@@ -21,6 +21,13 @@
 - The plain CSV export of current totals is the Budget **dashboard's** own "Export CSV" link (`?format=csv`),
   not an action on the Import/export sub-page — the ticket/testcase text's phrasing ("Export action on the
   Import/export page") is a wording nuance, confirmed live, not a defect.
+- Estimated vs Approved (RBA-019): the Dashboard's warning chip ("Estimate above approved", CSS class
+  `budget_rf_chip_warning`) is strictly `estimated > approved` — absent at exact equality and above. Its `title`
+  attribute carries the exact wording `"Issues are estimated at X h, approved is Y h"`. The Add Approved Hours
+  popup's estimate hint reads `"Currently approved: X h · spent: Y h · estimated on issues: Z h. New approved
+  total: W h."` and refreshes fully on a category change — its category-combo button's accessible name becomes
+  the selected category's own name once chosen, so a second category change must be matched by its stable CSS
+  class (`budget_rf_combo_btn`), not by role name.
 
 ## Confirmed Working
 
@@ -34,13 +41,20 @@
 
 ## Recurring Issues
 
-- One confirmed application bug so far across 5 suites (103 TCs): `BUG-BGA-001` (CSV import round-trip of a
+- One confirmed application bug so far across 6 suites (113 TCs): `BUG-BGA-001` (CSV import round-trip of a
   formula-escaped category name, see Known Quirks above). Every other fix-loop iteration to date has been a
   test-design or environment issue, not a real app defect.
 - `filterHistoryByCategory()` in `BudgetAuditPage.ts` occasionally hits a `net::ERR_ABORTED` navigation race
   under this environment's now-very-large category dropdown (hundreds of categories accumulated across
   sessions) — it now retries once internally. If a spec still times out calling it, suspect this before
   assuming an app regression, and consider a generous `test.setTimeout()` for any test that calls it in a loop.
+- Any TC whose purpose is to show a "gap"/"mismatch"/"triggering" state on a shared fixture (e.g. an
+  estimated-vs-approved gap, a lock, an over-budget category) must close that state before the test ends, in
+  this shared cumulative environment — otherwise a *later* run's own "state is absent/clean" assertion can fail
+  against a prior run's never-closed fixture, not an app regression. Confirmed the hard way: TC-BGA-087/088's
+  popup-hint fixture categories (left at 0h approved against 90h/25h estimated, since those tests only read the
+  hint and Cancel) broke TC-BGA-086's "summary note is absent" check on a subsequent run, until both categories'
+  gaps were closed in an `afterAll`.
 
 ## Environment Notes
 

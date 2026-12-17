@@ -23,7 +23,7 @@
 | 6 | CSV import — preview, per-line errors, all-or-nothing transaction | RBA-023 (`#132728`) | TC-BGA-063–080 | 17/18 Pass, 1 Fail (TC-BGA-064, BUG-BGA-001) (2026-12-17) | Covered |
 | 7 | CSV export of current approved totals, formula-injection safe | RBA-023 (`#132728`) | TC-BGA-063–080 | 17/18 Pass, 1 Fail (TC-BGA-064, BUG-BGA-001) (2026-12-17) | Covered |
 | 8 | Budget dashboard — Approved/Spent/Remaining/Estimated/Status table | RBA-019/020/024 | TC-BGA-081–090, TC-BGA-091–104, TC-BGA-011–026 | — | Covered |
-| 9 | Estimated vs Approved column + warning chip + popup hint | RBA-019 (`#132724`) | TC-BGA-081–090 | — | Covered |
+| 9 | Estimated vs Approved column + warning chip + popup hint | RBA-019 (`#132724`) | TC-BGA-081–090 | 16/16 Pass (2026-12-17) | Covered |
 | 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | 11 Pass (011/012/015–020/022/025/026), 5 Not Automated (013/014/021/023/024) (2026-12-16) | Covered |
 | 11 | Category lock/unlock, `lock_budget_category` permission, audit trail | RBA-018 (`#132723`) | TC-BGA-027–042 | 21/21 Pass (2026-12-16) | Covered |
 | 12 | Budget rule modes (Block/Warn) — general | RBA-010 (`#132715`) description | Cross-cut: TC-BGA-043–050, TC-BGA-027–042, TC-BGA-011–026 | — | Covered |

@@ -165,7 +165,40 @@
   (BUG-BGA-001) had to be last, or it would silently skip all the other, currently-passing TCs on every run.
   Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's own status/Notes/Evidence Map, and
   `reports/BGA-Functional-2026-12-17.md` accordingly.
-- Remaining **7 suites (~86 TCs) still unautomated**, alphabetically: ESTIMATED_VS_APPROVED, EXPORT_PDF_CSV,
+- **Sixth suite executed**: `BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts` (TC-BGA-081–090, RBA-019 `#132724`) —
+  **16/16 Pass**, run twice for stability. Live exploration (MCP Playwright) confirmed: the Dashboard's
+  "Estimated (h)" column sums every issue's Estimated time in a category, open and closed treated the same, and
+  shows "—" (not 0) for a category with no estimated issues; the warning chip ("Estimate above approved", CSS
+  class `budget_rf_chip_warning`) appears in the Status cell only when estimated strictly exceeds approved, with
+  its `title` attribute carrying the exact wording "Issues are estimated at X h, approved is Y h" — confirmed
+  absent both at exact equality and above; a manager-level summary note ("Estimates on issues are higher than the
+  approved hours in N category/categories (<names>). Consider approving more hours.") appears site-wide when at
+  least one category has the gap, and is fully absent when none does; the Add Approved Hours popup shows a live
+  hint once a category is selected — "Currently approved: X h · spent: Y h · estimated on issues: Z h. New
+  approved total: W h." — which recalculates "New approved total" as the Approved Hours field changes and
+  refreshes fully on a category-selection change; the feature introduces no new permission (confirmed by adding
+  a new "Budget View Only" role/seed user, `willow.belle`, with only "View budget dashboard" — sees the Estimated
+  column/chip exactly like any other viewer; a role with neither permission is still refused the dashboard
+  itself, unchanged from every other dashboard TC); and the warning chip is purely cosmetic — a category both
+  over its approved-hours budget and showing the chip is still refused identically under Block mode ("Hours
+  exceed the approved limit" in `#errorExplanation`).
+  Zero application bugs found. Two test-design issues fixed via the fix-loop: (a) a plain Dashboard/Approved
+  hours reload occasionally exceeded the default 30s test timeout under this environment's now very-large shared
+  "Budget by category" table — fixed by adding generous `test.setTimeout()` values to every test that reloads the
+  dashboard, same environment-scale pattern as earlier suites; (b) the real root cause of an initially confusing
+  intermittent failure: TC-BGA-087/088 only read the Add Approved Hours popup's hint and Cancel — they never
+  submit an approval — so their fixture categories (90h/25h estimated, 0h approved) were left with a *permanent*
+  estimated-vs-approved gap in this shared, cumulative environment. On a later run of this same spec file, a
+  prior run's own never-closed fixture categories caused TC-BGA-086's "summary note is absent" check to fail,
+  since the note correctly listed those leftover categories. Fixed by closing both categories' gaps in that
+  describe block's own `afterAll` (and cleaning up the actual leftover categories already in the environment via
+  MCP Playwright) — matching the same "close every gap your own test deliberately creates" discipline already
+  applied to TC-BGA-090. Added one new seed role ("Budget View Only") + `getViewOnlyCredentials()`/`.auth/viewonly.json`
+  to the standing provision/auth infrastructure, and four new `BudgetAuditPage.ts` methods (`estimatedVsApprovedRow()`,
+  `estimateWarningSummaryText()`, `openAddApprovedHoursAndSelectCategory()`/`changeAddApprovedHoursCategory()`/
+  `cancelAddApprovedHoursDialog()`, `createIssueWithEstimate()`). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`,
+  the testcase file's own status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md` accordingly.
+- Remaining **6 suites (~76 TCs) still unautomated**, alphabetically: EXPORT_PDF_CSV,
   OVERVIEW_CARD, PERMISSIONS_UPGRADE, TEST_SUITE_DB, TIMESHEET_LINK, UNDO_TRANSFER.
 
 ## Blockers
@@ -187,10 +220,13 @@
 ## Next Session Start Point
 
 1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
-   `BUDGET_AUDIT_ESTIMATED_VS_APPROVED.md` (next suite alphabetically after CSV Import/Export) —
+   `BUDGET_AUDIT_EXPORT_PDF_CSV.md` (next suite alphabetically after Estimated vs Approved) —
    write the spec, run it with `npx playwright test --project=admin --reporter=line` from `automation/`, triage
    any failures via the fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the
-   result. Read this file's Blockers section first — the environment caveat above applies to every new spec.
+   result. Read this file's Blockers section first — the environment caveat above applies to every new spec,
+   and in particular: **close any gap/mismatch state a TC deliberately creates before the test ends** (not just
+   categories/history rows) — a fixture left in a "triggering" state leaks into a later run's own "absent/clean"
+   assertions, exactly as happened with TC-BGA-087/088's fixture categories this session.
    `BUG-BGA-001` is still open — do not report it to production without the user's explicit instruction, and
    remember TC-BGA-064's spec must stay red (not be edited to pass) until it's actually fixed.
 2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, and update/
@@ -231,3 +267,4 @@ defect (the actual submit behavior for a same-category transfer is untested).
 | 2026-12-16 (continued, 7th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored the Category Lock feature (RBA-018, `#132723`) via MCP Playwright per the user's own preference, then wrote `BUDGET_AUDIT_CATEGORY_LOCK.spec.ts` (TC-BGA-027–042): 21/21 Pass, run twice for stability. Provisioned two new single-permission roles/users (`Budget Lock Only`/`luna.blossom`, `Budget Approve Only`/`autumn.grace`) in `provision.setup.ts` and two matching `auth.setup.ts` sessions. Fixed a repeatable (not flaky) user-provisioning race by replacing an unreliable existence-probe with "attempt creation unconditionally, tolerate Redmine's own duplicate-login error"; fixed the same unawaited-`selectOption()`-navigation-race bug class as the Budget-by-Period suite (this time in `filterHistoryByCategory`); fixed a locator bug on TC-BGA-041 where the Budget sub-nav's icon-only SVG links (accessible name from `aria-label`/`title` only, no text node) couldn't be matched by a text-content list filter despite the accessibility snapshot showing the name correctly — fixed by scoping to the sub-nav's own `<ul>` and asserting `getByRole('link', {name})` instead. No application bugs found. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` and `reports/BGA-Functional-2026-12-16.md` accordingly. |
 | 2026-12-17 | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-010 (category-move budget check) and RBA-017 (core view patches) via MCP Playwright + `curl`/REST API, then wrote `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` (TC-BGA-043–062): 21/21 Pass, 4 Blocked (054/060/061/062), run three times for stability. Added `ADMIN_API_KEY` (`.env`/`.env.example`) and `getAdminApiKey()` (`utilities/env.ts`) for TC-BGA-049's direct-API assertion. Fixed 6 test bugs via the fix-loop: suite forced to `test.describe.configure({ mode: 'serial' })` after parallel workers produced pure-contention timeouts against shared project state; TC-BGA-051/055 fixed to approve a budget before logging time (were silently refused with "Hours exceed the approved limit", unchecked); `spentTimeEstimatedTotal()` fixed to read the full body text by regex (was reading only a label-only leaf span) and to treat Redmine's "No data to display" as `0:00`; `createProject()` fixed to fill the Identifier field explicitly (Redmine's own JS auto-fill doesn't fire on Playwright's `.fill()`); `currentEnforcementMode()` fixed to read the radio's own enclosing `<label>` instead of a non-existent `for`-linked one. Deleted 3 leftover manual-exploration versions that were skewing version-ordering assertions. Zero application bugs found. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status line, and `reports/BGA-Functional-2026-12-17.md`. |
 | 2026-12-17 (continued, 2nd pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-023 (CSV import/export of approved hours) via MCP Playwright + in-page `fetch()`, then wrote `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` (TC-BGA-063–080): 17/18 Pass, 1 Fail, run twice for stability. **Found and filed BUG-BGA-001** (open, Medium): re-uploading the downloaded template unmodified — with its own formula-injection-safety-escaped category name intact — is falsely refused as "Unknown category"; confirmed via a minimal repro and at full 198-row scale. TC-BGA-064's spec intentionally asserts the correct behaviour and stays red until the bug is fixed (placed last in the file specifically so its expected failure doesn't skip the rest of this serial-mode suite). Fixed 2 test bugs via the fix-loop: `filterHistoryByCategory()` made resilient to a navigation race under this now-very-large category dropdown (one-retry fallback); several tests' timeouts increased and TC-BGA-075's verification loop reduced from 10 to 3 spot-checked categories after full reloads proved flaky under load. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Notes/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |
+| 2026-12-17 (continued, 3rd pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-019 (Estimated vs Approved check) via MCP Playwright, then wrote `BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts` (TC-BGA-081–090): 16/16 Pass, run twice for stability (after two fix-loop iterations — see below). Confirmed the Estimated column's sum/closed-issue-inclusion/"—" empty state, the warning chip's exact wording and strict-inequality boundary, the dashboard-wide summary note's appear/disappear behaviour, the Add Approved Hours popup's live estimate hint and its per-category refresh, and the no-new-permission + no-effect-on-blocking regression claims — all via live exploration before writing the spec. Zero application bugs found. Added a new "Budget View Only" role/seed user (`willow.belle`) to `provision.setup.ts`/`auth.setup.ts`/`env.ts` for TC-BGA-089, and 4 new `BudgetAuditPage.ts` methods. Fixed 2 test-design issues via the fix-loop: generous `test.setTimeout()` added to every dashboard-reloading test after one timed out under this environment's now very-large category table; and the real root cause of a confusing intermittent failure — TC-BGA-087/088's fixture categories (built to show the estimate-above-approved state for the popup hint) were never closed afterward, so a prior run's own leftover categories broke a *later* run's "summary note is absent" check — fixed by closing both categories' gaps in that describe block's `afterAll`, plus cleaning up the actual leftover categories live via MCP Playwright. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |

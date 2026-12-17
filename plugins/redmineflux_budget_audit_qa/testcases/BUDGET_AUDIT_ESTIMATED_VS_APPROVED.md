@@ -8,7 +8,9 @@
 > **This plugin has not yet been installed/executed anywhere in this repo. These are pre-execution authored
 > test cases per CLAUDE.md's automation-first workflow, written directly from the production ticket ahead of
 > the plugin being installed for execution.**
-> **Status: authored 2026-12-16. Not yet executed.**
+> **Status: authored 2026-12-16, executed 2026-12-17 — 16/16 Pass** via
+> `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts`, run twice for stability. Zero application bugs
+> found. See `reports/BGA-Functional-2026-12-17.md` and `docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for detail.
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin
@@ -202,4 +204,4 @@ neither permission
 
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
-| | | | |
+| TC-BGA-081–090 | (none — no bugs found, per CLAUDE.md §6 screenshots are only for bugs) | `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts` | — |

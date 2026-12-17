@@ -72,6 +72,22 @@ export class BudgetAuditPage {
     return Number(match[1]);
   }
 
+  /** Creates a core Redmine issue in `categoryName` with a given Estimated
+   * time (h), optionally closing it afterward in a second edit — used by the
+   * Estimated vs Approved suite (RBA-019) to build the open/closed issue
+   * fixtures its "sum includes closed issues" TCs depend on. Returns the
+   * issue's numeric id. */
+  async createIssueWithEstimate(subject: string, categoryName: string, estimatedHours: number, close = false): Promise<number> {
+    const id = await this.createIssue(subject, categoryName);
+    await this.page.goto(`/issues/${id}/edit`);
+    await this.page.locator('#issue_estimated_hours').fill(String(estimatedHours));
+    if (close) {
+      await this.page.getByRole('combobox', { name: 'Status' }).selectOption({ label: 'Closed' });
+    }
+    await this.page.getByRole('button', { name: 'Submit' }).click();
+    return id;
+  }
+
   /** Attempts to log time on an issue. Returns the page's flash/error text
    * (if any) so the caller can assert refusal vs. success without needing a
    * separate "did it get refused" branch. */
@@ -152,6 +168,47 @@ export class BudgetAuditPage {
     await dialog.waitFor({ state: 'hidden' });
   }
 
+  /** Opens the "Add Approved Hours" modal and selects a category, without
+   * filling hours/comment or submitting — used to read the estimate hint
+   * line (RBA-019: "Currently approved: X h · spent: Y h · estimated on
+   * issues: Z h. New approved total: W h.") for TC-BGA-087/088, which must
+   * be checked before Save is clicked. Caller is responsible for closing the
+   * dialog afterward (`cancelAddApprovedHoursDialog()`) if not proceeding to
+   * submit. */
+  async openAddApprovedHoursAndSelectCategory(category: string) {
+    await this.addApprovedHoursButton.click();
+    await this.changeAddApprovedHoursCategory(category);
+  }
+
+  /** Re-opens the category combo within an already-open Add Approved Hours
+   * dialog and picks a different category — used by TC-BGA-088 to confirm
+   * the estimate hint updates rather than keeping a stale value. The combo
+   * button's own accessible name becomes the previously-selected category's
+   * name once one is chosen (confirmed live via DOM inspection), so it can't
+   * be matched by a fixed role name on a second change — its CSS class
+   * (`budget_rf_combo_btn`) stays stable across selections and is used
+   * instead, per CLAUDE.md §13's resilient-locator fallback. */
+  async changeAddApprovedHoursCategory(category: string) {
+    const dialog = this.page.getByRole('dialog', { name: 'Add Approved Hours' });
+    await dialog.locator('.budget_rf_combo_btn').click();
+    await dialog.getByRole('textbox', { name: 'Search' }).fill(category);
+    await dialog.getByRole('option', { name: category, exact: true }).click();
+  }
+
+  /** The Add Approved Hours dialog's estimate-hint line, read after
+   * `openAddApprovedHoursAndSelectCategory()` (or after changing the
+   * category/hours within an already-open dialog) — see TC-BGA-087/088. */
+  get addApprovedHoursEstimateHint(): Locator {
+    return this.page.getByRole('dialog', { name: 'Add Approved Hours' }).getByText(/estimated on issues:/);
+  }
+
+  /** Dismisses an open Add Approved Hours dialog without submitting, via its
+   * own "Cancel" button (confirmed live: a clean close with no side effect,
+   * distinct from the "×" Close button which is also available). */
+  async cancelAddApprovedHoursDialog() {
+    await this.page.getByRole('dialog', { name: 'Add Approved Hours' }).getByRole('button', { name: 'Cancel' }).click();
+  }
+
   get transferHoursButton(): Locator {
     return this.page.getByRole('button', { name: 'Transfer hours' });
   }
@@ -223,6 +280,39 @@ export class BudgetAuditPage {
 
   categoryRow(categoryName: string): Locator {
     return this.page.getByRole('row', { name: new RegExp(categoryName) });
+  }
+
+  /** Reads a category's Dashboard row as structured data: the "Estimated
+   * (h)" column text (a number, or "—" when no issue in the category has an
+   * estimate) and, if present, the "Estimate above approved" warning chip's
+   * visible text and its `title` tooltip (which carries the exact
+   * "Issues are estimated at X h, approved is Y h" wording — RBA-019). Reads
+   * directly off the row's HTML rather than individual locators, since the
+   * Status cell holds both the normal status chip and the warning chip
+   * side by side with no distinguishing accessible name. */
+  async estimatedVsApprovedRow(categoryName: string): Promise<{ estimatedText: string; chipText: string | null; chipTitle: string | null }> {
+    return this.page.evaluate((name) => {
+      const rows = Array.from(document.querySelectorAll('table tr'));
+      const row = rows.find((r) => r.textContent?.includes(name));
+      if (!row) throw new Error(`Dashboard row for category "${name}" not found`);
+      const cells = row.querySelectorAll('td');
+      const estimatedText = (cells[3]?.textContent ?? '').trim();
+      const chip = row.querySelector('.budget_rf_chip_warning');
+      return {
+        estimatedText,
+        chipText: chip ? (chip.textContent ?? '').trim() : null,
+        chipTitle: chip ? chip.getAttribute('title') : null,
+      };
+    }, categoryName);
+  }
+
+  /** The Dashboard's manager-level summary note surfaced above/around the
+   * category table when at least one category has estimated > approved
+   * (RBA-019) — `null` when no such note is present. */
+  async estimateWarningSummaryText(): Promise<string | null> {
+    const text = await this.page.evaluate(() => document.body.innerText);
+    const match = text.match(/Estimates on issues are higher than the approved hours[^\n]*/);
+    return match ? match[0] : null;
   }
 
   // --- Import / export ---

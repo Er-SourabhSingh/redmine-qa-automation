@@ -29,7 +29,7 @@
 | 12 | Budget rule modes (Block/Warn) — general | RBA-010 (`#132715`) description | Cross-cut: TC-BGA-043–050, TC-BGA-027–042, TC-BGA-011–026 | — | Covered |
 | 13 | Category-move budget check (Block mode refuses, Warn always allows) | RBA-010 (`#132715`) | TC-BGA-043–050 | 8/8 Pass (2026-12-17) | Covered |
 | 14 | Dashboard → Timesheet link-through (Spent figure, Logged by) | RBA-021 (`#132726`) | TC-BGA-129–138 | — | Covered |
-| 15 | Project Overview budget card — "No budget" chip, permission gate | RBA-011 (`#132716`) | TC-BGA-105–112 | — | Covered |
+| 15 | Project Overview budget card — "No budget" chip, permission gate | RBA-011 (`#132716`) | TC-BGA-105–112 | 7/8 Pass, 1 Blocked — no Scarlet theme (2026-12-17) | Covered |
 | 16 | Dashboard/report export — PDF (multi-page, restyled) | RBA-024 (`#132729`) | TC-BGA-091–104 | 14/14 Pass (2026-12-17) | Covered |
 | 17 | Dashboard/report export — CSV (formula-injection safe) | RBA-024 (`#132729`) | TC-BGA-091–104 | 14/14 Pass (2026-12-17) | Covered |
 | 18 | Global Budget report (cross-project, filters, sort, totals) | RBA-024 (`#132729`) | TC-BGA-091–104 | 14/14 Pass (2026-12-17) | Covered |

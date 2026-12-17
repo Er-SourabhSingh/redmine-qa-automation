@@ -4,11 +4,13 @@
 > `automation/tests/BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts`, (same day, second pass)
 > `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`, and (same day, third pass)
 > `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts`, and (same day, fourth pass)
-> `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts` (Functional — one file per CLAUDE.md §7's naming
-> rule covers all four suites run today). Core View Overrides run three times, CSV Import/Export twice,
-> Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs), and Export
-> PDF/CSV five times (three fix-loop iterations, then two clean confirmation runs) for stability; the reported
-> results below are each suite's final, stable state.
+> `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts`, and (same day, fifth pass)
+> `automation/tests/BUDGET_AUDIT_OVERVIEW_CARD.spec.ts` (Functional — one file per CLAUDE.md §7's naming
+> rule covers all five suites run today). Core View Overrides run three times, CSV Import/Export twice,
+> Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs), Export
+> PDF/CSV five times (three fix-loop iterations, then two clean confirmation runs), and Overview Card four
+> times (one fix-loop iteration, then two clean confirmation runs, after an initial manual-exploration false
+> alarm) for stability; the reported results below are each suite's final, stable state.
 
 ## Test Case Execution — BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts
 
@@ -114,6 +116,25 @@
 
 **Summary:** Total executed — 14 Pass / 0 Fail / 0 Blocked / 0 Skipped
 
+## Test Case Execution — BUDGET_AUDIT_OVERVIEW_CARD.spec.ts
+
+> Run four times total for stability (one fix-loop iteration, then two consecutive clean confirmation runs,
+> after an initial manual-exploration false alarm — see Notes below); all three automated runs agreed once the
+> fixture-setup issue was resolved. Runs serially (`test.describe.configure({ mode: 'serial' })`).
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-105 | Pass |
+| TC-BGA-106 | Pass |
+| TC-BGA-107 | Pass |
+| TC-BGA-108 | Pass |
+| TC-BGA-109 | Pass |
+| TC-BGA-110 | Blocked — no Scarlet theme installed in this environment |
+| TC-BGA-111 | Pass |
+| TC-BGA-112 | Pass |
+
+**Summary:** Total executed — 7 Pass / 0 Fail / 1 Blocked / 0 Skipped
+
 ## Bugs / Defects Found
 
 - **BUG-BGA-001** (Open, Medium) — Re-uploading the downloaded CSV import template unmodified fails with
@@ -121,17 +142,20 @@
   TC-BGA-064 in `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`. See `bugs/open/BUG-BGA-001.md`.
 
 No other application bugs found this session (Core View Overrides suite: zero; Estimated vs Approved suite:
-zero; Export PDF/CSV suite: zero). Every other failure encountered during spec authoring across all four suites
-was a test-design or environment issue, fixed in place via the fix-loop (see `docs/BUDGET_AUDIT_HANDOFF.md`'s Run
-History for the full list: parallel-worker contention against shared project state, missing budget approval
-before logging time in two TCs, a DOM-structure assumption in the "Estimated time" total reader, a Redmine-core
-form quirk with Playwright's `.fill()` not triggering Identifier auto-fill, a mislocated `<label>` lookup, a
-navigation race in `filterHistoryByCategory()` under this environment's now-very-large category dropdown,
-dashboard-reload timeouts under that same environment scale, a fixture-cleanup gap in TC-BGA-087/088 that leaked
-a permanent estimated-vs-approved mismatch into a later run's own "state is absent" assertion, a missing
-navigation to the Approved Hours sub-page before TC-BGA-094's "Add Approved Hours" click, a relative-`fetch()`-
-before-navigation failure on several freshly-created `about:blank` pages, and a false-positive raw-HTML match in
-TC-BGA-096 against the "Jump to a project" flyout's unrelated "Recently used" project list).
+zero; Export PDF/CSV suite: zero; Overview Card suite: zero — a promising manual-exploration finding was
+retracted before ever being filed, see below). Every other failure encountered during spec authoring across all
+five suites was a test-design or environment issue, fixed in place via the fix-loop (see
+`docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for the full list: parallel-worker contention against shared
+project state, missing budget approval before logging time in two TCs, a DOM-structure assumption in the
+"Estimated time" total reader, a Redmine-core form quirk with Playwright's `.fill()` not triggering Identifier
+auto-fill, a mislocated `<label>` lookup, a navigation race in `filterHistoryByCategory()` under this
+environment's now-very-large category dropdown, dashboard-reload timeouts under that same environment scale, a
+fixture-cleanup gap in TC-BGA-087/088 that leaked a permanent estimated-vs-approved mismatch into a later run's
+own "state is absent" assertion, a missing navigation to the Approved Hours sub-page before TC-BGA-094's "Add
+Approved Hours" click, a relative-`fetch()`-before-navigation failure on several freshly-created `about:blank`
+pages, a false-positive raw-HTML match in TC-BGA-096 against the "Jump to a project" flyout's unrelated "Recently
+used" project list, and the Overview Card suite's own Block-mode/redirect-false-success fixture-building issue
+— see Notes below).
 
 ## Notes / Findings
 
@@ -166,3 +190,15 @@ TC-BGA-096 against the "Jump to a project" flyout's unrelated "Recently used" pr
   several tests' freshly-created pages attempting a relative `fetch()` from `about:blank` before ever
   navigating; and TC-BGA-096's raw-HTML assertion false-matching the "Jump to a project" flyout's unrelated
   "Recently used" project list.
+- Overview Card suite note: confirmed the "Hours approved per category" card on Redmine's own core project
+  Overview page (`/projects/<id>`, not a plugin sub-nav tab) correctly renders a red "No budget" chip, in its
+  own row, for a category with approved=0 and spent>0, instead of folding it into the "N more categories have
+  no approved hours" hidden-count line — and that the card is gated entirely behind the "View budget dashboard"
+  permission (absent for a role without it, while the rest of Redmine's own Overview page stays visible). A
+  manual-exploration pass initially misread a Block-mode-refused time entry's misleading post-redirect as a
+  successful fixture build, concluding (incorrectly) that the chip feature was unimplemented; the automated
+  spec's own `beforeAll` assertion caught the real refusal, and switching enforcement to "Warn only" just long
+  enough to build the fixture (then back to "Block the time entry" immediately after) proved the feature works
+  exactly per RBA-011, with zero app bugs. TC-BGA-110 (Scarlet theme check) is Blocked — this environment's
+  Administration → Settings → Display Theme dropdown offers only Default/Alternate/Classic, no Scarlet theme
+  installed to test against.

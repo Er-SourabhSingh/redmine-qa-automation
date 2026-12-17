@@ -389,6 +389,47 @@ export class BudgetAuditPage {
     }, this.projectUrl('/budget?format=csv'));
   }
 
+  // --- Project Overview card ("Hours approved per category", RBA-011) ---
+
+  /** Navigates to Redmine's own core project Overview page (not a plugin
+   * sub-nav tab) — where the "Hours approved per category" card lives. */
+  async gotoOverview() {
+    await this.page.goto(this.projectUrl(''));
+  }
+
+  /** Reads the Overview page's "Hours approved per category" card as
+   * structured data: whether the card is present at all (absent entirely
+   * for a role without "View budget dashboard" — TC-BGA-111/112), the
+   * category rows actually rendered (name/approved/spent/whether the Usage
+   * cell shows a red "No budget" chip instead of the normal bar+%), and the
+   * "N more categories have no approved hours" line's count. Reads directly
+   * off the card's own DOM (`.budget_rf_category_box`) rather than
+   * individual locators, since a missing card has nothing to query a
+   * locator against in the first place. */
+  async overviewCard(): Promise<{
+    present: boolean;
+    rows: { category: string; approved: number; spent: number; hasNoBudgetChip: boolean; spentIsDanger: boolean }[];
+    hiddenCount: number | null;
+  }> {
+    return this.page.evaluate(() => {
+      const heading = Array.from(document.querySelectorAll('h3')).find((h) => h.textContent?.includes('Hours approved per category'));
+      const container = heading?.closest('.budget_rf_category_box') as HTMLElement | null;
+      if (!container) return { present: false, rows: [], hiddenCount: null };
+      const rows = Array.from(container.querySelectorAll('tbody tr')).map((r) => {
+        const cells = r.querySelectorAll('td');
+        return {
+          category: (cells[0]?.textContent ?? '').trim(),
+          approved: parseFloat(cells[1]?.textContent ?? '0'),
+          spent: parseFloat(cells[2]?.textContent ?? '0'),
+          hasNoBudgetChip: /no budget/i.test(cells[3]?.textContent ?? ''),
+          spentIsDanger: (cells[2]?.className ?? '').includes('danger'),
+        };
+      });
+      const hiddenMatch = container.textContent?.match(/(\d+) more categories have no approved hours/);
+      return { present: true, rows, hiddenCount: hiddenMatch ? Number(hiddenMatch[1]) : null };
+    });
+  }
+
   /** Fetches the Budget dashboard's PDF export (`?format=pdf`) as the
    * currently-authenticated session, same rationale as `fetchExportCsv()` —
    * read status/content-type/length directly rather than racing a download

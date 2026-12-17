@@ -3,9 +3,12 @@
 > Source: production ticket **RBA-011 / #132716** — "Project Overview card: show a red 'No budget' chip instead
 > of '—' when hours are spent but none are approved," plus its journal's own `rba-030` follow-up note gating the
 > card on the **View budget dashboard** permission.
-> **Status: authored 2026-12-16. Not yet executed.** This plugin has not yet been installed anywhere in this
-> repo — these are pre-execution test cases written directly from the production ticket text, per CLAUDE.md's
-> automation-first workflow. Correct any navigation/wording detail against the real UI on first execution.
+> **Status: authored 2026-12-16, executed 2026-12-17 — 7/8 Pass, 1 Blocked (TC-BGA-110, run twice consecutively
+> clean).** Automated in `automation/tests/BUDGET_AUDIT_OVERVIEW_CARD.spec.ts`. Zero app bugs — the "No budget"
+> chip feature works exactly per the ticket once a correct approved=0/spent>0 fixture is built (Block-mode
+> enforcement, set by an earlier suite, must be switched to Warn only just long enough to log the fixture's
+> time, then restored). TC-BGA-110 is Blocked — this environment has no Scarlet theme installed. See
+> `reports/BGA-Functional-2026-12-17.md` and `docs/BUDGET_AUDIT_HANDOFF.md`.
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin
@@ -160,4 +163,5 @@ the plugin's "Hours approved per category" card on this page.
 
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
-| | | | |
+| TC-BGA-105–109, 111–112 | — (no bugs found) | `automation/tests/BUDGET_AUDIT_OVERVIEW_CARD.spec.ts` — 7/8 Pass, run twice | — |
+| TC-BGA-110 | — | Skipped — no Scarlet theme installed in this environment | — |

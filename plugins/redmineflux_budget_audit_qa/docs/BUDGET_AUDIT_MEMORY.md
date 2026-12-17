@@ -41,6 +41,15 @@
 - A fresh `browser.newPage()` starts at `about:blank`, which has no base URL — any page-object method that does
   a relative `fetch()` inside `page.evaluate()` (e.g. `fetchExportCsv()`/`fetchBudgetReport()`) will throw
   "Failed to parse URL" if called before the page has navigated anywhere real at least once.
+- **Never trust a redirect alone as proof a time entry succeeded under Block-mode enforcement.** A time-entry
+  form submission refused by Block mode (e.g. logging hours against a zero-approved category) can still land on
+  what looks like a normal post-success redirect (`/time_entries`) — the only reliable proof is re-checking the
+  issue's own Spent time field (or the time-entries list) directly afterward. A manual exploration pass that
+  trusted the redirect alone produced a false "app bug" conclusion for the Overview Card suite's "No budget"
+  chip fixture, which was only caught because the automated spec's own `beforeAll` assertion failed on the real
+  underlying refusal. If a TC needs to build a zero-approved-but-spent fixture under an environment that
+  defaults to Block mode, switch enforcement to "Warn only" just long enough to log the entry, then switch it
+  back to "Block the time entry" immediately after (see `setEnforcementMode()` in `BudgetAuditPage.ts`).
 
 ## Confirmed Working
 
@@ -51,10 +60,18 @@
   (422, same message, no partial apply).
 - Core view patches (RBA-017): Spent time's "Estimated time" total column is correct overall and filtered to one
   issue; Admin → Plugins' external links (plugin URL + author link) carry `target="_blank" rel="noopener"`.
+- Project Overview card (RBA-011): the "Hours approved per category" card on Redmine's own core project Overview
+  page correctly shows a red "No budget" chip, in its own row, for a category with approved=0 and spent>0,
+  instead of folding it into the "N more categories have no approved hours" hidden-count line (which correctly
+  stays limited to true 0-approved/0-spent categories). Over-budget rows' Spent cell still carries
+  `budget_rf_text_danger` as expected (unaffected regression). The whole card is correctly gated behind the
+  "View budget dashboard" permission — absent entirely for a role without it, while the rest of Redmine's own
+  Overview page content stays visible. Zero app bugs found once the test fixture itself was built correctly
+  (see Known Quirks above on the Block-mode/redirect lesson).
 
 ## Recurring Issues
 
-- One confirmed application bug so far across 7 suites (127 TCs): `BUG-BGA-001` (CSV import round-trip of a
+- One confirmed application bug so far across 8 suites (135 TCs): `BUG-BGA-001` (CSV import round-trip of a
   formula-escaped category name, see Known Quirks above). Every other fix-loop iteration to date has been a
   test-design or environment issue, not a real app defect.
 - When a raw-HTML assertion needs to check "does this project/category name appear in the result", scope it to

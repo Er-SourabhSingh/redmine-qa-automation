@@ -13,6 +13,14 @@
   miss in a test: the redirect/re-render looks like any other page load if the result isn't checked.
 - The Budget rules page's enforcement-mode radios (`#rules_over_budget_mode_block`/`_warn`) have **no `for`-linked
   `<label>`** — each radio is itself the child of its own enclosing `<label class="budget_rf_tile">`.
+- CSV import (RBA-023): the Import/export page's "Download CSV" template escapes any category name starting
+  with `=`/`+`/`-`/`@` with a literal leading `'` (formula-injection safety, confirmed correct for that purpose
+  in isolation) — but the import reader does NOT strip that same prefix back off when matching an uploaded row
+  against the category list, so re-uploading the template completely unmodified for such a category falsely
+  reports "Unknown category". See `BUG-BGA-001` (open). The plain CSV export (`?format=csv`) escapes the same way.
+- The plain CSV export of current totals is the Budget **dashboard's** own "Export CSV" link (`?format=csv`),
+  not an action on the Import/export sub-page — the ticket/testcase text's phrasing ("Export action on the
+  Import/export page") is a wording nuance, confirmed live, not a defect.
 
 ## Confirmed Working
 
@@ -26,8 +34,13 @@
 
 ## Recurring Issues
 
-- None application-side so far across 4 suites (85 TCs) — every fix-loop iteration to date has been a test-design
-  or environment issue, never a real app defect.
+- One confirmed application bug so far across 5 suites (103 TCs): `BUG-BGA-001` (CSV import round-trip of a
+  formula-escaped category name, see Known Quirks above). Every other fix-loop iteration to date has been a
+  test-design or environment issue, not a real app defect.
+- `filterHistoryByCategory()` in `BudgetAuditPage.ts` occasionally hits a `net::ERR_ABORTED` navigation race
+  under this environment's now-very-large category dropdown (hundreds of categories accumulated across
+  sessions) — it now retries once internally. If a spec still times out calling it, suspect this before
+  assuming an app regression, and consider a generous `test.setTimeout()` for any test that calls it in a loop.
 
 ## Environment Notes
 

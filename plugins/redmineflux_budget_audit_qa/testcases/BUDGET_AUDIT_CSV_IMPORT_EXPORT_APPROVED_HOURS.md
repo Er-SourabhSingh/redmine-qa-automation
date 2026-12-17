@@ -4,10 +4,12 @@
 > many categories at once") — the ticket's "What the user should get", "Acceptance criteria" and the dev's
 > "Ready for QA" journal note ("Budget > Import / export (needs 'Manage approved hours'); amounts are kept in
 > hundredths of an hour").
-> **This plugin has not yet been installed/executed anywhere in this repo. These are pre-execution authored
-> test cases per CLAUDE.md's automation-first workflow, written directly from the production ticket ahead of
-> the plugin being installed for execution.**
-> **Status: authored 2026-12-16. Not yet executed.**
+> **Status: executed 2026-12-17 via the automated suite
+> (`automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`). 17/18 Pass, 1 Fail —
+> TC-BGA-064's round-trip assertion fails on a confirmed, open application bug, `BUG-BGA-001`
+> (re-uploading the downloaded template unmodified is refused as "Unknown category" because of its own
+> formula-injection-safety escaping). The spec intentionally asserts the correct behaviour and stays red
+> until the bug is fixed, per CLAUDE.md §13's fix-loop rule.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin
@@ -321,14 +323,25 @@ Do not type URLs.
 ## Notes
 
 All 18 planned scenarios (TC-BGA-063–080) are covered within the allotted range — no scenarios from the ticket
-were deferred. Two adjacent risks worth flagging for the next pass once the plugin is installed: (1) whether
-the preview's line-numbering matches the uploaded file's actual line numbers when the header row is counted
-differently than data rows (verify off-by-one at execution time), and (2) whether a category deleted *between*
-downloading the template and uploading it is treated as "unknown category" (TC-BGA-070) or a distinct error —
-confirm and record at first execution.
+were deferred.
+
+**Confirmed at execution (2026-12-17):**
+1. Line-numbering counts the header as line 1, so the first data row is line 2 (confirmed in every
+   line-level error message, e.g. TC-BGA-070's "Line 2: Unknown category...").
+2. A category whose name no longer exists at upload time (never created, or deleted since the template was
+   downloaded) is reported as the same "Unknown category" error as TC-BGA-070 — no distinct error exists for
+   the "deleted since download" case.
+3. **BUG-BGA-001 (filed, open)**: re-uploading the downloaded template *completely unmodified* — i.e. with a
+   category name that needed formula-injection-safe escaping (a leading `'`, per TC-BGA-064) still prefixed
+   exactly as the template wrote it — is refused with a false "Unknown category" error, because the import
+   reader matches the raw category name while the template writer escapes it. This breaks the page's own
+   documented "download, fill, upload" workflow for any category starting with `=`, `+`, `-` or `@`.
+   TC-BGA-064's automated spec intentionally asserts the correct round-trip behaviour and stays red until
+   this is fixed.
 
 ## Evidence Map
 
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
+| TC-BGA-064 | `screenshots/BUG-BGA-001/unknown-category-on-reimported-template.png` | `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` | BUG-BGA-001 |
 | | | | |

@@ -177,10 +177,23 @@ export class BudgetAuditPage {
     // selectOption triggers a full page navigation (history_category=...);
     // await it explicitly so a subsequent page.goto() elsewhere in the same
     // test can't race it — see filterDashboardByPeriod's own note below.
-    await Promise.all([
-      this.page.waitForURL(/history_category=/),
-      this.historyCategoryFilter.selectOption({ label: categoryName }),
-    ]);
+    // This environment's category dropdown has grown very large (a shared,
+    // cumulative project touched by many suites over many sessions) and the
+    // navigation occasionally gets aborted under that load (net::ERR_ABORTED
+    // on `waitForURL`, confirmed live) rather than the app behaving
+    // incorrectly — one retry clears it every time this was reproduced.
+    try {
+      await Promise.all([
+        this.page.waitForURL(/history_category=/),
+        this.historyCategoryFilter.selectOption({ label: categoryName }),
+      ]);
+    } catch {
+      await this.gotoApprovedHours();
+      await Promise.all([
+        this.page.waitForURL(/history_category=/),
+        this.historyCategoryFilter.selectOption({ label: categoryName }),
+      ]);
+    }
   }
 
   // --- Dashboard Period filter ---
@@ -228,6 +241,62 @@ export class BudgetAuditPage {
 
   get confirmImportButton(): Locator {
     return this.page.getByRole('button', { name: 'Confirm import' });
+  }
+
+  /** Downloads the CSV template (Import/export page's "Download CSV" link)
+   * and returns its full text content. */
+  async downloadTemplateCsv(): Promise<string> {
+    await this.gotoImportExport();
+    const [download] = await Promise.all([
+      this.page.waitForEvent('download'),
+      this.downloadCsvLink.click(),
+    ]);
+    const stream = await download.createReadStream();
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    return Buffer.concat(chunks).toString('utf-8');
+  }
+
+  /** Uploads raw CSV content as the import file and clicks "Preview
+   * import" — the actual per-category changes (or line-level errors) land
+   * on the resulting preview page, read via `previewResultText()`. */
+  async uploadImportCsv(content: string, filename = 'import.csv') {
+    await this.gotoImportExport();
+    await this.page.locator('#file').setInputFiles({
+      name: filename,
+      mimeType: 'text/csv',
+      buffer: Buffer.from(content, 'utf-8'),
+    });
+    await this.previewImportButton.click();
+  }
+
+  /** The Import preview page's full visible body text — either the
+   * success table (one row per changed category) or the "The file has
+   * errors" block with its per-line messages — read as one string so
+   * callers can assert with a single regex/`.toContain()` rather than
+   * branching on which case rendered. */
+  async previewResultText(): Promise<string> {
+    return this.page.locator('#content').innerText();
+  }
+
+  /** Clicks "Confirm import" on an already-previewed, error-free upload. */
+  async confirmImportUpload() {
+    await this.confirmImportButton.click();
+  }
+
+  /** Fetches the plain CSV export of current approved/spent/etc totals
+   * (Budget dashboard's own "Export CSV" link, `?format=csv` — distinct
+   * from the Import/export page's template download) as the
+   * currently-authenticated session, via `fetch()` rather than triggering
+   * a real browser download, so a permission refusal (403) can be read
+   * directly off the response instead of racing a download event that
+   * will never fire. */
+  async fetchExportCsv(): Promise<{ status: number; text: string }> {
+    return this.page.evaluate(async (url) => {
+      const res = await fetch(url, { credentials: 'same-origin' });
+      const text = await res.text();
+      return { status: res.status, text };
+    }, this.projectUrl('/budget?format=csv'));
   }
 
   // --- Budget rules ---

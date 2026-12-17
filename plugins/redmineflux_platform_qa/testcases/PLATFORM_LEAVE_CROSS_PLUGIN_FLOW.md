@@ -584,3 +584,70 @@ Pending) both counted toward it.
 
 **Fixtures left in place:** Leave #50 (Aurora Wren, Emergency Leave, 2026-12-23 to 2026-12-28, 4 days, Pending) —
 added to the existing Policy Band/Band Assignment fixtures from TC-PLT-320–325's re-test above.
+
+## TC-PLT-427 — Full recheck of the remaining Leave sections: Leave Policy Band validations, Band Assignment validations, and carried-forward bands (PL-05)
+
+Per explicit user request ("baki saare platform leave sections ka bhi recheck kar lo" — recheck all remaining
+Platform Leave sections too), audited what the Leave module's other screens (Leave Policy Bands, Leave Band
+Assignments) actually have coverage for. The 2026-10-16 full-module pass (TC-PLT-320–324, see "Summary addendum
+2" above) confirmed basic Create/Edit/Delete-unassign CRUD for both entities, but never exercised their specific
+validation rules — those were tested here for the first time, plus one behavior (carried-forward bands) not
+previously tested at all. Filters for all 4 Leave-related screens were separately confirmed accurate against
+source in TC-PLT-349–351/425 (no gap there).
+
+**Source read first**: `LeavePolicyBand` (`leave_policy_band.rb`) and `UserBandAssignment`
+(`user_band_assignment.rb`) models, to know exactly which rules exist before testing them.
+
+### Leave Policy Band validations (admin, `redmine-docker-6-platform`)
+
+1. **Zero leave-type allocation refused** — attempted to create a band with a name but every days field left
+   blank. Refused: `"At least one leave type allocation is required."` **PASS.**
+2. **Duplicate name refused, case-insensitive** — attempted to create a band named
+   `qa-retest-emergencyonly-2026-12-17` (lowercase variant of the already-existing
+   `QA-Retest-EmergencyOnly-2026-12-17`) with a valid allocation. Refused: `"Name has already been taken"`.
+   **PASS.**
+3. **Deletion blocked while people are assigned — positive UX finding.** Opened the detail page of the
+   already-assigned band (id 3, 1 person assigned via Aurora Wren). The Delete action itself was not a clickable
+   link but a disabled icon carrying the exact reason as its accessible label: `"Delete: This band cannot be
+   deleted while 1 person is assigned to it."` — the screen pre-emptively prevents the invalid action rather than
+   erroring only after an attempt, matching the model's own `deletion_blocker` being asked before the delete
+   control is even offered. **PASS**, and a better UX than many of this plugin's other delete-guards, which only
+   error after the click.
+4. **Deletion succeeds when nobody is assigned** — created a disposable band (`QA-DeleteTest-Band-2026-12-17`,
+   id 4, Casual Leave = 2 days, zero assignments), deleted it via the normal confirm dialog (which itself
+   correctly previewed "This will also permanently delete 1 band detail"). Succeeded: `"Successful deletion."`
+   **PASS.**
+
+### Leave Band Assignment validations (admin)
+
+5. **Duplicate assignment refused** — Aurora Wren already has a 2026 assignment (band id 3); attempted a second
+   one for her, same year, different band. Refused: `"User already has a band assigned for this year"`. **PASS.**
+6. **Year-range validation, both layers** — the Year field's own HTML5 `min`/`max` (2021–2031, confirmed via
+   `element.min`/`.max` matching `UserBandAssignment.year_range` exactly, `now ± 5`) blocked `2032` client-side
+   first. Removed the `min`/`max` attributes via `browser_evaluate` and resubmitted the same out-of-range year to
+   confirm the **server-side** guard independently: refused, `"Year must be between 2021 and 2031"` — exact match
+   to both the client constraint and the model's own range. **PASS**, defense in depth confirmed on both layers.
+
+### Carried-forward bands (PL-05) — not previously tested at all
+
+7. **A band assigned only for a PAST year still governs a later year with no assignment of its own.** Created a
+   new band (`QA-CarryForward-SickOnly-2026-12-17`, id 5, Sick Leave = 3 days) and assigned it to `builder-2` —
+   confirmed zero-band for 2026 earlier this session — for **2024 only**, no 2026 assignment at all. Logged in as
+   `builder-2`: the New Leave Request dropdown, for a 2026 request, correctly narrowed to only `"Sick Leave (2 of
+   3 days left)"` (the `2 of 3` itself correct — his pre-existing Leave #12, Sick Leave, 2026-09-30, 1 day,
+   Pending, was already counted) — proving `UserBandAssignment.band_for` genuinely carries the most recent
+   *earlier* assignment forward to govern a year with none of its own, exactly as the model's own "CARRIED
+   FORWARD (PL-05)" comment describes, not just the exact-year case already tested via TC-PLT-320–325/426.
+8. **The days cap also applies correctly under a carried-forward band** — requested 4 working days of Sick Leave
+   (2026-12-28 to 2026-12-31, confirmed via `redmineflux_platform_calculate_leave_days`, exceeding the 2
+   remaining). Refused: `"Only 2 day(s) of Sick Leave left for 2026 under band
+   QA-CarryForward-SickOnly-2026-12-17."` — naming the carried-forward band correctly, not treating the user as
+   zero-band. **PASS.**
+
+**Result: 8/8 PASS across both entities' validation rules plus the carried-forward mechanism — zero defects.**
+This closes the gap the 2026-10-16 pass left (CRUD-only, no validation-rule or carry-forward coverage) and gives
+`LeavePolicyBand`/`UserBandAssignment` their own dedicated validation test, which they never had before.
+
+**Fixtures left in place:** Leave Policy Band id 5 (`QA-CarryForward-SickOnly-2026-12-17`, Sick Leave = 3 days),
+Band Assignment id 4 (Builder 2 · id-5 band · 2024). Band id 4 (`QA-DeleteTest-Band-2026-12-17`) was created and
+deleted within this same TC, so nothing remains of it.

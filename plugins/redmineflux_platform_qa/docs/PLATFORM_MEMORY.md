@@ -1250,3 +1250,33 @@ days/year, 1 day already taken via Leave #46 → 4 remaining going in):
 zero remaining) — not just a number shown on the band's own detail page.** No bugs found. See `TC-PLT-426` in
 `PLATFORM_LEAVE_CROSS_PLUGIN_FLOW.md` for full detail and exact dates/messages. Fixture left in place: Leave #50
 (Aurora Wren, Emergency Leave, 2026-12-23 to 2026-12-28, 4 days, Pending).
+
+## ✅ Full recheck of remaining Leave sections (2026-12-17) — Policy Band / Band Assignment validation rules and carried-forward bands, all previously untested
+
+User asked to recheck all remaining Leave sections ("baki saare platform leave sections ka bhi recheck kar lo").
+Audit found the 2026-10-16 full-module pass (TC-PLT-320–324) only ever exercised basic Create/Edit/Delete-unassign
+CRUD for `LeavePolicyBand`/`UserBandAssignment` — their own model-level validation rules (both read from source
+first: `leave_policy_band.rb`, `user_band_assignment.rb`) had never been individually tested, and the
+carried-forward-band mechanism (PL-05) had never been tested at all. Filters for all 4 Leave screens were
+separately already confirmed accurate (TC-PLT-349–351/425), so no gap there.
+
+**All 8 new checks PASS, zero defects** (full detail in `PLATFORM_LEAVE_CROSS_PLUGIN_FLOW.md` TC-PLT-427):
+- `LeavePolicyBand`: zero-allocation refused, duplicate name refused (case-insensitive), deletion blocked while
+  assigned, deletion succeeds when unassigned.
+- `UserBandAssignment`: duplicate (user+year) refused, year-range (2021–2031, `now±5`) enforced identically on
+  both the client's HTML5 `min`/`max` and the server-side validation (confirmed independently by stripping the
+  HTML attributes and resubmitting).
+- **Carried-forward bands (PL-05), not previously tested at all**: assigned `builder-2` (confirmed zero-band for
+  2026 earlier this same session) a band for **2024 only**. His 2026 New Leave Request dropdown correctly
+  narrowed to only that band's allowed type with the correct remaining-days count — confirming
+  `UserBandAssignment.band_for` genuinely carries the most recent earlier assignment forward to a year with none
+  of its own. The days cap also correctly enforced under the carried-forward band, naming it correctly in the
+  refusal message.
+
+**Positive UX finding**: a Leave Policy Band's Delete control is not merely an action that errors after being
+clicked — when people are assigned to it, the control itself renders as a disabled icon whose accessible label
+already states the exact reason (`"Delete: This band cannot be deleted while 1 person is assigned to it."`),
+matching the model's `deletion_blocker` being asked before the screen even offers the control.
+
+See `TC-PLT-427` for exact messages and fixture IDs. Fixtures left in place: Leave Policy Band id 5
+(`QA-CarryForward-SickOnly-2026-12-17`), Band Assignment id 4 (Builder 2 · 2024).

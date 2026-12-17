@@ -1,7 +1,7 @@
 # Bug Report
 
 - Bug ID: BUG-BGA-001
-- Production Redmine Issue ID: <!-- not yet reported -->
+- Production Redmine Issue ID: #133462 (reported 2026-12-17, linked to TC-BGA-064 / #133325 in Run #757)
 - Title: Re-uploading the downloaded CSV import template unmodified fails with "Unknown category" for any category whose name needed formula-injection-safe escaping
 - Redmine version: Redmine 6.0-bookworm (Docker)
 - Plugin name: Redmineflux Budget and Audit Plugin

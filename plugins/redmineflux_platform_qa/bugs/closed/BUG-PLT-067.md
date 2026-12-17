@@ -67,3 +67,14 @@ Confirmed live:
 
 - Duplicate found: No (related in spirit to the already-closed `BUG-PLT-053`/`BUG-PLT-056`, which covered the
   opposite direction of this same band-gate area, but this is a distinct regression introduced later)
+
+## Follow-up verification (2026-12-17)
+
+User asked directly whether a user with no Leave Band assignment can apply for leave (e.g. Emergency Leave) at
+all. Re-confirmed this fix's intended behavior still holds, live on `redmine-docker-6-platform` (`localhost:3013`,
+a different environment from the original 2026-12-14 retest): `builder-2` (confirmed zero band via
+`UserBandAssignment.band_for` returning `nil`, with `bands_in_use?` true because `aurora.wren` has a band from
+this same session's other testing) opened New Leave Request, saw all 7 active Leave Types unfiltered with no "no
+band" message, and successfully created two leave requests of different types (Comp-Off, then Unpaid Leave) with
+zero gate enforced — exactly the intended "no band, no narrowing" behavior this bug's fix introduced. Still
+CONFIRMED correct, not a reopening — logged here as additional positive confirmation only.

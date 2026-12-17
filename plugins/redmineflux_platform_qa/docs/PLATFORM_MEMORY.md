@@ -1219,3 +1219,34 @@ the server-side guard is still independently enforced (direct model-level test w
 rejects). Not tied to any specific bug fix commit (the cosmetic gap was never filed as its own bug), but a real,
 positive behavior change worth knowing about for whoever next touches this form. See
 `PLATFORM_LEAVE_CROSS_PLUGIN_FLOW.md`'s "Second fresh re-test (2026-12-17)" section for full detail.
+
+## ✅ Band days-allowance cap (PL-05) confirmed as a genuine enforced cap, not a cosmetic label (2026-12-17)
+
+User asked, separately and immediately after the filter-gap closure above, to also test a banded user's
+*days* cap ("banded user ka cap bhi ek bar test kar do") — a second, independent validation in `leave.rb`
+(`within_the_bands_allowance`) distinct from the type gate (`leave_type_is_one_the_band_permits`) already
+re-confirmed the same session. The type gate decides *which* leave types a banded user may pick; this one caps
+*how many days* of an allowed type they may take in a band year before being refused.
+
+**Source read first** (`leave.rb` lines ~396–460) to understand the exact mechanics before testing live: refused
+only when `days.to_d > left` (so landing exactly on the remaining amount is accepted, a request over it is
+refused), `left` computed by summing `days` of every non-Rejected/non-Cancelled leave of that user+type+band-year
+and subtracting from the band's per-type allowance, triggered only when the day count could newly rise (new
+request, or days/type/start_date/user change, or a cancelled/rejected leave reactivated) — never on a plain
+approve/reject/cancel of an existing one.
+
+**Tested live** on Aurora Wren's existing `QA-Retest-EmergencyOnly-2026-12-17` band (Emergency Leave = 5
+days/year, 1 day already taken via Leave #46 → 4 remaining going in):
+- Dropdown's own "N of 5 days left" figure matched the validation's own math before and after every step (4 → 0
+  of 5), confirming the UI's displayed allowance and the server-side enforcement share one source
+  (`band_allowance`).
+- Exceeding the remaining 4 days (requested 6 working days) → refused, exact template message. PASS.
+- Landing exactly on the remaining 4 days (not over) → accepted, Leave #50 created. Confirms the boundary is a
+  strict `>`, not an off-by-one `>=`. PASS.
+- Zero remaining (after Leave #50 consumed the rest) → even a single additional day refused, same exact template
+  with `0` substituted. PASS.
+
+**Result: the band's days allocation is a real, enforced cap in all three states tested (over, exactly-at, and
+zero remaining) — not just a number shown on the band's own detail page.** No bugs found. See `TC-PLT-426` in
+`PLATFORM_LEAVE_CROSS_PLUGIN_FLOW.md` for full detail and exact dates/messages. Fixture left in place: Leave #50
+(Aurora Wren, Emergency Leave, 2026-12-23 to 2026-12-28, 4 days, Pending).

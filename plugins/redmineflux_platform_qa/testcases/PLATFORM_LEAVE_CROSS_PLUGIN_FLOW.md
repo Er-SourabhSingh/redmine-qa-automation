@@ -534,3 +534,53 @@ secondary note), but worth flagging as a genuine behavior change for whoever nex
 **Result: PASS, full cycle confirmed again, plus a positive UI improvement.** Fixtures left in place (Leave
 Policy Band id 3, Band Assignment id 3, Leave #46 for Aurora Wren, plus Leave #47 — a disposable 2025-dated
 fixture created for the same session's filter-testing, see `PLATFORM_FILTERS.md` TC-PLT-425).
+
+## TC-PLT-426 — Band days-allowance cap (`within_the_bands_allowance`, PL-05): the band's days are a cap, not a label
+
+Per explicit user request ("banded user ka cap bhi ek bar test kar do" — test the banded user's days cap too),
+tested the second, independent band-related validation in `leave.rb` — `within_the_bands_allowance` / its
+companion `self.band_allowance`. Unlike the type gate (`leave_type_is_one_the_band_permits`, TC-PLT-320–325,
+already re-confirmed above), this validation caps the *cumulative days* of a leave type a banded user may take
+in a band year, counting all non-Rejected/non-Cancelled leaves of that type/year, and refuses a request once its
+own days would push the total over the band's allocation.
+
+**Source read first** (`app/models/redmineflux_platform/leave.rb`, lines ~396–460): confirmed the exact
+mechanics — triggered on new record or on a change to days/type/start_date/user, or a rejected/cancelled leave
+reactivated; `left = allowance - taken` where `taken` sums `days` of all non-inactive leaves of that
+user+type+band-year; refused only if `days.to_d > left` (so a request landing exactly on the remaining amount is
+accepted, not refused); exact error template: `"Only %{left} day(s) of %{type} left for %{year} under band
+%{band}."`
+
+**Fixture used:** the existing `QA-Retest-EmergencyOnly-2026-12-17` band (id 3, Emergency Leave = 5 days/year),
+already assigned to Aurora Wren for 2026, with Leave #46 (1 day, Pending) already counted — so going in, the
+dropdown read `"Emergency Leave (4 of 5 days left)"`.
+
+Tested via the real UI (Playwright), logged in as `aurora.wren`:
+
+1. **Baseline check** — New Leave Request form's Leave Type dropdown showed exactly `"Emergency Leave (4 of 5
+   days left)"` before any new submission — confirms the "days left" figure shown to the user matches what the
+   validation will enforce (same `band_allowance` call backs both).
+2. **Exceed the remaining allowance** — requested Emergency Leave 2026-12-23 to 2026-12-30 (calculated via
+   `redmineflux_platform_calculate_leave_days` as 6.0 working days, more than the 4 remaining). Submission
+   **refused**, exact message: `"Only 4 day(s) of Emergency Leave left for 2026 under band
+   QA-Retest-EmergencyOnly-2026-12-17."` — matches the error template exactly. **PASS.**
+3. **Land exactly on the remaining allowance (boundary, not over)** — requested Emergency Leave 2026-12-23 to
+   2026-12-28, confirmed via `redmineflux_platform_calculate_leave_days` as exactly 4.0 working days (equal to,
+   not exceeding, the 4 remaining). Submission **succeeded** — Leave #50 created, Status Pending. Confirms
+   `days.to_d > standing[:left]` is a strict `>`, so a request landing exactly on the cap is accepted, not
+   rejected off-by-one. **PASS.**
+4. **Zero remaining** — re-opened New Leave Request: dropdown now read `"Emergency Leave (0 of 5 days left)"`
+   (1 day from Leave #46 + 4 days from Leave #50 = 5 of 5 used). Requested one more day, 2026-12-29 (a single
+   working day). Submission **refused**, exact message: `"Only 0 day(s) of Emergency Leave left for 2026 under
+   band QA-Retest-EmergencyOnly-2026-12-17."` — confirms the cap holds at zero remaining too, not just when
+   partially consumed. **PASS.**
+
+**Result: 3/3 PASS — the band's days allocation is a genuine enforced cap** (exceeding it refused with the exact
+message template, landing exactly on the remaining amount accepted, and zero remaining correctly blocking even a
+single day), not just a cosmetic label on the band's detail page. Both of `leave.rb`'s independent band
+validations — the type gate (TC-PLT-320–325) and the days cap (this TC) — are now confirmed working together:
+Aurora Wren's band now shows 0 of 5 days left for 2026, with Leave #46 (1 day, Pending) and Leave #50 (4 days,
+Pending) both counted toward it.
+
+**Fixtures left in place:** Leave #50 (Aurora Wren, Emergency Leave, 2026-12-23 to 2026-12-28, 4 days, Pending) —
+added to the existing Policy Band/Band Assignment fixtures from TC-PLT-320–325's re-test above.

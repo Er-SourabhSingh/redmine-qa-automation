@@ -5,9 +5,21 @@
 > errors on a disposable Postgres test DB, covering permission checks (403s), block/warn modes, quota modes,
 > transfer atomicity, category move, audit events, alerts, plus new tests for sidebar/role-wise pages, the
 > report, hours-rounding parsing, CSV import and PDF. Ticket explicitly states CI integration is "Not done yet".
-> **This plugin has not yet been installed/executed anywhere in this repo — these are pre-execution authored
-> test cases per CLAUDE.md's automation-first workflow.**
-> **Status: authored 2026-12-16. Not yet executed.**
+> **Status: executed 2026-12-17 — all 6 TCs Pass.** Automated as
+> `automation/tests/BUDGET_AUDIT_TEST_SUITE_DB.spec.ts` (two consecutive clean runs). Real figures differ from
+> the ticket's stale journal claim — see TC-BGA-124's Evidence below — a documentation-staleness finding, not a
+> bug.
+
+## Evidence Map
+
+| TC ID | Result | Evidence |
+|-------|--------|----------|
+| TC-BGA-123 | Pass | Disposable Postgres container `bga-test-pg` (own host/credentials/database), `config/database.yml` `test:` block pointed at it, `RAILS_ENV=test rake db:migrate redmine:plugins:migrate` ran clean. A marker written to `Setting.plugin_redmineflux_budget_and_audit["qa_minitest_marker"]` on the production DB before the run was byte-identical after. Container torn down afterward. |
+| TC-BGA-124 | Pass | `bundle exec rails test plugins/redmineflux_budget_and_audit/test` reported **182 runs, 602 assertions, 0 failures, 0 errors, 0 skips** — not the ticket's stale 2026-12-15 journal figure (139/461), but matches the plugin's own current `CLAUDE.md` ("182 tests, green"). Traced to suite growth between the journal note and this run — a documentation discrepancy, not an app bug. |
+| TC-BGA-125 | Pass | `grep` across `test/**/*.rb` (24 files) confirmed real, substantive coverage for all 7 named acceptance areas. |
+| TC-BGA-126 | Pass | Confirmed real test coverage for all 4 named new-feature areas (sidebar/role pages, report, CSV import, PDF). |
+| TC-BGA-127 | Pass | `test/unit/hours_rounding_test.rb` covers all 7 documented input formats plus more, each asserted against the correct value. |
+| TC-BGA-128 | Pass | `docs/BUDGET_AUDIT_SCOPE.md`'s Out of Scope section explicitly records the CI-integration gap as known/deferred. |
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin

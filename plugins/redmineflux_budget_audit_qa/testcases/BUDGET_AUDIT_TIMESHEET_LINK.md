@@ -5,9 +5,25 @@
 > member name open Redmine's Spent-time list filtered by category (and member); "Logged by" redesigned to round
 > initials badges + "N people", clicking opens a list of everyone with hours, a share bar, and an "Open in Spent
 > time" link; plain text (no link, no error) without "View spent time".
-> **This plugin has not yet been installed/executed anywhere in this repo — these are pre-execution authored
-> test cases per CLAUDE.md's automation-first workflow.**
-> **Status: authored 2026-12-16. Not yet executed.**
+> **Status: executed 2026-12-17.** Automated as `automation/tests/BUDGET_AUDIT_TIMESHEET_LINK.spec.ts` (two
+> consecutive clean runs). Confirmed live that the Timesheet plugin is **not installed** in this environment
+> (`/admin/plugins` lists only Budget and Audit) — this blocks every TC that requires it installed, same class
+> of environment gap as the Scarlet theme / old Redmine versions elsewhere in this plugin.
+
+## Evidence Map
+
+| TC ID | Result | Evidence |
+|-------|--------|----------|
+| TC-BGA-129 | Blocked | Timesheet plugin not installed in this environment — the positive (linked) state has no way to render. |
+| TC-BGA-130 | Blocked | Same environment gap as TC-BGA-129. |
+| TC-BGA-131 | Blocked | Same environment gap as TC-BGA-129. |
+| TC-BGA-132 | Blocked | Same environment gap as TC-BGA-129. |
+| TC-BGA-133 | Blocked | Requires the people-list popup, which requires Timesheet installed. |
+| TC-BGA-134 | Pass | Spent figure renders as plain text (no `<a>`), no flash/error — confirmed via `dashboardSpentAndLoggedByState()`. |
+| TC-BGA-135 | Blocked | Needs Timesheet installed + "View spent time" missing, to isolate from "both missing" (TC-BGA-136) — can't be distinguished with Timesheet not installed at all. |
+| TC-BGA-136 | Pass | Both gates missing (viewonly session): Spent figure plain text, "Logged by" column header absent entirely, no error. |
+| TC-BGA-137 | Pass | A no-perm session attempting `/projects/budget-qa/budget` directly is refused ("You are not authorized..."). Required a live fix first — see Memory. |
+| TC-BGA-138 | Pass | A direct authenticated `fetch()` to the filtered Spent-time URL without "View spent time" (viewonly session) returns a refusal (opaque/403), not 200. |
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin

@@ -4,6 +4,27 @@
 
 ## Known Quirks
 
+- **The MCP API (`/redmineflux_budget_audit/mcp/...`) authenticates strictly via REST API key/Basic auth, never
+  a logged-in browser's own session cookie** — confirmed live while writing the Security suite 2026-12-18. Its
+  routes force `defaults: { format: :json }`, so Redmine's own `user_setup` treats every request here as an API
+  request; a plain `fetch(..., { credentials: 'same-origin' })` from an already-logged-in page still gets a bare
+  401. Any test or tool calling this API must pass `X-Redmine-API-Key` (or HTTP Basic) explicitly — session
+  cookies work for every other page in this plugin, just not this one. Not a plugin bug — standard Redmine
+  API-format behavior, easy to mistake for a broken permission check the first time it's hit.
+- **The Category Locks page (`/budget/locks`) only ever renders a table row for a category that is already
+  locked** — an unlocked category appears solely as an `<option>` in the Lock form's own category-picker
+  `<select>`, never as its own row. A test asserting "this category is not locked" must assert the row is
+  **absent** (count 0), not that an existing row merely lacks an Unlock link — the latter throws
+  "element(s) not found" since the row was never rendered at all.
+- **`PortfolioSummary#rows`** (the global Budget Report, `/budget_report`) only lists a project that has **at
+  least one `ApprovedHour` record** (`next if list.empty?`) — a brand-new project with the module auto-enabled
+  but zero budget activity is silently filtered out of the report entirely, even though it is a perfectly valid
+  project the admin can see. Seed at least one approved-hour record (e.g. via the MCP `create` endpoint) before
+  asserting anything about a fresh project's row in this report.
+- `IssueCategory.name` is capped at Redmine's standard **30-character** column limit — a long literal (e.g. an
+  XSS payload plus a descriptive suffix) silently truncates rather than erroring; keep category-name test
+  fixtures short when the exact string matters for a later assertion.
+
 - The Roadmap page's "Versions" sidebar/article list sorts **descending by version name**, not by creation
   timestamp — the Settings → Versions admin table is a separate, unpatched, ascending-alphabetical listing.
   "Newest version first" only reads correctly when versions are named so later ones sort alphabetically after
@@ -67,6 +88,61 @@
   `.rake` source, not an oversight; confirmed live. `ROLES=`+`PERMISSIONS=` together override the suggestion
   rules entirely — an admin can force even a "never suggested" permission (e.g. `manage_budget_rules`) onto a
   named role.
+- **An unscoped `rake ... permissions APPLY=1` run can silently sweep an unrelated shared fixture role into its
+  blanket grant.** Confirmed live (2026-12-17): the "No Budget Permissions" role (backing `.auth/noperm.json`,
+  meant to have zero budget permissions by design) had accidentally gained `view_budget_dashboard` and
+  `view_time_entries` — traced to an earlier suite's unscoped run sweeping it in via the suggestion rule
+  "`view_time_entries` → grant `view_budget_dashboard`" (see Confirmed Working above). This produced a real false
+  negative on TC-BGA-137 until found and fixed with `Role.find_by(name: "No Budget Permissions").remove_permission!(:view_budget_dashboard)`.
+  **After any session runs the Permissions Upgrade suite's `APPLY=1` TCs, re-verify every "should have zero
+  budget permissions" fixture role's actual permission list before trusting it in a later suite** — don't assume
+  it's still untouched just because no TC in that later suite touches permissions directly.
+- **Undo a transfer (RBA-022):** the Undo link (`_history.html.erb`) appears only on a transfer pair's
+  transfer_in row, gated by `h.transfer_group.present? && h.kind == 'transfer_in'` and not-already-reverted; its
+  confirm popup is rendered as a real HTML `role="alertdialog"` (not `role="dialog"`, and not a native
+  `confirm()`) named "Undo transfer". Undoing creates a reverse transfer pair with the fixed, app-generated
+  comment `"Reverts transfer of {N} h"` (not derived from the original transfer's own comment) and restores both
+  categories' totals exactly; the original pair gets a "Reverted"-class chip, the new reversal pair gets its own
+  distinct chip, and neither the reverted pair nor the reversal pair ever offers its own Undo link again. A
+  second undo attempt on an already-undone `transfer_group` is refused with flash `"This transfer was already
+  undone."`, no double reversal. Undo is refused once the transferred hours are already spent in the receiving
+  category, flash `"The hours are no longer free in the receiving category (they are already spent)."`.
+  Undoing a transfer whose source category has since been deleted is refused cleanly with flash `"Category is
+  invalid"` — no crash. A direct POST to `/approved_hour_undo_transfer` without `manage_approved_hours` is
+  refused 403 (`["You are not authorized to access this page."]`), independent of the link being hidden in the
+  UI — `require_manage_approved_hours` runs before any group/business-logic lookup, so even a bogus/nonexistent
+  group still 403s. A simulated pre-7.0.0 row (`transfer_group: nil`, the column added by migration
+  `20261215000001`) never renders an Undo link, confirmed via a `rails runner`-created row — a logically
+  consistent compatibility boundary, not an explicit version check, and not a bug. Plain Adjustment
+  (non-transfer) rows never get an Undo link either. The route
+  (`approved_hour_undo_transfer_path(project_id:, group:)`) puts both params in the query string via `link_to`,
+  not a path segment — `Project.find(params[:project_id])` accepts either the numeric id or the identifier slug.
+- **A `docker exec` session does not inherit `SECRET_KEY_BASE`.** The official Redmine Docker image's entrypoint
+  script derives `SECRET_KEY_BASE` from `REDMINE_SECRET_KEY_BASE` (or generates `config/initializers/secret_token.rb`)
+  only when the container's own CMD/entrypoint runs — a bare `docker exec <container> bundle exec rails runner
+  '...'` bypasses that entirely and fails with `Missing 'secret_key_base' for 'production' environment`. Fix:
+  pass it explicitly, e.g. `docker exec -e SECRET_KEY_BASE=<value> <container> bundle exec rails runner '...'`
+  (the value is visible via `docker inspect <container> --format '{{range .Config.Env}}{{println .}}{{end}}'`,
+  look for `REDMINE_SECRET_KEY_BASE`).
+
+- **A page-object helper (`filterHistoryByCategory()`, and implicitly `addApprovedHours()`/`transferHours()`)
+  assumes its caller is already on the right page** — these need the Approved Hours sub-page loaded, not the
+  Dashboard, and don't navigate there themselves. Calling one right after a Dashboard-reading helper (e.g.
+  `categoryApprovedAndSpent()`) without an explicit `gotoApprovedHours()` first waits indefinitely for an element
+  that was never on the page, silently consuming the entire test timeout before any real error surfaces.
+- **Calling `filterHistoryByCategory()` twice in a row (different categories) without navigating away in
+  between is a race.** Its own `waitForURL(/history_category=/)` is satisfied the instant it's called if the
+  *current* URL already matches that pattern (true right after a previous filter call) — so the second call's
+  `Promise.all` can resolve before the new navigation has actually landed, and a caller reading the table
+  immediately after sees the previous (stale) category's content. Return to the unfiltered Approved Hours page
+  between consecutive filter calls to force a real, pattern-mismatching navigation each time.
+- **A literal comment string needs the same per-run-unique-suffix treatment as a category name does, in this
+  shared, cumulative environment.** Unlike category names (which already varied this session), a plain comment
+  string reused across a failed run's retry attempts collides with stale rows left by earlier attempts on
+  exact-text matches — confirmed live, this caused a real flaky pass/fail on TC-BGA-139 before every transfer/
+  spend comment in `BUDGET_AUDIT_UNDO_TRANSFER.spec.ts` was given a `${ts}` suffix. An app-generated fixed-format
+  comment (the reversal row's `"Reverts transfer of {N} h"`) can't be made unique this way at all — scope
+  lookups against it by category (itself `ts`-unique) instead of by comment text.
 
 ## Confirmed Working
 
@@ -95,12 +171,34 @@
   view_time_entries → dashboard only; neither → nothing; rules/locks/global-report never suggested) match the
   ticket exactly. RELEASE_NOTES.md documents the new permissions and roles. The Configure-page reminder table is
   confirmed absent (deliberately removed per the ticket). Zero app bugs.
+- Minitest suite / disposable test DB (RBA-015): a genuinely separate, disposable Postgres test DB can be stood
+  up alongside the main dev stack with zero cross-contamination of the production DB (confirmed via a marker
+  value written/re-read byte-identical). The plugin's own Minitest suite runs fully green against it (182 runs,
+  602 assertions, 0 failures/errors/skips) once the container's test gem group is actually installed
+  (`bundle install --with test` — this container ships with `bundle config without: [:development, :test]`,
+  so the test gems are not present by default even though declared in the Gemfile). CI integration is
+  confirmed genuinely absent and tracked as deferred in `BUDGET_AUDIT_SCOPE.md`, not silently treated as done.
+- Dashboard → Timesheet link-through (RBA-021): when the Timesheet plugin is not installed, the Dashboard's
+  Spent figure correctly falls back to plain text (no link, no error), and the "Logged by" column's header
+  itself is hidden entirely for a viewer lacking "View spent time" — the two gates (Timesheet installed; "View
+  spent time" permission) produce the same safe fallback whether one or both are missing. A user without "View
+  budget dashboard" at all is refused reaching the feature via a direct URL, and a user without "View spent
+  time" is independently refused a direct fetch of the underlying Spent-time list URL — the feature has no
+  permission bypass via either route.
 
 ## Recurring Issues
 
-- One confirmed application bug so far across 9 suites (145 TCs): `BUG-BGA-001` (CSV import round-trip of a
-  formula-escaped category name, see Known Quirks above). Every other fix-loop iteration to date has been a
-  test-design or environment issue, not a real app defect.
+- One confirmed application bug so far across all 12 functional suites plus Security and Performance (169 TCs):
+  `BUG-BGA-001` (CSV import round-trip of a formula-escaped category name, see Known Quirks above; reported to
+  production as ztflux `#133462`). Every other fix-loop iteration to date has been a test-design or environment
+  issue, not a real app defect.
+- A freshly-created Playwright `page` (via `browser.newPage()`, or a test's own default `page` fixture before
+  any `goto`) starts at `about:blank` — any page-object method that does `fetch(relativeUrl)` via
+  `page.evaluate()` throws `Failed to parse URL from ...` unless the page has already navigated somewhere
+  same-origin first. Hit repeatedly writing the Security suite (every fresh admin/no-perm/approve-only page used
+  for a direct-fetch check needed an explicit `page.goto()` first) — this is the same gotcha the Undo Transfer
+  suite's `fetchUndoTransferDirect()` already worked around via `gotoOverview()`, just easy to re-forget on a
+  brand-new page object call site.
 - When a raw-HTML assertion needs to check "does this project/category name appear in the result", scope it to
   the actual content under test (a table cell, a specific `href`, an empty-state string) rather than the whole
   page's HTML — Redmine's own chrome (the "Jump to a project" flyout's "Recently used" list, in particular)

@@ -60,6 +60,18 @@ export function getApproveOnlyCredentials(): Credentials {
 }
 
 /**
+ * The approve-only seed user's own REST API key — the MCP API's routes force
+ * `format: :json`, which makes Redmine authenticate via API key/Basic auth
+ * only and never via a logged-in browser's own session cookie (confirmed
+ * live — a session-cookie fetch always gets 401 regardless of being logged
+ * in). Used only by the Security suite's cross-project MCP isolation TCs
+ * (TC-BGA-158/159).
+ */
+export function getApproveOnlyApiKey(): string {
+  return required('APPROVEONLY_API_KEY');
+}
+
+/**
  * Seed user provisioned with a role that has ONLY "View budget dashboard" —
  * no "Manage approved hours", no "Lock and unlock budget categories" — for
  * TC-BGA-089's role (a), confirming the Estimated column/chip/hint need no

@@ -56,6 +56,18 @@ export class BudgetAuditPage {
     await this.page.getByRole('button', { name: 'Create' }).click();
   }
 
+  /** Reads an issue category's numeric id off the Settings > Categories
+   * list, by its exact name — used by TC-BGA-138 to build the Spent-time
+   * filter URL directly, without a prior UI click to derive the id from. */
+  async issueCategoryId(name: string): Promise<number> {
+    await this.page.goto(this.projectUrl('/settings/categories'));
+    const link = this.page.getByRole('row', { name }).getByRole('link', { name: 'Edit' });
+    const href = await link.getAttribute('href');
+    const match = href?.match(/\/issue_categories\/(\d+)\/edit/);
+    if (!match) throw new Error(`Could not find category id for "${name}" (href: ${href})`);
+    return Number(match[1]);
+  }
+
   /** Creates a core Redmine issue (optionally in a given category) and
    * returns its numeric id, parsed from the post-create redirect URL. Used
    * by Category Lock TCs that need an issue to attempt a time entry or a
@@ -628,17 +640,20 @@ export class BudgetAuditPage {
   }
 
   /** Creates a brand-new core Redmine project (not this page object's own
-   * `projectIdentifier`) and returns its identifier — used only by
-   * TC-BGA-050 to check the plugin's default budget-rule mode for a project
-   * that has never had its rules touched. */
-  async createProject(name: string): Promise<string> {
+   * `projectIdentifier`) and returns its identifier — used by TC-BGA-050 to
+   * check the plugin's default budget-rule mode for a project that has
+   * never had its rules touched, and by the Security suite's cross-project
+   * isolation TCs (TC-BGA-157/158/159) to get a genuine second project with
+   * its own categories/records. `idPrefix` keeps each caller's identifiers
+   * distinguishable in the environment. */
+  async createProject(name: string, idPrefix = 'tc-bga-050'): Promise<string> {
     await this.page.goto('/projects/new');
     await this.page.getByRole('textbox', { name: 'Name' }).fill(name);
     // Redmine's own "auto-fill Identifier from Name" behaviour is driven by a
     // keyup/keypress JS listener that Playwright's fill() never fires (it sets
     // the value directly) — confirmed live: Identifier stays blank and the
     // create is refused with "Identifier cannot be blank". Fill it explicitly.
-    const identifier = `tc-bga-050-${Date.now()}`;
+    const identifier = `${idPrefix}-${Date.now()}`;
     await this.page.getByRole('textbox', { name: 'Identifier' }).fill(identifier);
     await this.page.getByRole('button', { name: 'Create', exact: true }).click();
     const match = this.page.url().match(/\/projects\/([^/]+)/);
@@ -659,6 +674,199 @@ export class BudgetAuditPage {
     return ((await tile.textContent()) ?? '').trim();
   }
 
+  // --- Dashboard → Timesheet link-through (RBA-021) ---
+
+  /** Reads the Dashboard's category table for Timesheet-link-related state:
+   * whether a "Logged by" column header exists at all (hidden entirely for a
+   * viewer without "View spent time" — TC-BGA-135/136), and, for the named
+   * category's row, whether its "Spent (h)" cell is rendered as a link
+   * (Timesheet installed + permission) or plain text (either gate missing —
+   * TC-BGA-134/136). */
+  async dashboardSpentAndLoggedByState(categoryName: string): Promise<{ loggedByColumnPresent: boolean; spentIsLink: boolean; spentHref: string | null }> {
+    await this.gotoDashboard();
+    return this.page.evaluate((name) => {
+      const headerCells = Array.from(document.querySelectorAll('table tr th'));
+      const loggedByColumnPresent = headerCells.some((h) => (h.textContent ?? '').trim() === 'Logged by');
+      const rows = Array.from(document.querySelectorAll('table tbody tr'));
+      const row = rows.find((r) => r.textContent?.includes(name));
+      if (!row) throw new Error(`Dashboard row for category "${name}" not found`);
+      const cells = row.querySelectorAll('td');
+      const spentCell = cells[2];
+      const link = spentCell?.querySelector('a') as HTMLAnchorElement | null;
+      return { loggedByColumnPresent, spentIsLink: !!link, spentHref: link ? link.href : null };
+    }, categoryName);
+  }
+
+  /** Attempts to open a project's Budget dashboard directly by URL (not via
+   * nav link) — used by TC-BGA-137 to confirm a user without "View budget
+   * dashboard" is refused before the Timesheet-link feature is ever reached.
+   * Returns whether the dashboard's own content rendered vs. a
+   * refusal (403 page / redirect to login or project overview). */
+  async attemptDirectDashboardAccess(): Promise<{ refused: boolean }> {
+    await this.page.goto(this.projectUrl('/budget'));
+    const forbidden = this.page.getByText(/You are not authorized to access this page|403/);
+    const refused = await forbidden.first().isVisible().catch(() => false);
+    return { refused };
+  }
+
+  /** Fetches Redmine's core Spent-time list URL (filtered by project +
+   * category, the same destination the Dashboard's Spent-figure link would
+   * open) directly as the currently-authenticated session, bypassing the
+   * Dashboard link entirely — used by TC-BGA-138 to confirm Redmine's own
+   * "View spent time" permission check independently refuses a guessed URL,
+   * not just that the Dashboard hides the link. */
+  async fetchSpentTimeListDirect(categoryId: number): Promise<{ status: number }> {
+    const url = this.projectUrl(`/time_entries?set_filter=1&f[]=category_id&op[category_id]=%3D&v[category_id][]=${categoryId}`);
+    // fetch() resolves a relative URL against the current page — a brand-new
+    // page (storageState-only, never navigated) is still about:blank, which
+    // has no valid base to resolve against ("Failed to parse URL from
+    // /projects/..."). Land on the project first so the relative URL has a
+    // real origin/path to resolve relative to.
+    await this.gotoOverview();
+    return this.page.evaluate(async (u) => {
+      const res = await fetch(u, { credentials: 'same-origin', redirect: 'manual' });
+      // redirect: 'manual' surfaces Redmine's redirect-to-login/403 as an
+      // opaque response (status 0) rather than silently following it, so a
+      // refusal is distinguishable from a genuine 200.
+      return { status: res.status };
+    }, url);
+  }
+
+  // --- Undo transfer (RBA-? / BUDGET_AUDIT_UNDO_TRANSFER, TC-BGA-139-150) ---
+
+  /** Locates a History row by its exact comment text — the table is
+   * paginated (20 rows) but every fixture comment in this suite is unique
+   * and created just before being read, so this always lands on the
+   * current page without needing a category filter first. */
+  historyRowByComment(comment: string): Locator {
+    return this.historyRows().filter({ hasText: comment });
+  }
+
+  /** The row's Undo link, if any — scoped to `getByRole('link')` so it never
+   * matches the "Reverted"/"Undo row" `<span>` chips the same cell can hold
+   * instead (see `_history.html.erb`'s kind-cell markup). */
+  undoLinkForComment(comment: string): Locator {
+    return this.historyRowByComment(comment).getByRole('link', { name: /undo/i });
+  }
+
+  /** Reads the `group` query param straight off a transfer_in row's Undo
+   * link href (`approved_hour_undo_transfer_path(project_id:, group:)`) —
+   * this is the same transfer_group the direct-POST helpers below need, so a
+   * caller can capture it once right after creating the transfer and reuse
+   * it later even after the row's own Undo link has disappeared (post-undo,
+   * already-undone, or orphaned-category cases — TC-BGA-144/145/149). */
+  async transferGroupFromUndoLink(comment: string): Promise<string> {
+    const href = await this.undoLinkForComment(comment).getAttribute('href');
+    const match = href?.match(/[?&]group=([^&]+)/);
+    if (!match) throw new Error(`Could not find transfer group for comment "${comment}" (href: ${href})`);
+    return decodeURIComponent(match[1]);
+  }
+
+  /** Clicks a transfer_in row's real Undo link and confirms the plugin's own
+   * HTML `role="dialog"` ("Undo transfer", not a native `confirm()`) via its
+   * "Undo transfer" button — see TC-BGA-139/140. */
+  async clickUndoLinkAndConfirm(comment: string) {
+    await this.undoLinkForComment(comment).click();
+    // Rendered with role="alertdialog" (confirmed live), not "dialog" — same
+    // as the Category Lock unlock-confirm popup elsewhere in this plugin.
+    const dialog = this.page.getByRole('alertdialog', { name: 'Undo transfer' });
+    await dialog.getByRole('button', { name: 'Undo transfer' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+  }
+
+  /** The chip texts shown in a History row's Type cell (kind chip plus, for
+   * a transfer row, the Undo-row/Reverted chip alongside it) — see
+   * TC-BGA-141/150. */
+  async historyRowChipTexts(comment: string): Promise<string[]> {
+    const typeCell = this.historyRowByComment(comment).locator('td').nth(2);
+    return typeCell.locator('.budget_rf_chip').allTextContents();
+  }
+
+  /** Reads a Dashboard category row's Approved(h) and Spent(h) columns as
+   * numbers — see TC-BGA-140/143 (totals restored exactly after an undo). */
+  async categoryApprovedAndSpent(name: string): Promise<{ approved: number; spent: number }> {
+    await this.gotoDashboard();
+    return this.page.evaluate((catName) => {
+      const rows = Array.from(document.querySelectorAll('table tbody tr'));
+      const row = rows.find((r) => r.textContent?.includes(catName));
+      if (!row) throw new Error(`Dashboard row for category "${catName}" not found`);
+      const cells = row.querySelectorAll('td');
+      return { approved: parseFloat(cells[1]?.textContent ?? '0'), spent: parseFloat(cells[2]?.textContent ?? '0') };
+    }, name);
+  }
+
+  /** Deletes a project issue category via core Settings > Categories —
+   * used by TC-BGA-149 to orphan a transfer's source category and confirm
+   * Undo refuses cleanly rather than crashing. Core Redmine's own delete
+   * link uses a native `confirm()`, not the plugin's HTML dialog, so the
+   * native dialog handler is armed just before the click. */
+  async deleteIssueCategory(name: string) {
+    await this.page.goto(this.projectUrl('/settings/categories'));
+    this.page.once('dialog', (d) => d.accept());
+    await this.page.getByRole('row', { name }).getByRole('link', { name: 'Delete' }).click();
+  }
+
+  /** Submits a real (non-fetch) POST to the undo-transfer endpoint as the
+   * current session — a hidden form + `form.submit()`, matching exactly how
+   * the real Undo link itself works (`method: :post` via Rails UJS), so the
+   * resulting flash message lands on the page the same way it would for a
+   * real user click. Used by TC-BGA-144/145/149 to replay an undo attempt
+   * against a transfer_group whose own UI Undo link is no longer available
+   * (already used, or the row no longer offers one). */
+  async submitUndoTransferForm(group: string): Promise<{ flashText: string; url: string }> {
+    await this.page.evaluate(({ projectIdentifier, group }) => {
+      const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = `/approved_hour_undo_transfer?project_id=${encodeURIComponent(projectIdentifier)}&group=${encodeURIComponent(group)}`;
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'authenticity_token';
+      input.value = token;
+      form.appendChild(input);
+      document.body.appendChild(form);
+      form.submit();
+    }, { projectIdentifier: this.projectIdentifier, group });
+    await this.page.waitForLoadState();
+    const flash = this.page.locator('#flash_notice, #flash_error, .flash');
+    const flashText = (await flash.first().textContent().catch(() => '')) ?? '';
+    return { flashText: flashText.trim(), url: this.page.url() };
+  }
+
+  /** Fetches the undo-transfer endpoint directly (not via the UI link) as
+   * the current session — used by TC-BGA-146 to confirm a user lacking
+   * "Manage approved hours" is refused (403) independent of the link being
+   * hidden in the UI. `redirect: 'manual'` and a dummy-but-well-formed group
+   * are fine here: `require_manage_approved_hours` runs before any
+   * group/business-logic lookup, so the 403 fires regardless of whether the
+   * group is real. */
+  async fetchUndoTransferDirect(group: string): Promise<{ status: number; bodyText: string }> {
+    await this.gotoOverview();
+    return this.page.evaluate(async ({ projectIdentifier, group }) => {
+      const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+      const res = await fetch('/approved_hour_undo_transfer', {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ project_id: projectIdentifier, group }).toString(),
+        redirect: 'manual',
+      });
+      let bodyText = '';
+      try {
+        bodyText = await res.text();
+      } catch {
+        // opaque/manual-redirect responses can't always be read as text — fine, status alone proves the refusal
+      }
+      return { status: res.status, bodyText };
+    }, { projectIdentifier: this.projectIdentifier, group });
+  }
+
+  /** The Budget audit log's full visible body text — see TC-BGA-142
+   * ("Transfer undone" event naming the actual user). */
+  async auditLogBodyText(): Promise<string> {
+    await this.gotoAuditLog();
+    return this.page.evaluate(() => document.body.innerText);
+  }
+
   /** Every link in the Plugins table pointing at an external (non-Redmine)
    * URL for this plugin's row, with target/rel — see TC-BGA-053/059. */
   async pluginExternalLinks(): Promise<{ href: string; target: string; rel: string }[]> {
@@ -672,5 +880,87 @@ export class BudgetAuditPage {
           rel: (a as HTMLAnchorElement).rel,
         }));
     });
+  }
+
+  // --- Security (BUDGET_AUDIT_SECURITY, TC-BGA-151-163) ---
+
+  /** Redmine core REST API's own project id for an identifier — the MCP
+   * API's project-scoped routes (`dashboard`, `budget_status`) take the
+   * *numeric* id, not the friendly identifier the web UI uses everywhere
+   * else, so this is needed anywhere this suite calls those routes
+   * directly. */
+  async projectNumericId(identifier: string): Promise<number> {
+    return this.page.evaluate(async (identifier) => {
+      const res = await fetch(`/projects/${identifier}.json`, { credentials: 'same-origin' });
+      const json = await res.json();
+      return json.project.id as number;
+    }, identifier);
+  }
+
+  /** Generic authenticated direct form POST (bypassing any UI control) as
+   * the current session, with a real CSRF token so Rails' authenticity
+   * check passes — used by the endpoint-authorization TCs (TC-BGA-154/155/
+   * 156) to confirm a permission is enforced server-side, not merely by a
+   * hidden button, exactly as `submitUndoTransferForm`/
+   * `fetchUndoTransferDirect` already do for the Undo-transfer suite. */
+  async fetchFormPostDirect(path: string, body: Record<string, string>): Promise<{ status: number; bodyText: string }> {
+    return this.page.evaluate(async ({ path, body }) => {
+      const token = (document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null)?.content ?? '';
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { 'X-CSRF-Token': token, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams(body).toString(),
+        redirect: 'manual',
+        credentials: 'same-origin',
+      });
+      let bodyText = '';
+      try {
+        bodyText = await res.text();
+      } catch {
+        // opaque/manual-redirect responses can't always be read as text — status alone proves the refusal
+      }
+      return { status: res.status, bodyText };
+    }, { path, body });
+  }
+
+  /** Generic MCP API call (`/redmineflux_budget_audit/mcp/...`) authenticated
+   * via REST API key, not the browser's own session cookie. Confirmed live:
+   * these routes force `defaults: { format: :json }`, which makes Redmine's
+   * own `user_setup` authenticate strictly via API key/Basic auth for every
+   * request here — a logged-in browser session's cookie is simply never
+   * consulted, so a cookie-only fetch always gets 401 regardless of being
+   * logged in (see `BUDGET_AUDIT_MEMORY.md`). `apiKey` is required for every
+   * call this suite makes to these routes; the one unauthenticated-access
+   * check (TC-BGA-152) covers the no-key case separately via a bare
+   * `request` fixture instead of this method. Used by the cross-project MCP
+   * isolation TCs (TC-BGA-157/158/159). */
+  async fetchMcpDirect(path: string, apiKey: string, options?: { method?: 'GET' | 'POST'; body?: Record<string, unknown> }): Promise<{ status: number; json: any }> {
+    return this.page.evaluate(async ({ path, apiKey, options }) => {
+      const init: RequestInit = {
+        method: options?.method ?? 'GET',
+        headers: { 'X-Redmine-API-Key': apiKey },
+      };
+      if (options?.body) {
+        init.headers = { ...(init.headers as Record<string, string>), 'Content-Type': 'application/json' };
+        init.body = JSON.stringify(options.body);
+      }
+      const res = await fetch(path, init);
+      let json: any = null;
+      try {
+        json = await res.json();
+      } catch {
+        // a refusal response may have no JSON body at all (e.g. a plain redirect) — status alone still proves it
+      }
+      return { status: res.status, json };
+    }, { path, apiKey, options });
+  }
+
+  /** Reads the raw HTML source of the current page (not the rendered DOM
+   * text) — used by the script-injection TCs (TC-BGA-160/161) to confirm a
+   * payload appears escaped (`&lt;script&gt;`) in the actual markup, not
+   * just absent from `innerText` (which would also be true of an
+   * executed, now-invisible script tag). */
+  async rawHtmlSource(): Promise<string> {
+    return this.page.content();
   }
 }

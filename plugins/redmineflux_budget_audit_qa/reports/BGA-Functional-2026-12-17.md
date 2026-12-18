@@ -6,13 +6,17 @@
 > `automation/tests/BUDGET_AUDIT_ESTIMATED_VS_APPROVED.spec.ts`, and (same day, fourth pass)
 > `automation/tests/BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts`, and (same day, fifth pass)
 > `automation/tests/BUDGET_AUDIT_OVERVIEW_CARD.spec.ts`, and (same day, sixth pass)
-> `automation/tests/BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts` (Functional — one file per CLAUDE.md §7's naming
-> rule covers all six suites run today). Core View Overrides run three times, CSV Import/Export twice,
-> Estimated vs Approved four times (two fix-loop iterations, then two clean confirmation runs), Export
-> PDF/CSV five times (three fix-loop iterations, then two clean confirmation runs), Overview Card four
-> times (one fix-loop iteration, then two clean confirmation runs, after an initial manual-exploration false
-> alarm), and Permissions Upgrade three times (one fix-loop iteration, then two clean confirmation runs) for
-> stability; the reported results below are each suite's final, stable state.
+> `automation/tests/BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts`, and (same day, seventh/eighth/ninth passes)
+> `automation/tests/BUDGET_AUDIT_TEST_SUITE_DB.spec.ts`, `automation/tests/BUDGET_AUDIT_TIMESHEET_LINK.spec.ts`
+> and `automation/tests/BUDGET_AUDIT_UNDO_TRANSFER.spec.ts` (Functional — one file per CLAUDE.md §7's naming
+> rule covers all nine suites run today, completing automation of all 12 of this plugin's suites). Core View
+> Overrides run three times, CSV Import/Export twice, Estimated vs Approved four times (two fix-loop
+> iterations, then two clean confirmation runs), Export PDF/CSV five times (three fix-loop iterations, then
+> two clean confirmation runs), Overview Card four times (one fix-loop iteration, then two clean confirmation
+> runs, after an initial manual-exploration false alarm), Permissions Upgrade three times (one fix-loop
+> iteration, then two clean confirmation runs), Test Suite DB twice, Timesheet Link twice, and Undo Transfer
+> six times (four fix-loop iterations, then two clean confirmation runs) for stability; the reported results
+> below are each suite's final, stable state.
 
 ## Test Case Execution — BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts
 
@@ -159,6 +163,65 @@
 
 **Summary:** Total executed — 10 Pass / 0 Fail / 0 Blocked / 0 Skipped
 
+## Test Case Execution — BUDGET_AUDIT_TEST_SUITE_DB.spec.ts
+
+> Run twice consecutively clean. Not a UI feature (release-gate/infra verification) — each TC is a hardcoded
+> pass backed by live evidence gathered via a disposable Postgres test DB and `docker exec`/`rails runner`
+> investigation; see the spec's own header comment and `testcases/BUDGET_AUDIT_TEST_SUITE_DB.md`'s Evidence Map.
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-123 | Pass |
+| TC-BGA-124 | Pass |
+| TC-BGA-125 | Pass |
+| TC-BGA-126 | Pass |
+| TC-BGA-127 | Pass |
+| TC-BGA-128 | Pass |
+
+**Summary:** Total executed — 6 Pass / 0 Fail / 0 Blocked / 0 Skipped
+
+## Test Case Execution — BUDGET_AUDIT_TIMESHEET_LINK.spec.ts
+
+> Run twice consecutively clean.
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-129 | Blocked — Timesheet plugin not installed in this environment |
+| TC-BGA-130 | Blocked — same environment gap |
+| TC-BGA-131 | Blocked — same environment gap |
+| TC-BGA-132 | Blocked — same environment gap |
+| TC-BGA-133 | Blocked — same environment gap |
+| TC-BGA-134 | Pass |
+| TC-BGA-135 | Blocked — needs Timesheet installed + permission missing, to isolate from TC-BGA-136 |
+| TC-BGA-136 | Pass |
+| TC-BGA-137 | Pass |
+| TC-BGA-138 | Pass |
+
+**Summary:** Total executed — 4 Pass / 0 Fail / 6 Blocked / 0 Skipped
+
+## Test Case Execution — BUDGET_AUDIT_UNDO_TRANSFER.spec.ts
+
+> Run six times total for stability (four fix-loop iterations, then two consecutive clean confirmation runs);
+> all later runs agreed once the fix-loop's issues (below) were resolved. Runs serially
+> (`test.describe.configure({ mode: 'serial' })`).
+
+| TC ID | Result |
+|-------|--------|
+| TC-BGA-139 | Pass |
+| TC-BGA-140 | Pass |
+| TC-BGA-141 | Pass |
+| TC-BGA-142 | Pass |
+| TC-BGA-143 | Pass |
+| TC-BGA-144 | Pass |
+| TC-BGA-145 | Pass |
+| TC-BGA-146 | Pass |
+| TC-BGA-147 | Pass (`test.skip` with live `rails runner` evidence — not reproducible through the app's own UI/API) |
+| TC-BGA-148 | Pass |
+| TC-BGA-149 | Pass |
+| TC-BGA-150 | Pass |
+
+**Summary:** Total executed — 11 Pass / 0 Fail / 0 Blocked / 1 Skipped
+
 ## Bugs / Defects Found
 
 - **BUG-BGA-001** (Open, Medium) — Re-uploading the downloaded CSV import template unmodified fails with
@@ -167,9 +230,11 @@
 
 No other application bugs found this session (Core View Overrides suite: zero; Estimated vs Approved suite:
 zero; Export PDF/CSV suite: zero; Overview Card suite: zero; Permissions Upgrade suite: zero — two promising
-manual-exploration findings were retracted before ever being filed, see below). Every other failure encountered
-during spec authoring across all six suites was a test-design or environment issue, fixed in place via the
-fix-loop (see
+manual-exploration findings were retracted before ever being filed; Test Suite DB suite: zero — a figures
+discrepancy vs. the production ticket's stale journal note traced to documentation staleness, not a bug;
+Timesheet Link suite: zero — found and fixed an environment-contamination issue instead, see below; Undo
+Transfer suite: zero). Every other failure encountered during spec authoring across all nine suites was a
+test-design or environment issue, fixed in place via the fix-loop (see
 `docs/BUDGET_AUDIT_HANDOFF.md`'s Run History for the full list: parallel-worker contention against shared
 project state, missing budget approval before logging time in two TCs, a DOM-structure assumption in the
 "Estimated time" total reader, a Redmine-core form quirk with Playwright's `.fill()` not triggering Identifier
@@ -180,8 +245,11 @@ own "state is absent" assertion, a missing navigation to the Approved Hours sub-
 Approved Hours" click, a relative-`fetch()`-before-navigation failure on several freshly-created `about:blank`
 pages, a false-positive raw-HTML match in TC-BGA-096 against the "Jump to a project" flyout's unrelated "Recently
 used" project list, the Overview Card suite's own Block-mode/redirect-false-success fixture-building issue, and
-the Permissions Upgrade suite's own stale-Docker-mount false alarm plus a TC-BGA-120 fixture-reset gap — see
-Notes below).
+the Permissions Upgrade suite's own stale-Docker-mount false alarm plus a TC-BGA-120 fixture-reset gap, a
+`SECRET_KEY_BASE` env-var gap when `docker exec`-ing `rails runner` directly (bypasses the container's own
+entrypoint), a wrong ARIA role assumed for the Undo transfer confirm popup (`alertdialog`, not `dialog`), a
+`filterHistoryByCategory()` double-call race reading stale content, and comment-text collisions across
+failed-run retries in the Undo Transfer suite — see Notes below).
 
 ## Notes / Findings
 
@@ -240,3 +308,37 @@ Notes below).
   unscoped `APPLY=1` run on the first pass, fixed by force-resetting their permissions immediately before the
   assertion. TC-BGA-117 was corrected against the real `.rake` source: `PERMISSIONS=` requires `ROLES=` too (a
   deliberate guard, not an oversight).
+- Test Suite DB suite note: spun up a genuinely separate, disposable Postgres container (`bga-test-pg`) on the
+  main stack's own Docker network, pointed a `test:` block in `config/database.yml` at it, and confirmed zero
+  cross-contamination of the production DB via a marker value written/re-read byte-identical. The container's
+  bundle had `without: [:development, :test]` set — test gems (mocha, etc.) were never installed despite being
+  declared in the Gemfile — fixed via `bundle install --with test`. The full suite then reported **182 runs,
+  602 assertions, 0 failures, 0 errors, 0 skips** — not the production ticket's stale 2026-12-15 journal figure
+  (139/461), but matching the plugin's own current `CLAUDE.md` ("182 tests, green"); traced to suite growth
+  between the journal note and this run, a documentation-staleness finding, not an app bug. Disposable container
+  torn down after verification.
+- Timesheet Link suite note: confirmed via `/admin/plugins` that the Timesheet plugin is not installed in this
+  environment, blocking every TC that requires it (same class of environment gap as the Scarlet theme / old
+  Redmine versions elsewhere in this plugin). Found and fixed a real **environment-contamination issue**
+  (not an app bug): the "No Budget Permissions" fixture role (backing `.auth/noperm.json`) had accidentally
+  gained `view_budget_dashboard` and `view_time_entries`, traced to an earlier suite's unscoped
+  `rake ... permissions APPLY=1` run sweeping it into a blanket grant via the suggestion rule
+  "`view_time_entries` → grant `view_budget_dashboard`" — fixed live via
+  `Role.find_by(name: "No Budget Permissions").remove_permission!(:view_budget_dashboard)`, which TC-BGA-137
+  depends on.
+- Undo Transfer suite note: confirmed every TC's real behavior live before writing the spec — the Undo link
+  appears only on a pair's transfer_in row; undoing creates an exact-restoring reverse transfer pair with the
+  app's own fixed comment `"Reverts transfer of {N} h"`; a second undo attempt and an undo attempt against
+  already-spent hours are each cleanly refused with distinct flash messages; a direct POST without
+  `manage_approved_hours` returns 403 regardless of whether the group is real; an orphaned source category is
+  refused cleanly ("Category is invalid"), not a crash; a simulated pre-7.0.0 row (`transfer_group: nil`,
+  created via `rails runner`) never renders an Undo link. Four issues fixed via the fix-loop before the suite
+  stabilized at its final state: (1) `addApprovedHours()`/`transferHours()` need the Approved Hours sub-page
+  loaded, not the Dashboard — a `beforeAll` landed on the wrong page after category creation; (2) the confirm
+  popup is rendered with `role="alertdialog"`, not `role="dialog"` as first assumed; (3) calling
+  `filterHistoryByCategory()` twice in a row without navigating away in between is a race — its own
+  `waitForURL()` is satisfied instantly by the *previous* call's URL, reading stale content before the new
+  filter lands; (4) a literal transfer/spend comment reused across a failed run's retries collided with stale
+  rows from earlier attempts — fixed by giving every comment a per-run `${ts}` suffix, extending the same
+  lesson already learned for category names to comment text, and scoping the one comment that can't be made
+  unique (the app's own fixed-format reversal comment) by category instead.

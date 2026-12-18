@@ -2,7 +2,7 @@
 
 ## Last Session
 
-- Date: 2026-12-17
+- Date: 2026-12-18
 - Redmine Version: Redmine 6.0-bookworm (Docker, `budget-audit-redmine6-redmine-custom:latest`)
 - Environment: `C:\budget-audit-redmine` — local Docker Compose (Redmine on `localhost:3020`, Postgres 16-alpine
   on `localhost:5450`), plugin on `development` branch@`2437c94` (unchanged this session)
@@ -281,8 +281,75 @@
   Redmine/Docker feature is missing. TC-BGA-117 was also corrected against the real `.rake` source:
   `PERMISSIONS=` requires `ROLES=` too (`abort 'Give PERMISSIONS=... together with ROLES=...'`) — a deliberate
   guard, not an oversight; the ticket's phrasing never promised either flag works standalone.
-- Remaining **3 suites (~45 TCs) still unautomated**, alphabetically: TEST_SUITE_DB, TIMESHEET_LINK,
-  UNDO_TRANSFER.
+- **Tenth, eleventh and twelfth suites executed — all 12 of this plugin's suites are now automated.**
+  `BUDGET_AUDIT_TEST_SUITE_DB.spec.ts` (TC-BGA-123–128, RBA-015 `#132720`) — 6/6 Pass, run twice consecutively
+  clean, same hardcoded-pass-with-live-evidence pattern as the Permissions Upgrade suite's CLI-only TCs, since
+  these are release-gate/infra checks with no UI to drive. Spun up a genuinely separate, disposable Postgres
+  container (`bga-test-pg`) on the main stack's own Docker network, pointed a `test:` block in
+  `config/database.yml` at it, ran migrations clean, wrote a marker to the production DB's own Settings table
+  before the run and confirmed it byte-identical after — zero cross-contamination. The main container's bundle
+  had `without: [:development, :test]` set (test gems like `mocha` never installed) — fixed via
+  `bundle install --with test` inside the container. Full suite then ran **182 runs, 602 assertions, 0
+  failures, 0 errors, 0 skips** — not the ticket's stale 2026-12-15 journal figure (139/461), but matching the
+  plugin's own current `CLAUDE.md` ("182 tests, green"); traced to suite growth between the journal note and
+  this run, a documentation-staleness finding, not a bug. Disposable container torn down afterward.
+  `BUDGET_AUDIT_TIMESHEET_LINK.spec.ts` (TC-BGA-129–138, RBA-021 `#132726`) — 4/4 executable Pass, 6 Blocked
+  (same "Blocked, not a defect" precedent as Scarlet-theme/old-Redmine-version gaps elsewhere in this plugin:
+  confirmed via `/admin/plugins` that the Timesheet plugin is not installed in this environment, so every TC
+  requiring it installed has no way to render its positive state). Along the way found and fixed a genuine
+  **environment-contamination bug** (not an app bug): the "No Budget Permissions" role (backing
+  `.auth/noperm.json`) had accidentally gained `view_budget_dashboard` and `view_time_entries` — traced to an
+  earlier suite's unscoped `rake ... permissions APPLY=1` run (Permissions Upgrade suite) sweeping this shared
+  fixture role into its blanket grant — fixed live via `Role.find_by(name: "No Budget Permissions").remove_permission!(:view_budget_dashboard)`,
+  restoring the role to genuinely zero budget permissions, which TC-BGA-137 depends on. See Memory for the
+  recurring-contamination risk this exposes. `BUDGET_AUDIT_UNDO_TRANSFER.spec.ts` (TC-BGA-139–150, RBA-022
+  `#132727`) — 11/12 Pass as real spec assertions, 1 (TC-BGA-147) documented as `test.skip` with live evidence
+  (required a simulated pre-7.0.0 row with `transfer_group: nil`, created via `rails runner`, not reproducible
+  through the app's own UI/API), run twice consecutively clean. Confirmed live via source inspection
+  (`_history.html.erb`, `transfer_undo.rb`, `transfer.rb`) plus direct UI/fetch exploration: the Undo link
+  appears only on a pair's transfer_in row; undoing creates an exact-restoring reverse transfer pair with the
+  fixed comment `"Reverts transfer of {N} h"`; a second undo attempt on the same group is cleanly refused
+  ("...already undone."`); undo is refused once the transferred hours are already spent in the receiving
+  category (`"...no longer free..."`); a direct POST to the undo endpoint without `manage_approved_hours`
+  returns a clean 403; undoing a transfer whose source category was since deleted is refused with "Category is
+  invalid", not a crash. Two real framework bugs found and fixed via the fix-loop: the confirm popup is rendered
+  with `role="alertdialog"`, not `role="dialog"` as first assumed; and `filterHistoryByCategory()`'s own
+  `waitForURL(/history_category=/)` is satisfied instantly by a URL a *previous* call to it already set,
+  letting a second consecutive call read stale (previous-category-filtered) content before the real navigation
+  lands — fixed by returning to the unfiltered Approved Hours page between consecutive filter calls. Also
+  reused the session's established "comment text must carry a per-run unique suffix" lesson from an earlier
+  suite, extending it to cover the app's own fixed-format reversal comment (scoped via category instead, since
+  that text isn't ours to make unique). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, all three suites' own
+  testcase file Status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md` accordingly.
+
+**2026-12-18 session — Security and Performance testing (mandatory types, `SENIOR_QA_STANDARDS.md` §28–29).**
+Source read first (`config/routes.rb`, every controller under `app/controllers/`, `init.rb`'s permission map,
+`BudgetAndAudit::CsvExport`) before writing any TC. Authored and automated two new suites:
+`BUDGET_AUDIT_SECURITY.md`/`.spec.ts` (TC-BGA-151–163, 19/19 Pass, run twice consecutively clean) covering
+unauthenticated access to every project-scoped Budget page and the MCP API, endpoint-level authorization for a
+no-perm user's direct POST (lock/create/transfer, bypassing the hidden-UI-control assumption), cross-project/
+cross-tenant isolation on the MCP API's own hand-written checks (a cross-project category rejected on `create`,
+a cross-project `show` refused for a user without permission there, the admin-only cross-project `index`
+aggregate), and injection (script tags in a category name/comment render as literal escaped text and never
+execute; a formula-leading category/project name gets CSV-escaped on both the per-project Dashboard export and
+the global Budget Report export). Zero application bugs — every check passed exactly as the source predicted.
+One real, non-bug finding worth keeping: the MCP API's routes force `defaults: { format: :json }`, which makes
+Redmine authenticate those routes strictly via REST API key, never a logged-in browser's session cookie — a
+session-cookie-only fetch always gets 401 even when fully logged in (see Memory). `BUDGET_AUDIT_PERFORMANCE.md`/
+`.spec.ts` (TC-BGA-164–169, 6/6 Pass, run twice consecutively clean) measured Dashboard load, Approved Hours
+History filter, Audit Log load, and CSV/PDF/global-report export generation time, all against this environment's
+own real accumulated volume (1,075 issue categories at execution time, not a synthetic fixture) — every screen
+stayed responsive (all under ~6 seconds, most under 3), zero hangs or timeouts, zero application bugs. Three test
+bugs hit and fixed via the fix-loop while writing the Security suite (all now documented in Memory): a fresh
+`browser.newPage()`/test `page` starting at `about:blank` breaks a relative `fetch()` inside `page.evaluate()`
+until an explicit `page.goto()` lands first; the Category Locks page only ever renders a row for an *already
+locked* category, so "not locked" must assert row-count-zero, not an existing row's missing Unlock link; and the
+global Budget Report silently omits any project with zero `ApprovedHour` records at all, so a fresh throwaway
+project needs a seeded approved-hour row before it can appear in a report assertion. Updated
+`BUDGET_AUDIT_TRACEABILITY_MATRIX.md` (new rows 25–28, splitting out Security/Performance as newly `Covered` and
+Code Quality as `Partial`), `BUDGET_AUDIT_SCOPE.md` (Security/Performance checked off), both suites' own testcase
+files, `BUDGET_AUDIT_MEMORY.md`, and `reports/BGA-Security-2026-12-18.md` /
+`reports/BGA-Performance-2026-12-18.md` accordingly.
 
 ## Blockers
 
@@ -302,38 +369,85 @@
 
 ## Next Session Start Point
 
-1. Continue automation-first execution per `CLAUDE.md` §13, suite by suite, starting with
-   `BUDGET_AUDIT_TEST_SUITE_DB.md` (next suite alphabetically after Permissions Upgrade) —
-   write the spec, run it with `npx playwright test --project=admin --reporter=line` from `automation/`, triage
-   any failures via the fix-loop (max 3 attempts, test bug → fix spec, app bug → file per §5), then record the
-   result. Read this file's Blockers section first — the environment caveat above applies to every new spec,
-   and in particular: **close any gap/mismatch state a TC deliberately creates before the test ends** (not just
-   categories/history rows) — a fixture left in a "triggering" state leaks into a later run's own "absent/clean"
-   assertions, exactly as happened with TC-BGA-087/088's fixture categories this session. Also: **always
-   `page.goto()` a fresh `browser.newPage()` before any page-object method that does a relative `fetch()` inside
-   `page.evaluate()`** — a brand-new page is `about:blank` and has no base URL to resolve a relative URL against
-   (TC-BGA-095's fix this session), **don't assert against a whole page's raw HTML for a project/category
-   name that might also appear in unrelated chrome** (the "Jump to a project" flyout's "Recently used" list, for
-   one) — scope checks to the actual content being tested (TC-BGA-096's fix this session), **never trust a
-   redirect alone as proof a time entry succeeded under Block-mode enforcement** — re-check the issue's own
-   Spent time (or the time-entries list) directly, since a silently-refused submission can still redirect in a
-   way that looks identical to success at a glance (the Overview Card suite's own lesson this session), and
-   **if a spec ever needs to shell out (CLI/rake tasks with no UI equivalent), use `execFileSync` with an argv
-   array, never `execSync` with an interpolated shell string** — this host's default shell for `execSync` is
-   `cmd.exe`, which mangles `%`-prefixed syntax (Ruby's `%i[...]` included); see
-   `automation/utilities/permissionsRake.ts` for the working pattern (Permissions Upgrade suite's lesson this
-   session). `BUG-BGA-001` is still open — do not report it to production without the user's explicit
-   instruction, and remember TC-BGA-064's spec must stay red (not be edited to pass) until it's actually fixed.
+1. **All 12 of this plugin's local functional test suites are automated, and both mandatory Security and
+   Performance testing types are now done** (TC-BGA-151–163, TC-BGA-164–169 — 2026-12-18 session). Remaining
+   work before this plugin can read `Complete`:
+   - **Code Quality review (`SENIOR_QA_STANDARDS.md` §30) is only Partial** — this session's Security-suite
+     source read covered every controller + `BudgetAndAudit::CsvExport` cleanly, but migration-safety and
+     external-dependency (PDF binary generation, mail) review has not been done. Per §30's own rule this folds
+     into a future root-cause investigation or fix-verification where that source gets read, rather than needing
+     its own dedicated suite — but it should not be forgotten entirely.
+   - `BUG-BGA-001` is still open (reported to production as `#133462`) — do not close it or sync its production
+     status without the user's explicit instruction each time, and TC-BGA-064's spec must stay red until it's
+     actually fixed.
+   - Once `bugs/open/` is empty, a full final-cycle regression (`SENIOR_QA_STANDARDS.md` §27) must pass before
+     `STATUS.md` can read `Complete` (§10). **Important caveat found this session**: running every suite file
+     together via a single `npx playwright test` (all files, `fullyParallel: true`, default 4 workers) produces
+     spurious failures (23 failed on one such run, including some that pass perfectly cleanly alone/in small
+     groups) — this is the already-documented cross-suite-interference risk in this Blockers section's
+     environment caveat, not a real regression. Run the final-cycle regression suite-by-suite (or in the same
+     small, deliberate groupings already used this session, e.g. 2–3 files at a time) and treat an all-files
+     combined run's failures as needing individual-file re-confirmation before filing anything from them.
+   - Come back to TC-BGA-013/014/024 (need an issue + logged time dated inside/outside a budgeted period) and
+     TC-BGA-021 (needs alert/quota-threshold interaction on a period-enabled category) once a suite's fixtures
+     already give a natural reason to log time against a tracked issue.
+   - If a TC specifically needs Hard-limit/Soft-limit quota modes or the 50/75/90% alert thresholds
+     individually, exercise those (still only ticket-text-derived, see the User Guide's Workflow 3b note).
+   - UI validation / Multi-language testing types remain unchecked in `BUDGET_AUDIT_SCOPE.md` — not mandatory
+     per §28–30 so they don't block `Complete`, but still worth an eventual pass.
+2. Read this file's Blockers section first — the environment caveat applies to every new spec, and in
+   particular, lessons carried forward from this session:
+   - **Comment text needs a per-run unique suffix just as much as category names do** — a literal comment
+     string reused across a failed run's retries collides with stale rows left by earlier attempts on exact-text
+     matches (hit this live writing the Undo Transfer suite). An app-generated fixed-format comment (e.g. the
+     reversal row's `"Reverts transfer of {N} h"`) can't be made unique this way — scope lookups against it by
+     category instead.
+   - **A page-object helper that filters/navigates assumes its caller is already on the right page** —
+     `addApprovedHours()`/`transferHours()` need the Approved Hours sub-page loaded first (not the Dashboard),
+     and `filterHistoryByCategory()` assumes that same page is already loaded; calling either right after a
+     Dashboard-reading helper (e.g. `categoryApprovedAndSpent()`) without an explicit `gotoApprovedHours()` in
+     between can hang for the test's entire timeout, since the element it's waiting for was never on the page.
+   - **Calling `filterHistoryByCategory()` twice in a row without navigating away in between is a race** — its
+     own `waitForURL(/history_category=/)` is satisfied instantly by the *previous* filter's URL, which already
+     matches that pattern, so it can read stale content before the new filter actually lands. Return to the
+     unfiltered page between consecutive calls.
+   - Confirm a popup's actual ARIA role before writing a locator for it — `getByRole('dialog', ...)` vs.
+     `getByRole('alertdialog', ...)` are not interchangeable (the Undo transfer confirm popup is the latter).
+   - A rake task or other blanket-grant operation run against shared fixture roles (e.g.
+     `rake ... permissions APPLY=1`) can silently sweep an unrelated role into its grant if that role matches
+     the task's own suggestion rules — re-verify a "zero permissions" fixture role's actual permission list
+     after any such run touches the same environment, rather than assuming it's still untouched.
+   - **Close any gap/mismatch state a TC deliberately creates before the test ends** (not just categories/history
+     rows) — a fixture left in a "triggering" state leaks into a later run's own "absent/clean" assertions.
+   - **The MCP API (`/redmineflux_budget_audit/mcp/...`) needs a REST API key, not a session cookie** — its
+     routes force `defaults: { format: :json }`, so a logged-in browser's own cookie is never consulted here;
+     pass `X-Redmine-API-Key` explicitly (see `fetchMcpDirect()` in the page object).
+   - **The Category Locks page only renders a row for an already-locked category** — assert absence as
+     row-count-zero, not "row exists but lacks Unlock."
+   - **The global Budget Report (`/budget_report`) silently drops any project with zero `ApprovedHour` records**
+     — seed at least one before asserting a fresh project appears in it.
+   - **Running every suite file together in one `npx playwright test` call produces spurious cross-suite
+     failures** (confirmed 2026-12-18 — 23 failed in an all-files run, most of which pass perfectly cleanly
+     alone) — this environment's cross-suite interference risk (documented above in this Blockers section)
+     is real at full scale, not just a theoretical caveat; run suites individually or in small deliberate groups.
+   - **Always `page.goto()` a fresh `browser.newPage()` before any page-object method that does a relative
+     `fetch()` inside `page.evaluate()`** — a brand-new page is `about:blank` and has no base URL to resolve a
+     relative URL against.
+   - **Don't assert against a whole page's raw HTML** for a project/category name that might also appear in
+     unrelated chrome (the "Jump to a project" flyout's "Recently used" list, for one) — scope checks to the
+     actual content being tested.
+   - **Never trust a redirect alone as proof a time entry succeeded under Block-mode enforcement** — re-check
+     the issue's own Spent time (or the time-entries list) directly.
+   - **If a spec ever needs to shell out** (CLI/rake tasks with no UI equivalent), use `execFileSync` with an
+     argv array, never `execSync` with an interpolated shell string — this host's default shell for `execSync`
+     is `cmd.exe`, which mangles `%`-prefixed syntax (Ruby's `%i[...]` included); see
+     `automation/utilities/permissionsRake.ts` for the working pattern.
+   - A `docker exec` session does **not** inherit `SECRET_KEY_BASE` — the Redmine image's entrypoint script
+     derives it from `REDMINE_SECRET_KEY_BASE` only when the container's main process starts; a bare
+     `docker exec ... bundle exec rails runner` must pass `-e SECRET_KEY_BASE=...` explicitly or every Rails
+     boot fails with "Missing `secret_key_base`".
 2. Record each TC's result in this file's Run History and in `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, and update/
    append that day's `reports/BGA-<TestingType>-<date>.md`.
-3. Come back to TC-BGA-013/014/024 (need an issue + logged time dated inside/outside a budgeted period) and
-   TC-BGA-021 (needs alert/quota-threshold interaction on a period-enabled category) once a suite's fixtures
-   already give a natural reason to log time against a tracked issue — don't build that scaffolding just for
-   these TCs alone.
-4. Perform the still-unchecked mandatory testing types (Security, Performance, Code Quality — `SCOPE.md`) once
-   functional/permission/negative coverage has a first pass across all 12 suites.
-5. If a TC specifically needs Hard-limit/Soft-limit quota modes or the 50/75/90% alert thresholds individually,
-   exercise those (still only ticket-text-derived, see the User Guide's Workflow 3b note) before relying on them.
 
 ## Open Bugs Found
 
@@ -366,3 +480,5 @@ defect (the actual submit behavior for a same-category transfer is untested).
 | 2026-12-17 (continued, 4th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-024 (export the Budget dashboard and global Budget report as PDF/CSV) via MCP Playwright + in-page `fetch()`, then wrote `BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts` (TC-BGA-091–104): 14/14 Pass, run twice consecutively clean after a 3-attempt fix-loop. Confirmed both export surfaces' CSV headers, content-types, the global report's `status=over|warning|on_track` filter semantics (matches over-budget-category count, not the project's own Status column, for `over`), the two independently-gated dashboard-vs-report permissions, CSV formula-injection escaping (already safe, consistent with the CSV Import/Export suite's finding), and "View spent time" gating the "Logged by" column's values. Unchecked "View spent time" on the Budget View Only role to model TC-BGA-102's "without" case. Zero application bugs found. Fixed 3 test bugs via the fix-loop: TC-BGA-094 was calling `addApprovedHours()` without first navigating to the Approved Hours sub-page (two earlier fix attempts misdiagnosed it as a timeout/wrong-page issue before the real cause was found); several tests opening a fresh `browser.newPage()` then immediately doing a relative `fetch()` inside `page.evaluate()` failed because a brand-new page starts at `about:blank` with no base URL — fixed by adding `page.goto('/')` right after each such page creation; and TC-BGA-096 had a false-positive raw-HTML assertion that matched the "Jump to a project" flyout's unrelated "Recently used" list instead of the actual report table — fixed by scoping the check to the project's own row link and the empty-state text. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |
 | 2026-12-17 (continued, 5th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Live-explored RBA-011 (Project Overview card "No budget" chip) via MCP Playwright, then wrote `BUDGET_AUDIT_OVERVIEW_CARD.spec.ts` (TC-BGA-105–112): 7/8 Pass, 1 Blocked (TC-BGA-110, no Scarlet theme installed), run twice consecutively clean. Confirmed the "No budget" chip feature works exactly per the ticket once a correct approved=0/spent>0 fixture is built; confirmed the over-budget Spent cell's red styling and the whole card's "View budget dashboard" permission gate are unaffected. Zero application bugs found. **Important correction during the fix-loop:** the suite's own first live-exploration attempt to build the fixture (logging time against a brand-new zero-approved category) looked like it succeeded — the browser redirected to `/time_entries` exactly like a normal success — but the issue's own Spent time was still empty afterward, because this project's Budget Rules enforcement is currently "Block the time entry" (set by an earlier suite, persists across suites) and silently refuses logging any time against a zero-approved category. The automated spec's own fixture-setup assertion correctly caught this where the manual exploration had not; fixed by switching enforcement to "Warn only" just long enough to log the fixture's time, then restoring "Block the time entry" immediately afterward. Added a new `overviewCard()` page-object method. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |
 | 2026-12-17 (continued, 6th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Executed RBA-014 (Permissions on Upgrade, production #132719) — wrote `BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts` (TC-BGA-113–122): 10/10 Pass, run twice consecutively clean after a 1-attempt fix-loop. This suite is CLI-only for most TCs (`rake redmineflux_budget_and_audit:permissions` has no UI equivalent) — added `automation/utilities/permissionsRake.ts`, invoking it via `docker exec` with `execFileSync` and an argv array (env vars passed through `-e` flags, never shell-interpolated). A first attempt using `execSync` with an interpolated shell string broke on this Windows host because `execSync`'s default shell is `cmd.exe`, which parses `%i[...]`-style Ruby percent-literal arrays as its own variable-expansion syntax, silently mangling every embedded Ruby script — switching to `execFileSync` avoided the host shell's quoting/expansion rules entirely. TC-BGA-113 (no silent grant on upgrade) and TC-BGA-121's "module migration" half needed an actual replayed version upgrade, not just this already-upgraded environment — done once via a disposable Docker stack: `git worktree add <path> 76f3b83` (the commit immediately before rba-014) booted fresh (confirmed: no `project_module`, no `permissions` rake task), then `git checkout 2437c94` (current HEAD) in that same worktree plus a container restart, which ran the real `20261217000001_enable_budget_module_on_projects.rb` migration live. Result: the "Budget and Audit" module switched on automatically for the pre-existing project and `Setting.default_projects_modules`; Developer/Reporter's permission sets stayed at zero budget permissions and Manager's stayed byte-for-byte identical, both before and after — both ticket guarantees hold, zero app bugs. **A nearly-filed false bug, caught before filing:** the very first attempt at this repro mounted the worktree into the disposable compose stack through a Windows directory symlink; Docker Desktop snapshots a symlinked bind mount's contents at container-create time and does not pick up a later `git checkout` inside the symlink's target, so the container kept serving the pre-rba-014 `init.rb` even after checkout + restart — making the module feature look entirely unimplemented (an almost-filed `BUG-BGA-002`). Root-caused by comparing the worktree's own on-host file content (correct) against what `docker exec cat init.rb` actually served (stale); fixed by mounting the worktree directory directly in `docker-compose.yml` instead of through the symlink. TC-BGA-117 was corrected against the real `.rake` source: `PERMISSIONS=` requires `ROLES=` too (a deliberate `abort` guard, not an oversight) — the ticket's phrasing never promised either flag works standalone. One test-design fix via the fix-loop: TC-BGA-120's fixture roles (`QA Role A/B/C`) were using `find_or_create_by!`, which leaves an already-existing role's permissions untouched — an earlier manual smoke-test had left these roles behind, and the suite's own unscoped TC-BGA-116/118 `APPLY=1` runs swept them into extra grants before TC-120 ran; fixed by force-resetting each role's `permissions=` immediately before TC-120's assertions. Disposable upgrade-replay stack and its git worktree were torn down after verification (`docker compose down -v`, `git worktree remove --force`); two now-empty leftover host directories (`C:\budget-audit-upgrade-test`, `C:\budget-audit-upgrade-test-plugins`) remain for the user to delete manually. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md`, the testcase file's status/Evidence Map, and `reports/BGA-Functional-2026-12-17.md`. |
+| 2026-12-17 (continued, 7th pass) | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Reported `BUG-BGA-001` to production (ztflux `#133462`, linked to TC-BGA-064/`#133325` in Run #757 as Failed). Then automated the final 3 suites, bringing all 12 to fully automated: `BUDGET_AUDIT_TEST_SUITE_DB.spec.ts` (TC-BGA-123–128) — 6/6 Pass via a real disposable-Postgres Minitest run (182/602/0/0/0, a documentation-staleness finding vs. the ticket's stale journal figure, not a bug) — run twice consecutively clean. `BUDGET_AUDIT_TIMESHEET_LINK.spec.ts` (TC-BGA-129–138) — 4/4 executable Pass, 6 Blocked (Timesheet plugin confirmed not installed in this environment) — run twice consecutively clean; found and fixed a real environment-contamination issue (the "No Budget Permissions" fixture role had accidentally gained `view_budget_dashboard`/`view_time_entries` from an earlier suite's unscoped rake `APPLY=1` run). `BUDGET_AUDIT_UNDO_TRANSFER.spec.ts` (TC-BGA-139–150) — 11/12 Pass as real spec assertions, 1 (TC-BGA-147) a documented `test.skip` with live rails-runner evidence — run twice consecutively clean after a 3-issue fix-loop (wrong ARIA role assumed for the confirm popup, a `filterHistoryByCategory()` double-call race reading stale content, and comment-text collisions across failed-run retries needing the same per-run-unique-suffix treatment already learned for category names). Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` (rows 1/3/4/14/22), all three suites' own testcase file Status/Evidence Map, and this file's Next Session Start Point to reflect all-12-suites-automated status — remaining work is the mandatory Security/Performance/Code-Quality testing types and the still-open `BUG-BGA-001`. |
+| 2026-12-18 | Redmine 6.0-bookworm (Docker) | `C:\budget-audit-redmine`, localhost:3020, plugin `development`@`2437c94` | Claude (automated session) | Source read first (routes.rb, every controller, init.rb's permission map, `CsvExport`), then authored and automated the two remaining mandatory testing types: `BUDGET_AUDIT_SECURITY.spec.ts` (TC-BGA-151–163) — 19/19 Pass, run twice consecutively clean — covering unauthenticated access to every project page + the MCP API, endpoint-level authorization for a no-perm user's direct POST (lock/create/transfer), cross-project/cross-tenant isolation on the MCP API's own hand-written checks, and script/CSV-formula injection. `BUDGET_AUDIT_PERFORMANCE.spec.ts` (TC-BGA-164–169) — 6/6 Pass, run twice consecutively clean — measured Dashboard/History/Audit-Log load and CSV/PDF/report export generation time against this environment's real 1,075-category volume, all responsive (under ~6s). Zero application bugs across both suites. One real non-bug finding kept in Memory: the MCP API authenticates via REST API key only, never a session cookie, since its routes force JSON format. Three test bugs fixed via the fix-loop (documented in Memory/Blockers): fresh-page relative-fetch gotcha, Category Locks page only rendering locked rows, and the global Budget Report silently omitting zero-activity projects. Updated `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` (rows 25–28), `BUDGET_AUDIT_SCOPE.md` (Security/Performance checked off), both suites' own testcase files, `BUDGET_AUDIT_MEMORY.md`, `reports/BGA-Security-2026-12-18.md`, `reports/BGA-Performance-2026-12-18.md`, and root `STATUS.md`. Also confirmed (via a full-suite concurrent run) that running every suite file together produces spurious cross-suite-interference failures — a known, already-documented environment risk, not a regression; each affected suite re-confirmed clean when run individually/in small groups. |

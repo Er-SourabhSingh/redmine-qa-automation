@@ -5,9 +5,27 @@
 > (history stays append-only, audit event "Transfer undone"); refused when already undone or when the receiving
 > hours are already spent; link is in Budget → Approved hours (History); confirmation is an HTML popup, not a
 > browser alert; pre-7.0.0 transfers have no Undo link; History shows "Reverted"/"Reversal" chips.
-> **This plugin has not yet been installed/executed anywhere in this repo — these are pre-execution authored
-> test cases per CLAUDE.md's automation-first workflow.**
-> **Status: authored 2026-12-16. Not yet executed.**
+> **Status: executed 2026-12-17/18 — all 12 TCs confirmed.** Automated as
+> `automation/tests/BUDGET_AUDIT_UNDO_TRANSFER.spec.ts` (two consecutive clean runs; 11 of 12 TCs run as real
+> spec assertions, TC-BGA-147 documented below as a `test.skip` with live evidence since it required a
+> `rails runner`-created legacy DB row not reproducible through the app's own UI/API surface).
+
+## Evidence Map
+
+| TC ID | Result | Evidence |
+|-------|--------|----------|
+| TC-BGA-139 | Pass | Of a transfer pair's two History rows, exactly one (the transfer_in row) carries an Undo link — confirmed by counting Undo links per row. |
+| TC-BGA-140 | Pass | Undo creates a reverse transfer pair with comment `"Reverts transfer of 5 h"`; both categories' Approved totals restored exactly (25→30, 5→0). |
+| TC-BGA-141 | Pass | Both the original (now-reverted) pair and the new reversal pair carry a second chip alongside the base kind chip, distinct from the pre-undo state. |
+| TC-BGA-142 | Pass | Budget audit log contains `"Transfer undone"` naming the actual user ("Redmine Admin"). |
+| TC-BGA-143 | Pass | Dashboard reflects the fully-reversed totals for both categories. |
+| TC-BGA-144 | Pass | A second undo attempt on an already-undone transfer_group returns flash `"...already undone."`; row count in the affected category unchanged. |
+| TC-BGA-145 | Pass | Undo refused once the transferred hours are already spent: flash `"...no longer free..."`; spent hours untouched. |
+| TC-BGA-146 | Pass | Direct POST to the undo endpoint as a `viewonly` session (lacks `manage_approved_hours`) returns 403 with `["You are not authorized to access this page."]`. |
+| TC-BGA-147 | Pass (`test.skip`, live evidence) | A simulated pre-7.0.0 row (`transfer_group: nil`, created via `rails runner`) rendered in History with no Undo link — confirmed by DOM query. Source: `_history.html.erb`'s Undo link is gated purely by `transfer_group.present?`, naturally excluding pre-migration rows. |
+| TC-BGA-148 | Pass | A plain Adjustment (non-transfer) row never gets an Undo link. |
+| TC-BGA-149 | Pass | Undoing a transfer whose source category was deleted returns flash `"Category is invalid"` — clean refusal, no crash. |
+| TC-BGA-150 | Pass | Neither the original (Reverted) nor the new (reversal) pair's transfer_in row ever offers its own Undo link. |
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin

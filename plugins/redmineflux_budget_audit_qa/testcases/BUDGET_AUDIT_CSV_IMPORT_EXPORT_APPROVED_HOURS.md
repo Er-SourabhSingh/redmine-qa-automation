@@ -5,11 +5,11 @@
 > "Ready for QA" journal note ("Budget > Import / export (needs 'Manage approved hours'); amounts are kept in
 > hundredths of an hour").
 > **Status: executed 2026-12-17 via the automated suite
-> (`automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`). 17/18 Pass, 1 Fail —
-> TC-BGA-064's round-trip assertion fails on a confirmed, open application bug, `BUG-BGA-001`
-> (re-uploading the downloaded template unmodified is refused as "Unknown category" because of its own
-> formula-injection-safety escaping). The spec intentionally asserts the correct behaviour and stays red
-> until the bug is fixed, per CLAUDE.md §13's fix-loop rule.**
+> (`automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts`), 17/18 Pass, 1 Fail —
+> TC-BGA-064's round-trip assertion failed on a confirmed application bug, `BUG-BGA-001` (re-uploading the
+> downloaded template unmodified was refused as "Unknown category" because of its own formula-injection-safety
+> escaping). **Retested 2026-12-18 after the developer's fix (commit `5e714a5`): 18/18 Pass, run twice
+> consecutively clean.** `BUG-BGA-001` is now closed — see `bugs/closed/BUG-BGA-001.md`.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit Plugin
@@ -331,17 +331,17 @@ were deferred.
 2. A category whose name no longer exists at upload time (never created, or deleted since the template was
    downloaded) is reported as the same "Unknown category" error as TC-BGA-070 — no distinct error exists for
    the "deleted since download" case.
-3. **BUG-BGA-001 (filed, open)**: re-uploading the downloaded template *completely unmodified* — i.e. with a
-   category name that needed formula-injection-safe escaping (a leading `'`, per TC-BGA-064) still prefixed
-   exactly as the template wrote it — is refused with a false "Unknown category" error, because the import
-   reader matches the raw category name while the template writer escapes it. This breaks the page's own
-   documented "download, fill, upload" workflow for any category starting with `=`, `+`, `-` or `@`.
-   TC-BGA-064's automated spec intentionally asserts the correct round-trip behaviour and stays red until
-   this is fixed.
+3. **BUG-BGA-001 (fixed, closed 2026-12-18)**: re-uploading the downloaded template *completely unmodified* —
+   i.e. with a category name that needed formula-injection-safe escaping (a leading `'`, per TC-BGA-064) still
+   prefixed exactly as the template wrote it — was refused with a false "Unknown category" error, because the
+   import reader matched the raw category name while the template writer escaped it. This broke the page's own
+   documented "download, fill, upload" workflow for any category starting with `=`, `+`, `-` or `@`. Fixed by
+   the developer in commit `5e714a5`; retested 2026-12-18 both via the automated spec (now asserting and
+   confirming the correct round-trip) and a live UI retest.
 
 ## Evidence Map
 
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
-| TC-BGA-064 | `screenshots/BUG-BGA-001/unknown-category-on-reimported-template.png` | `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` | BUG-BGA-001 |
+| TC-BGA-064 | `screenshots/BUG-BGA-001/unknown-category-on-reimported-template.png`, `screenshots/BUG-BGA-001/retest-2026-12-18-pass.png` | `automation/tests/BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` | BUG-BGA-001 (closed) |
 | | | | |

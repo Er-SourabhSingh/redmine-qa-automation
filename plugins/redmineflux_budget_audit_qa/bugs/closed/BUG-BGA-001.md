@@ -53,9 +53,27 @@
 
 ![Bug evidence](../../screenshots/BUG-BGA-001/unknown-category-on-reimported-template.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot (2026-12-18, Pass)
 
-![Retest result](../../screenshots/BUG-BGA-001/retest-yyyy-mm-dd-pass.png)
+![Retest result](../../screenshots/BUG-BGA-001/retest-2026-12-18-pass.png)
+
+## Retest — 2026-12-18
+
+- **Result: FIXED.** Developer fix pulled from the plugin's own upstream repo, commit `5e714a5`
+  ("Budget & Audit: CSV import accepts the formula-safe names of its own template (Flux #133462)"),
+  which was 5 commits ahead of the environment's previous `2437c94`. Pulled, plugin DB migrations run
+  (3 new migrations, unrelated feature additions bundled in the same pull), container restarted.
+- **Automated retest:** `TC-BGA-064` (this bug's own TC) re-run in isolation — **Pass**. Full
+  `BUDGET_AUDIT_CSV_IMPORT_EXPORT_APPROVED_HOURS.spec.ts` suite (24 TCs) then run twice consecutively —
+  **24/24 Pass both times** (a separate, unrelated environment-only permission-contamination issue on the
+  "No Budget Permissions" role surfaced on the first full run — not caused by this fix — root-caused and
+  corrected directly on the role; not a bug in this plugin).
+- **Live UI retest:** repeated the bug's exact original steps via a live Playwright-driven browser —
+  created a fresh category named `=SUM Retest BUG-BGA-001`, downloaded the CSV template (row correctly
+  read `'=SUM Retest BUG-BGA-001,0.0,`), filled `hours_to_add` on that row **without altering the escaped
+  category-name cell**, and uploaded the file unmodified. The preview now reads "1 categories will change.
+  0 rows with no hours were skipped." with a working **Confirm import** button — no "Unknown category"
+  error. See retest screenshot above.
 
 ### Console / log
 

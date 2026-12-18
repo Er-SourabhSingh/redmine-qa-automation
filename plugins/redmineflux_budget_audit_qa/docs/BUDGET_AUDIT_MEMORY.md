@@ -190,8 +190,20 @@
 
 - One confirmed application bug so far across all 12 functional suites plus Security and Performance (169 TCs):
   `BUG-BGA-001` (CSV import round-trip of a formula-escaped category name, see Known Quirks above; reported to
-  production as ztflux `#133462`). Every other fix-loop iteration to date has been a test-design or environment
-  issue, not a real app defect.
+  production as ztflux `#133462`, **fixed and closed 2026-12-18**, dev commit `5e714a5`). Every other fix-loop
+  iteration to date has been a test-design or environment issue, not a real app defect.
+- **The "No Budget Permissions" fixture role's permission contamination is a recurring issue, not a one-off** —
+  it was fixed once already (7th pass, 2026-12-17: `view_budget_dashboard`/`view_time_entries` traced to an
+  earlier suite's unscoped rake `APPLY=1` run) and then found contaminated again on 2026-12-18 during the
+  BUG-BGA-001 retest's full-suite regression (same two permissions, cause this time not pinned down — not
+  caused by the dev's pulled fix commit itself). Re-verify this role's actual permission list
+  (`Role.find_by(name: "No Budget Permissions").permissions`) before trusting any no-perm-user negative test in
+  this shared, cumulative environment, rather than assuming a prior fix is still holding.
+- **Pulling a plugin fix from its own upstream repo can bring in much more than the one commit** — retesting
+  BUG-BGA-001 required pulling 5 commits (the environment was that far behind), and the other 4 added
+  substantial new functionality (budget versions, e-mail alerts/digest, repeat-month budgets) with 4 new DB
+  migrations, none of it tested yet. Check `git log <old>..origin/development` before pulling a dev's fix, so
+  the scope of what just changed is known rather than assumed to be just the one bug.
 - A freshly-created Playwright `page` (via `browser.newPage()`, or a test's own default `page` fixture before
   any `goto`) starts at `about:blank` — any page-object method that does `fetch(relativeUrl)` via
   `page.evaluate()` throws `Failed to parse URL from ...` unless the page has already navigated somewhere

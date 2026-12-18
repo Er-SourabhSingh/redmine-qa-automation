@@ -265,3 +265,24 @@
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
 | TC-BGA-151–163 | — (no bugs found) | `automation/tests/BUDGET_AUDIT_SECURITY.spec.ts` — 19/19 Pass, run twice | — |
+
+## Production Testcases
+
+> Created 2026-12-18 in ztflux project #122, test suite "Security Testing (Budget and Audit)" (#592, child of
+> #578 "Budget and Audit"). Category: Development - Quality Assurance & Testing. Assignee: Sourabh Singh. Status: New.
+
+| TC ID | Production Issue |
+|-------|-------------------|
+| TC-BGA-151 | #133878 |
+| TC-BGA-152 | #133879 |
+| TC-BGA-153 | #133880 |
+| TC-BGA-154 | #133881 |
+| TC-BGA-155 | #133882 |
+| TC-BGA-156 | #133883 |
+| TC-BGA-157 | #133884 |
+| TC-BGA-158 | #133885 |
+| TC-BGA-159 | #133886 |
+| TC-BGA-160 | #133887 |
+| TC-BGA-161 | #133888 |
+| TC-BGA-162 | #133889 |
+| TC-BGA-163 | #133890 |

@@ -22,9 +22,9 @@
 | 2 | Approved hours History — category filter, tooltip comments, pagination, XSS-safe | RBA-012 (`#132717`) | TC-BGA-001–010 | 10 Pass, 0 Blocked (2026-12-16) | Covered |
 | 3 | Transfer between categories (linked out/in pair) | RBA-022 (`#132727`) | TC-BGA-139–150 | 11/12 Pass, 1 Skipped (TC-BGA-147, verified live not via spec) (2026-12-17) | Covered |
 | 4 | Undo a transfer (one-click reverse, once-only, refused if spent) | RBA-022 (`#132727`) | TC-BGA-139–150 | 11/12 Pass, 1 Skipped (TC-BGA-147, verified live not via spec) (2026-12-17) | Covered |
-| 5 | CSV template download of all categories | RBA-023 (`#132728`) | TC-BGA-063–080 | 17/18 Pass, 1 Fail (TC-BGA-064, BUG-BGA-001) (2026-12-17) | Covered |
-| 6 | CSV import — preview, per-line errors, all-or-nothing transaction | RBA-023 (`#132728`) | TC-BGA-063–080 | 17/18 Pass, 1 Fail (TC-BGA-064, BUG-BGA-001) (2026-12-17) | Covered |
-| 7 | CSV export of current approved totals, formula-injection safe | RBA-023 (`#132728`) | TC-BGA-063–080 | 17/18 Pass, 1 Fail (TC-BGA-064, BUG-BGA-001) (2026-12-17) | Covered |
+| 5 | CSV template download of all categories | RBA-023 (`#132728`) | TC-BGA-063–080 | 18/18 Pass (BUG-BGA-001 fixed and retested 2026-12-18; 1 Fail on 2026-12-17) | Covered |
+| 6 | CSV import — preview, per-line errors, all-or-nothing transaction | RBA-023 (`#132728`) | TC-BGA-063–080 | 18/18 Pass (BUG-BGA-001 fixed and retested 2026-12-18; 1 Fail on 2026-12-17) | Covered |
+| 7 | CSV export of current approved totals, formula-injection safe | RBA-023 (`#132728`) | TC-BGA-063–080 | 18/18 Pass (BUG-BGA-001 fixed and retested 2026-12-18; 1 Fail on 2026-12-17) | Covered |
 | 8 | Budget dashboard — Approved/Spent/Remaining/Estimated/Status table | RBA-019/020/024 | TC-BGA-081–090, TC-BGA-091–104, TC-BGA-011–026 | — | Covered |
 | 9 | Estimated vs Approved column + warning chip + popup hint | RBA-019 (`#132724`) | TC-BGA-081–090 | 16/16 Pass (2026-12-17) | Covered |
 | 10 | Budget by period (month) — approval, dashboard filter, history chip | RBA-020 (`#132725`) | TC-BGA-011–026 | 11 Pass (011/012/015–020/022/025/026), 5 Not Automated (013/014/021/023/024) (2026-12-16) | Covered |

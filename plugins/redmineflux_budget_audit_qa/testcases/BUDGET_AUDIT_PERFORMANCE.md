@@ -139,3 +139,17 @@
 | Case ID | Screenshot | Log | Bug reference |
 |---------|------------|-----|---------------|
 | TC-BGA-164–169 | — (no bugs found) | `automation/tests/BUDGET_AUDIT_PERFORMANCE.spec.ts` — 6/6 Pass, run twice | — |
+
+## Production Testcases
+
+> Created 2026-12-18 in ztflux project #122, test suite "Performance" (#591, child of #578 "Budget and Audit").
+> Category: Development - Quality Assurance & Testing. Assignee: Sourabh Singh. Status: New.
+
+| TC ID | Production Issue |
+|-------|-------------------|
+| TC-BGA-164 | #133891 |
+| TC-BGA-165 | #133892 |
+| TC-BGA-166 | #133893 |
+| TC-BGA-167 | #133894 |
+| TC-BGA-168 | #133895 |
+| TC-BGA-169 | #133896 |

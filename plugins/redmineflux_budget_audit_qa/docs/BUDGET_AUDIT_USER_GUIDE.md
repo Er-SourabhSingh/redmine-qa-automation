@@ -265,6 +265,43 @@ project. Please check the Project settings." Enable at least one tracker under P
 tracking before any TC that creates an issue. Worth a note in `BUDGET_AUDIT_SCOPE.md`'s environment setup/
 provisioning steps, not a plugin defect.
 
+### Workflow 7: Budget Versions (per-version approved hours) — **not yet confirmed live, added in commit `5e714a5`**
+
+1. Project → Budget → Versions lists every shared version plus a 15-row history. Enter "New budget (h)" and a
+   required "Why" comment per version row, submit. Only `manage_approved_hours` can reach this page at all — not
+   gated separately by `view_budget_dashboard`.
+2. Re-submitting the exact same hours value is a silent no-op ("Nothing changed."), not an error.
+
+### Workflow 8: E-mail alerts/digest — **not yet confirmed live, added in commit `5e714a5`**
+
+1. Administration → Plugins → Redmineflux Budget and Audit → Configure hosts the plugin-wide "Send budget
+   e-mails" master switch — off hard-blocks every alert/digest e-mail for every project, regardless of
+   per-project settings.
+2. Per-project: Budget rules page opts into alert e-mails / a weekly or monthly digest, and an explicit
+   recipient list (nobody is a recipient by default; a chosen user must still have `view_budget_dashboard` and
+   not have their own Redmine "no notifications" setting on).
+3. Threshold alerts (50/75/90/100%) fire once per level crossed upward, not on every subsequent over-budget
+   action at the same level.
+
+### Workflow 9: Repeat-month budgets — **not yet confirmed live, added in commit `5e714a5`**
+
+1. Budget rules page opts a project into "Repeat monthly" — a category's last positive monthly budget is
+   auto-copied forward into a new month (system-authored ledger row, comment "Repeated from YYYY-MM").
+2. A category explicitly reduced to 0 in its last budgeted month stops repeating.
+
+### Workflow 10: Issue-estimate rule (block/warn) — **not yet confirmed live, added in commit `5e714a5`**
+
+1. Budget rules page sets a project-level "Issue estimate" rule: Off / Warn / Block — independent of category
+   or version budgets, and not the same as the existing dashboard "Estimated vs Approved" chip.
+2. Block mode refuses a time entry that would push a single leaf issue's logged hours past that issue's own
+   Estimated time field. Warn mode allows it but fires a one-time crossing notice instead.
+
+### Workflow 11: Settings — default categories for new projects — **not yet confirmed live, added in commit `5e714a5`**
+
+1. Administration → Plugins → Redmineflux Budget and Audit → Configure → "Default categories for new projects":
+   choose the Built-in list (13 categories) or build "My own list" (add/reorder/remove). Applies only to
+   brand-new projects at creation time — existing projects are never changed.
+
 ## UI Elements Reference
 
 - **Status chips (Dashboard "Budget by category" table):** confirmed live — "On track" (category within budget,

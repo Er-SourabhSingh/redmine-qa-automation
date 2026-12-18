@@ -62,6 +62,29 @@ import-export, category locking, per-period (monthly) budgets, and an estimated-
     `timelog/index.html.erb`, `versions/index.html.erb` or `admin/plugins.html.erb`; instead it patches in: an
     "Estimated time" total column on Spent time (incl. grouped views), newest-version-first ordering on the
     Versions page, and plugin/author links on Administration → Plugins opening in a new tab.
+16. **Budget Versions** (added in dev commit `5e714a5`) — `Budget > Versions` approves hours per shared version
+    (sprint/release) instead of per category; append-only ledger exactly like category approved hours (comment
+    required on any change, resubmitting the unchanged value is a silent no-op, `manage_approved_hours` gates
+    both view and edit — there is no view-only access to this page).
+17. **E-mail alerts/digest** (added in dev commit `5e714a5`) — threshold alert e-mails (50/75/90/100% of a
+    category/version/issue-estimate) and a weekly/monthly project digest, gated by a per-project opt-in recipient
+    list (nobody is a recipient by default) AND a plugin-wide master switch (`send_email`, Administration →
+    Plugins → Configure) that hard-blocks every mailer path when off, regardless of any per-project setting.
+    Alerts are de-duplicated by threshold level, not sent on every over-budget time entry.
+18. **Repeat-month budgets** (added in dev commit `5e714a5`) — a per-project opt-in (`repeat_monthly`) that
+    auto-copies a category's last positive monthly budget forward into a new month; stops once a category's
+    budget is explicitly reduced to 0; the copied row is system-authored (no `updated_by`), not attributed to a
+    user, but still goes through the normal audited ledger.
+19. **Issue-estimate rule** (added in dev commit `5e714a5`) — a project-level setting (`estimate_check`:
+    off/warn/block), independent of category/version budgets: compares a single leaf issue's own
+    `estimated_hours` against the sum of time logged on that issue. Block mode refuses a time entry that would
+    push logged hours past the estimate; warn mode allows it but fires a one-time crossing notice instead of
+    blocking. Not to be confused with the existing category-level "Estimated vs Approved" dashboard chip
+    (Feature 9 above), which is a different, non-blocking comparison.
+20. **Settings — default categories & master e-mail switch** (added in dev commit `5e714a5`) —
+    Administration → Plugins → Redmineflux Budget and Audit → Configure: choose "Built-in list" (13 fixed
+    categories) or "My own list" (custom, ordered) as the category set a **brand-new** project gets at creation;
+    existing projects are never touched. Also hosts the `send_email` master switch from Feature 17.
 
 ## Business Workflows
 

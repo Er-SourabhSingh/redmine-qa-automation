@@ -963,4 +963,205 @@ export class BudgetAuditPage {
   async rawHtmlSource(): Promise<string> {
     return this.page.content();
   }
+
+  // --- Budget Versions (TC-BGA-170–181) ---
+
+  async gotoBudgetVersions() {
+    await this.page.goto(this.projectUrl('/budget/versions'));
+  }
+
+  /** Sets a version's "New budget (h)" + "Why" comment fields and submits the
+   * single page-wide form. Row inputs are named `"<version> New budget (h)"`
+   * / `"<version> Comment"` (confirmed live — no `id`/`name` based lookup
+   * needed). Pass `hours: ''` to leave the hours field blank (a no-op row per
+   * the controller). */
+  async setVersionBudgetField(versionName: string, hours: string, comment?: string) {
+    const hoursBox = this.page.getByRole('spinbutton', { name: `${versionName} New budget (h)` });
+    if (hours !== '') {
+      // A real <input type="number"> refuses a non-numeric or
+      // comma-decimal string even via a direct DOM `.value =` assignment
+      // (confirmed live — the browser blanks it before it reaches any
+      // event handler). Use `submitVersionBudgetRaw()` instead for those
+      // cases — see its own comment.
+      await hoursBox.fill(hours);
+    }
+    if (comment !== undefined) {
+      await this.page.getByRole('textbox', { name: `${versionName} Comment` }).fill(comment);
+    }
+  }
+
+  async submitVersionBudgets() {
+    await this.page.getByRole('button', { name: 'Save' }).click();
+  }
+
+  /** Raw-POST escape hatch for TC-BGA-173/175 — the hours field is a real
+   * `<input type="number">`, which the browser (and even a direct DOM
+   * `.value =` assignment) silently blanks for a non-numeric or
+   * comma-decimal string before it would ever reach the server. The
+   * server's own `tr(',', '.')`/`Float(...)` parsing is therefore only
+   * reachable via a raw request (a non-browser API client, or a browser
+   * with the input's `type` attribute itself changed first) — this method
+   * exercises that real server path directly, the same way such a client
+   * would, rather than silently treating the case as blocked because the
+   * rendered `<input>` happens to reject it. */
+  async submitVersionBudgetRaw(versionName: string, hours: string, comment: string): Promise<{ status: number; bodyText: string }> {
+    return this.submitVersionBudgetsRaw([{ versionName, hours, comment }]);
+  }
+
+  /** Multi-row variant of the above — submits every given version's
+   * hours/comment in ONE request, like the real form does, so a per-row
+   * failure's isolation from other rows in the same submit (TC-BGA-175) is
+   * genuinely exercised rather than approximated with separate requests. */
+  async submitVersionBudgetsRaw(rows: { versionName: string; hours: string; comment: string }[]): Promise<{ status: number; bodyText: string }> {
+    // `fetch()` auto-follows the controller's `redirect_to`, and that
+    // followed GET is what actually displays (and consumes) the one-shot
+    // Rails flash — a *separate* subsequent `page.goto()` would find the
+    // flash already read/cleared. So the flash/error text must be read from
+    // THIS call's own response body, not re-checked after navigating again.
+    return this.page.evaluate(async (rows) => {
+      const tokenEl = document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null;
+      const token = tokenEl?.content ?? '';
+      const body = new URLSearchParams();
+      body.set('authenticity_token', token);
+      for (const { versionName, hours, comment } of rows) {
+        const input = document.querySelector<HTMLInputElement>(`input[aria-label="${versionName} New budget (h)"]`);
+        if (!input) throw new Error(`version hours input not found for ${versionName}`);
+        const match = input.name.match(/^budgets\[(\d+)\]\[hours\]$/);
+        if (!match) throw new Error(`unexpected input name: ${input.name}`);
+        const versionId = match[1];
+        body.set(`budgets[${versionId}][hours]`, hours);
+        body.set(`budgets[${versionId}][comment]`, comment);
+      }
+      const res = await fetch(window.location.pathname, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': token, 'X-HTTP-Method-Override': 'PATCH' },
+        body: body.toString(),
+        credentials: 'same-origin',
+      });
+      return { status: res.status, bodyText: await res.text() };
+    }, rows);
+  }
+
+  versionRow(versionName: string): Locator {
+    return this.page.getByRole('row', { name: new RegExp(`^${versionName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `) });
+  }
+
+  async versionApprovedHours(versionName: string): Promise<string> {
+    const cells = this.versionRow(versionName).getByRole('cell');
+    return (await cells.nth(2).textContent())?.trim() ?? '';
+  }
+
+  get versionsEmptyState(): Locator {
+    return this.page.getByText('This project has no versions yet.');
+  }
+
+  versionHistoryRows(): Locator {
+    return this.page.getByRole('row').filter({ has: this.page.getByRole('cell', { name: /Repeated from|budget/ }) });
+  }
+
+  // --- Budget rules: new 2026-12-18 fields (Issue estimate / Repeat monthly / E-mail) ---
+
+  async setIssueEstimateRule(mode: 'Off' | 'Warn' | 'Block') {
+    const fullText: Record<string, string> = {
+      Off: 'The estimate of an issue is not checked.',
+      Warn: 'The entry is saved; the audit log',
+      Block: 'The entry is refused when the issue would go over its estimate.',
+    };
+    await this.page.locator('label').filter({ hasText: fullText[mode] }).click();
+  }
+
+  async setRepeatMonthly(enabled: boolean) {
+    // same hidden 0x0 toggle-switch pattern as setEmailAlertsEnabled — click the visible slider.
+    const checkbox = this.page.getByRole('checkbox', { name: 'Repeat the month budgets every month' });
+    if (await checkbox.isChecked() !== enabled) {
+      await checkbox.locator('xpath=ancestor::span[contains(@class,"budget_rf_switch")][1]/span[contains(@class,"budget_rf_switch_slider")]').click();
+    }
+  }
+
+  async setEmailAlertsEnabled(enabled: boolean) {
+    // the real <input id="rules_email_alerts"> is a visually hidden 0x0 node (no <label for>
+    // either) inside <span class="budget_rf_switch">...<span class="budget_rf_switch_slider">
+    // — the slider span is the actual clickable toggle surface.
+    const checkbox = this.page.getByRole('checkbox', { name: 'Also send alerts by e-mail' });
+    if (await checkbox.isChecked() !== enabled) {
+      await checkbox.locator('xpath=ancestor::span[contains(@class,"budget_rf_switch")][1]/span[contains(@class,"budget_rf_switch_slider")]').click();
+    }
+  }
+
+  async setDigestCadence(value: 'Off' | 'Every week' | 'Every month') {
+    await this.page.getByRole('combobox', { name: 'Summary e-mail' }).selectOption(value);
+  }
+
+  /** Toggles a recipient checkbox by the member's display name (the checkbox's
+   * accessible name is "<Name> <email>", so a partial/name-only match via
+   * getByRole is used). */
+  async setRecipientChecked(memberName: string, checked: boolean) {
+    const checkbox = this.page.getByRole('checkbox', { name: new RegExp('^' + memberName) });
+    if (await checkbox.isChecked() !== checked) {
+      await checkbox.click();
+    }
+  }
+
+  get noRecipientsChosenNote(): Locator {
+    return this.page.getByText('Nobody is chosen yet, so no e-mail is sent.');
+  }
+
+  get recipientsNotListedNote(): Locator {
+    return this.page.getByText(/more member\(s\) of this project are not listed/);
+  }
+
+  // --- Admin Settings page (Configure) — default categories & master switch ---
+
+  async gotoPluginConfigure() {
+    await this.page.goto('/settings/plugin/redmineflux_budget_and_audit');
+  }
+
+  async setSendBudgetEmails(enabled: boolean) {
+    const checkbox = this.page.getByRole('checkbox', { name: 'Send budget e-mails' });
+    if (await checkbox.isChecked() !== enabled) {
+      await checkbox.click();
+    }
+  }
+
+  async setDefaultCategoriesMode(mode: 'Built-in list' | 'My own list') {
+    const fullText = mode === 'Built-in list'
+      ? 'Built-in list (13 categories)Our standard set for software projects'
+      : 'My own listChoose exactly the categories your projects need';
+    await this.page.locator('label').filter({ hasText: fullText }).click();
+  }
+
+  get addCustomCategoryInput(): Locator {
+    return this.page.getByRole('textbox', { name: /New category name/ });
+  }
+
+  async addCustomCategory(name: string) {
+    await this.addCustomCategoryInput.fill(name);
+    await this.page.getByRole('button', { name: 'Add' }).click();
+  }
+
+  async applyPluginSettings() {
+    await this.page.getByRole('button', { name: 'Apply' }).click();
+  }
+
+  /** Raw-textarea escape hatch for TC-BGA-217/218/219/220 — bypasses the JS
+   * category-list editor entirely (duplicate/length/count checks are
+   * client-side only) by writing `settings[default_categories]` directly via
+   * a same-origin `fetch()` POST, same pattern as `fetchFormPostDirect`. */
+  async applyPluginSettingsRaw(defaultCategoriesRaw: string, sendEmail: boolean): Promise<{ status: number }> {
+    return this.page.evaluate(async ({ cats, sendEmail }) => {
+      const tokenEl = document.querySelector('meta[name="csrf-token"]') as HTMLMetaElement | null;
+      const token = tokenEl?.content ?? '';
+      const body = new URLSearchParams();
+      body.set('authenticity_token', token);
+      body.set('settings[send_email]', sendEmail ? '1' : '0');
+      body.set('settings[default_categories]', cats);
+      const res = await fetch('/settings/plugin/redmineflux_budget_and_audit', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'X-CSRF-Token': token },
+        body: body.toString(),
+        credentials: 'same-origin',
+      });
+      return { status: res.status };
+    }, { cats: defaultCategoriesRaw, sendEmail });
+  }
 }

@@ -47,9 +47,18 @@
 | 27 | Code quality review (folded into source reads done while designing/debugging, not a separate suite) | `SENIOR_QA_STANDARDS.md` §30 | No dedicated TCs (per §30's own rule) — findings from this session's full read of every controller + `CsvExport` while writing the Security suite: consistent permission checks across UI/API paths (the web and MCP `manage_approved_hours` checks are explicitly the same code pattern, by the controller's own comment), explicit `rescue_from`/`rescue` on the expected failure paths (missing params, project not found), no dead code or raw `html_safe`/`raw(` misuse found on user-controlled fields. Not a full pass — no migration-safety or external-dependency (PDF binary, mail) review done this cycle. | — | Partial — core controllers reviewed clean; migration safety and external-dependency defensiveness not yet reviewed |
 | 28 | UI validation / Multi-language testing types | `BUDGET_AUDIT_SCOPE.md` (unchecked) | Partial coverage only via TC-BGA-109/110 (Overview Card suite's own UI Validation Cases — default + Scarlet theme) | — | **Not Covered as a dedicated pass — not yet started this cycle, recorded in `BUDGET_AUDIT_SCOPE.md`; UI/Multi-language are not in `SENIOR_QA_STANDARDS.md`'s mandatory-every-cycle list (§28–30 covers only Security/Performance/Code-Quality), so this gap does not block `Complete` the way a missing mandatory type would** |
 
+| 29 | Budget Versions — per-version approved hours (append-only ledger) | Dev commit `5e714a5` (new, no ticket) | TC-BGA-170–181 | 17/18 Pass, BUG-BGA-002 filed (Low) (2026-12-18) | Covered |
+| 30 | E-mail alerts/digest (threshold alerts, weekly/monthly digest, explicit recipients, plugin-wide master switch) | Dev commit `5e714a5` (new, no ticket) | TC-BGA-182–193 | 18/18 Pass (2026-12-18) | Covered |
+| 31 | Repeat-month budgets (auto-copy forward, system-authored ledger row) | Dev commit `5e714a5` (new, no ticket) | TC-BGA-194–201 | 14/14 Pass (2026-12-18) | Covered |
+| 32 | Issue-estimate rule (off/warn/block, per-issue, independent of category/version budgets) | Dev commit `5e714a5` (new, no ticket) | TC-BGA-202–211 | 16/16 Pass (2026-12-18) | Covered |
+| 33 | Settings — default categories for new projects & master e-mail switch | Dev commit `5e714a5` (new, no ticket) | TC-BGA-212–221 | 17/17 Pass (2026-12-18) | Covered |
+
 > Coverage Status: `Covered` / `Partial` / `Not Covered`. Rows 23–24, 27's (Code Quality's Partial scope) and 28's
 > gaps are each explicitly recorded in `BUDGET_AUDIT_SCOPE.md`'s Out of Scope / unchecked-types sections per
 > CLAUDE.md §2c/§10, so they do not block this plugin from being marked `Complete` on their own — but §10's
 > regression/`bugs/open/` conditions still apply before `Complete` is used. Security (row 25) and Performance
 > (row 26), `SENIOR_QA_STANDARDS.md` §28–30's other two mandatory-every-cycle types, are now `Covered` as of
-> 2026-12-18.
+> 2026-12-18. Rows 29–33 (TC-BGA-170–221, 52 new TCs) cover the four feature areas bundled into commit `5e714a5`
+> alongside BUG-BGA-001's fix — written and fully automated 2026-12-18, all passing except BUG-BGA-002 (open,
+> Low severity, row 29). `BUDGET_AUDIT_HANDOFF.md`'s "new, entirely untested functionality" note is now fully
+> addressed with both test cases and passing automated runs.

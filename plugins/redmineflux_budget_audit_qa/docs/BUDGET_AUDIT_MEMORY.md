@@ -144,6 +144,53 @@
   comment (the reversal row's `"Reverts transfer of {N} h"`) can't be made unique this way at all — scope
   lookups against it by category (itself `ts`-unique) instead of by comment text.
 
+- **Several Budget Rules toggle checkboxes (`rules_email_alerts`, `rules_repeat_monthly`) are real `<input
+  type=checkbox>` elements rendered invisible (`opacity:0; width:0; height:0`) inside a custom CSS toggle-switch
+  (`<span class="budget_rf_switch">...<span class="budget_rf_switch_slider"></span></span>`), with no `<label
+  for=...>` element.** A plain `.click()` fails "element is not visible"; `click({force:true})` also fails
+  ("Element is outside of the viewport") since force-click still needs real on-screen coordinates. **Fix:**
+  locate the checkbox via `getByRole('checkbox', {name})`, then click its slider span instead:
+  `checkbox.locator('xpath=ancestor::span[contains(@class,"budget_rf_switch")][1]/span[contains(@class,"budget_rf_switch_slider")]').click()`.
+  Root-caused via Playwright MCP live DOM inspection. (`setSendBudgetEmails` on the Admin plugin Configure page
+  and `setRecipientChecked` use normal checkbox markup and work fine with a plain `.click()` — this is not a
+  blanket rule for every checkbox in the plugin.)
+- **`runRailsScript()`'s underlying `dockerExec` wraps the whole Ruby script in single quotes** for `bash -c
+  '...'`. Any single-quoted Ruby string literal inside the script (e.g. `Date.current.strftime('%Y-%m')`)
+  prematurely closes the outer bash quoting and corrupts the whole command — produces a confusing "Please
+  specify a valid ruby command" plus a Ruby syntax error, easy to mistake for an app-side failure. **Always use
+  double-quoted Ruby string literals inside a `runRailsScript` call, never single-quoted.**
+- **`fetchFormPostDirect`/`applyPluginSettingsRaw` (and any other raw-POST page-object helper using a
+  same-origin `fetch()` inside `page.evaluate`) need the page already navigated to a real same-origin page
+  first** — calling one right after `browser.newPage()` or on a page that never did its own `goto` throws
+  `Failed to parse URL from /path` (a relative URL has no base on `about:blank`). Always `page.goto(...)` (or a
+  page-object nav helper like `gotoPluginConfigure()`/`gotoBudgetRules()`) immediately before the raw-POST call.
+  The same helper's own `fetch()` follows redirects by default (no `redirect: 'manual'`), so a *successful*
+  Apply/save that server-side 302-redirects still reports back `res.status === 200` (the final, followed GET's
+  status) — don't assert `.toBe(302)` against it.
+- **`/projects/:id/budget/rules` is a Rails `patch` route, not `post`** — a raw POST via `fetchFormPostDirect`
+  gets a plain 404 unless the body also carries `_method: 'patch'` (Rails' standard method-override convention).
+- **`IssueCategory`'s `has_many :issue_categories` association on `Project` carries its own default
+  `order(:name)` scope** (case-sensitive/byte-order, so e.g. "DevOps..." sorts before "Development..." since
+  'O' < 'e' in ASCII) — **Rails merges an appended `.order(:id)` onto that existing order rather than replacing
+  it**, so `project.issue_categories.order(:id)` effectively sorts by `name, id`, not pure id/creation order.
+  Use **`.reorder(:id)`** instead to force a true id-based ordering. Root-caused by comparing two independent
+  rails-runner queries of the same `(id, name)` pairs (ruling out a print-buffering artifact) against ASCII
+  name-sort order.
+- **`TimeEntry` has no `comment` attribute — the real column is `comments` (plural).** `TimeEntry.create!(...,
+  comment: "...")` raises `unknown attribute 'comment' for TimeEntry`. When writing a rails-runner `TimeEntry`
+  setup line, prefer non-bang `create` + an explicit `puts te.persisted?; puts te.errors.full_messages.join(" |
+  ")` diagnostic over a silent `create!`/no-check, so this class of attribute-name error surfaces immediately
+  rather than via a confusing downstream assertion failure.
+- **`User.current` in a `rails runner` context resolves to a truthy `AnonymousUser`, not `nil`** — a
+  `user: User.current || User.find(1)` fallback never falls through to the real admin user, and `TimeEntry`
+  then rejects the anonymous user ("Validation failed: User is invalid"). Use `User.find(1)` (or another known
+  real user) directly in rails-runner fixture setup, never the `User.current ||` pattern.
+- **Logging a very large single-entry hours value (e.g. 999h) can be silently refused by some Redmine/plugin
+  numeric-sanity limit unrelated to the Issue-Estimate rule being tested** — hit on TC-BGA-207 (a no-estimate
+  issue, so nothing *should* have blocked it); switching the fixture value down to 50h resolved it cleanly. Not
+  deeply root-caused beyond confirming a smaller value works — avoid very large (900+) single time-entry hour
+  values in fixtures.
+
 ## Confirmed Working
 
 - Category-move budget check (RBA-010): Block mode refuses a move the target category's approved-and-unused
@@ -185,6 +232,46 @@
   budget dashboard" at all is refused reaching the feature via a direct URL, and a user without "View spent
   time" is independently refused a direct fetch of the underlying Spent-time list URL — the feature has no
   permission bypass via either route.
+
+- **E-mail Alerts/Digest, Repeat-Monthly, Issue-Estimate Rule, Settings (commit `5e714a5`'s 4 new feature areas)
+  — real signatures/behavior, confirmed by reading the actual plugin source (not inferred):**
+  `BudgetAndAudit::AlertService.check(project_id, category_id, period: nil)` / `.check_version(project_id,
+  version_id)` take **no spent-hours argument** — both recompute spent/approved internally from real DB state, so
+  a test must create real `TimeEntry`/`ApprovedHour`/`VersionBudget` rows to produce the desired ratio, never
+  pass a fake number. `BudgetAndAudit::Rules.for(project_id)` takes an **integer id**, not a Project object;
+  `rules.email_alerts?` ANDs the project-level `email_alerts` column with the plugin-wide
+  `Rules.email_allowed?` (`Setting.plugin_redmineflux_budget_and_audit['send_email']`); `rules.alerts_enabled`
+  is a separate, pre-existing in-app-alerts master toggle both `check`/`check_version` require true before
+  creating/updating an `AlertState` row at all, independent of the e-mail switch.
+  `BudgetAndAudit::Digest.due?(rules, today)` requires **both** args (no default); `Digest.deliver_due(today =
+  Date.current)` has the default. `BudgetAndAudit::Recipients.for(project)` takes a **Project object**; filters
+  `Recipient.chosen_ids ∩ Recipient.eligible(project)` (active, has e-mail, `allowed_to?(:view_budget_dashboard,
+  project)`) minus `mail_notification == 'none'`. `BudgetAndAudit::Recipient.sync(project, user_ids)` silently
+  ignores any id outside `eligible(project)` (a non-member, or a member whose role lacks
+  `view_budget_dashboard`).
+  `BudgetAndAudit::Repeater.run(project_id, date = Date.current)` **only ever targets the real current month**
+  (early-returns unless `period == Date.current.strftime('%Y-%m')`) — there is no "advance to next month"
+  simulation; a test must create *source* budgets in real past periods and call `run` to write into the real
+  current month. `run_all(date)` sums `run` over every `repeat_monthly: true` project. `latest_period(project_id,
+  period)` returns `{category_id => newest period < target with a budget}`. Both `budget_dashboard_controller#index`
+  and `budget_hours_controller` call `Repeater.run(@project.id)` on **every page load** — confirmed via source
+  grep, so there is a real lazy trigger (no rake/cron needed to see the current-month row appear).
+  `check_issue_estimate` (`time_entry_patch.rb`): leaf-only (`issue.leaf?`), fires only when
+  `estimate_check == 'block'`, compares `logged (excluding self) + new hours > estimate` via `BigDecimal`; error
+  key `budget_rf_err_over_estimate` → `"exceed the estimate of this issue (%{estimate}h estimated, %{spent}h
+  already logged)"`. `warn_when_issue_estimate_passed` fires only on crossing from `≤estimate` to `>estimate` in
+  one save (`BudgetAndAudit::Event.record(:estimate_exceeded, ...)`, message key
+  `budget_rf_estimate_exceeded_text`), gated on `estimate_check == 'warn'`. Both are independent of, and run
+  alongside, the pre-existing `check_approved_hour` validation — which separately requires `issue.category_id`
+  present on **any** TimeEntry regardless of estimate-rule relevance, a pre-existing unrelated constraint every
+  fixture issue in these suites must satisfy.
+  `ProjectPatch::InstanceMethods::DEFAULT_CATEGORY_NAMES` has exactly 13 names (including the literal typo
+  "Development - Chrome Extention"); `default_category_names` reads
+  `Setting...['default_categories'].to_s.lines.map(&:strip).reject(&:empty?).uniq` (case-sensitive `.uniq`),
+  falling back to the hardcoded 13 only when blank (currently blank in this environment). `create_default_categories`
+  is an `after_create` callback — fires only for brand-new projects, so an existing project's immunity to a
+  settings change is structural, not something a toggle can "undo." It does `IssueCategory.create(name: name[0,
+  60], project_id: id)` per name — silent truncation, no count cap, non-bang `create` (a failure doesn't raise).
 
 ## Recurring Issues
 

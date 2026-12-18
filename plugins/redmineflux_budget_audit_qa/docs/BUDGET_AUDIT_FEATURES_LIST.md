@@ -31,6 +31,11 @@
 | 20 | Permissions model on upgrade | New permissions not auto-granted; `rake redmineflux_budget_and_audit:permissions` dry-run/APPLY/ROLES/PERMISSIONS grant tool; module auto-enabled via migration | TC-BGA-113–122 |
 | 21 | Core Redmine view patches (not full overrides) | Spent-time "Estimated time" total column, Versions newest-first ordering, Admin→Plugins links open in new tab | TC-BGA-055–062 |
 | 22 | Minitest suite / test infra | Full suite green on a disposable test DB; not a UI feature but a release gate | TC-BGA-123–128 |
+| 23 | Budget Versions — per-version approved hours | `Budget > Versions` page; append-only ledger like category hours; form per shared version, comment required on change, no-op on resubmitting the same value | TC-BGA-170–181 |
+| 24 | E-mail alerts/digest | Per-category/version/issue-estimate threshold alert e-mails (50/75/90/100%, de-duped via `AlertState`), weekly/monthly digest, explicit per-project opt-in recipients, plugin-wide master switch (`send_email`) hard-blocks all mailer paths | TC-BGA-182–193 |
+| 25 | Repeat-month budgets | Per-project opt-in (`repeat_monthly`); auto-copies a category's last positive monthly budget forward to the new month, stops once reduced to 0, system-authored ledger row | TC-BGA-194–201 |
+| 26 | Issue-estimate rule | Project-level `estimate_check` (off/warn/block) — block mode refuses a time entry that would push a leaf issue's logged hours past its own `estimated_hours`; warn mode fires a one-time crossing notice/e-mail instead; independent of category/version budgets | TC-BGA-202–211 |
+| 27 | Settings — default categories & master e-mail switch | `/settings/plugin/redmineflux_budget_and_audit`: Built-in (13) vs "My own list" custom category editor applied only to brand-new projects; `send_email` checkbox | TC-BGA-212–221 |
 
 ## Notes
 

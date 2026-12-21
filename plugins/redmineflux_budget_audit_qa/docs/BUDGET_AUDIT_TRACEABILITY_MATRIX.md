@@ -52,6 +52,8 @@
 | 31 | Repeat-month budgets (auto-copy forward, system-authored ledger row) | Dev commit `5e714a5` (new, no ticket) | TC-BGA-194–201 | 14/14 Pass (2026-12-18) | Covered |
 | 32 | Issue-estimate rule (off/warn/block, per-issue, independent of category/version budgets) | Dev commit `5e714a5` (new, no ticket) | TC-BGA-202–211 | 16/16 Pass (2026-12-18) | Covered |
 | 33 | Settings — default categories for new projects & master e-mail switch | Dev commit `5e714a5` (new, no ticket) | TC-BGA-212–221 | 17/17 Pass (2026-12-18) | Covered |
+| 34 | Dashboard trend/forecast — Pace card, per-category/version forecast notes, 12-week trend chart | RBA-025 (`#133131`) | TC-BGA-222–227 | 6/6 Pass (2026-12-21) | Covered |
+| 35 | Warnings while logging time — time-entry form's version-budget hint (full figures vs. restricted short notice, own-hours exclusion, 90%/100% thresholds) | RBA-025 (`#133131`) | TC-BGA-228–233 | 6/6 Pass (2026-12-21) | Covered |
 
 > Coverage Status: `Covered` / `Partial` / `Not Covered`. Rows 23–24, 27's (Code Quality's Partial scope) and 28's
 > gaps are each explicitly recorded in `BUDGET_AUDIT_SCOPE.md`'s Out of Scope / unchecked-types sections per

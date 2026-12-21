@@ -6,6 +6,7 @@ import {
   getLockOnlyCredentials,
   getApproveOnlyCredentials,
   getViewOnlyCredentials,
+  getLogNoDashboardCredentials,
 } from '../utilities/env';
 
 /**
@@ -51,4 +52,10 @@ setup('authenticate as view-only user', async ({ page }) => {
   const viewOnly = getViewOnlyCredentials();
   await login(page, viewOnly.username, viewOnly.password);
   await page.context().storageState({ path: '.auth/viewonly.json' });
+});
+
+setup('authenticate as log-time-no-dashboard user', async ({ page }) => {
+  const logNoDash = getLogNoDashboardCredentials();
+  await login(page, logNoDash.username, logNoDash.password);
+  await page.context().storageState({ path: '.auth/lognodashboard.json' });
 });

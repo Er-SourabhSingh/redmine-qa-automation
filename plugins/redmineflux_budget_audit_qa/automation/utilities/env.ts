@@ -82,6 +82,17 @@ export function getViewOnlyCredentials(): Credentials {
 }
 
 /**
+ * Seed user provisioned with a role that has "Log spent time" (core Redmine
+ * permission) but no "View budget dashboard" and no other budget permission
+ * — for TC-BGA-230/231/232, confirming the time-entry form's version-budget
+ * hint shows a restricted short notice (not the full figures) to a user who
+ * can log time but may not view the dashboard.
+ */
+export function getLogNoDashboardCredentials(): Credentials {
+  return { username: required('LOGNODASH_USERNAME'), password: required('LOGNODASH_PASSWORD') };
+}
+
+/**
  * The Redmine Docker container name for this environment, used only by the
  * Permissions-on-Upgrade suite (RBA-014) to invoke
  * `rake redmineflux_budget_and_audit:permissions` via `docker exec` — the

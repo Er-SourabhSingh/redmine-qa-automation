@@ -6,6 +6,7 @@ import {
   getLockOnlyCredentials,
   getApproveOnlyCredentials,
   getViewOnlyCredentials,
+  getLogNoDashboardCredentials,
   projectIdentifier,
 } from '../utilities/env';
 
@@ -112,6 +113,19 @@ setup('provision environment', async ({ page }) => {
     credentials: getViewOnlyCredentials(),
     displayName: VIEW_ONLY_DISPLAY_NAME,
   });
+
+  // --- One more role + member, for TC-BGA-230/231/232 ---
+  // "Log spent time" (a core Redmine permission, not one of the plugin's own) with
+  // NO budget permission at all — confirms the time-entry form's
+  // version-budget hint falls back to a restricted short notice (not the
+  // full figures) for a logged-in user who may log time but not view the
+  // dashboard, rather than assuming every logged-time-entry user can see it.
+  await provisionSinglePermissionMember(page, {
+    roleName: LOG_NO_DASHBOARD_ROLE,
+    permissionLabel: 'Log spent time',
+    credentials: getLogNoDashboardCredentials(),
+    displayName: LOG_NO_DASHBOARD_DISPLAY_NAME,
+  });
 });
 
 async function provisionSinglePermissionMember(
@@ -181,3 +195,5 @@ const APPROVE_ONLY_ROLE = 'Budget Approve Only';
 const APPROVE_ONLY_DISPLAY_NAME = 'Autumn Grace';
 const VIEW_ONLY_ROLE = 'Budget View Only';
 const VIEW_ONLY_DISPLAY_NAME = 'Willow Belle';
+const LOG_NO_DASHBOARD_ROLE = 'Budget Log Time No Dashboard';
+const LOG_NO_DASHBOARD_DISPLAY_NAME = 'Harmony Rose';

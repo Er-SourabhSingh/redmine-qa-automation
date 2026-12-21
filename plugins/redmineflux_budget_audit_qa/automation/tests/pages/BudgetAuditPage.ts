@@ -661,6 +661,17 @@ export class BudgetAuditPage {
     return match[1];
   }
 
+  /** Enables a tracker on a fresh project — new projects have none enabled
+   * by default in this environment (`/issues/new` 500s with Redmine's own
+   * "No tracker is associated to this project" otherwise, not a plugin bug —
+   * see `BUDGET_AUDIT_SCOPE.md`'s Provisioning note). Call right after
+   * `createProject()`, before creating any issue in it. */
+  async enableTracker(name = 'Bug') {
+    await this.page.goto(this.projectUrl('/settings/issues'));
+    await this.page.getByRole('checkbox', { name, exact: true }).check();
+    await this.page.getByRole('button', { name: 'Save' }).click();
+  }
+
   /** Reads the currently-saved enforcement-mode radio on Budget rules
    * ("Block the time entry" vs "Warn only") without changing it. */
   async currentEnforcementMode(): Promise<string> {
@@ -1163,5 +1174,95 @@ export class BudgetAuditPage {
       });
       return { status: res.status };
     }, { cats: defaultCategoriesRaw, sendEmail });
+  }
+
+  // --- Dashboard: Pace / Forecast / Trend (RBA-025) ---
+
+  /** Reads the Dashboard's "At current pace, lasts" card: its value+unit text
+   * and its sub-label (a "until about <date>" forecast, the generic
+   * "based on the last 4 weeks" note, or "no recent time logged" when there
+   * is no pace at all). Found by its own label text, since the card has no
+   * id — the icon/tone are shared styling, not unique selectors. */
+  async paceCard(): Promise<{ valueText: string; subText: string }> {
+    return this.page.evaluate(() => {
+      const cards = Array.from(document.querySelectorAll('.budget_rf_card'));
+      const card = cards.find((c) => c.querySelector('.budget_rf_card_label')?.textContent?.trim() === 'At current pace, lasts');
+      if (!card) throw new Error('Pace card not found on Dashboard');
+      return {
+        valueText: (card.querySelector('.budget_rf_card_value')?.textContent ?? '').trim(),
+        subText: (card.querySelector('.budget_rf_card_sub')?.textContent ?? '').trim(),
+      };
+    });
+  }
+
+  /** The Categories table row's own "runs out ~ <date>" forecast note next
+   * to its Remaining cell — `null` when absent (no forecast, or a forecast
+   * further out than 180 days, per the view's own cutoff). */
+  async categoryForecastText(categoryName: string): Promise<string | null> {
+    const note = this.categoryRow(categoryName).locator('.budget_rf_forecast');
+    return (await note.count()) > 0 ? ((await note.textContent())?.trim() ?? null) : null;
+  }
+
+  /** Whether the Dashboard's "Spent vs approved, last 12 weeks" trend chart
+   * section is present (absent entirely under a Period filter, or when
+   * neither approved nor spent totals are positive). */
+  async trendSectionVisible(): Promise<boolean> {
+    return (await this.page.locator('#budget_rf_trend').count()) > 0;
+  }
+
+  /** The Dashboard's own "Budget by version" section row for `versionName`
+   * (distinct from the separate Budget > Versions management page, which has
+   * no Forecast column at all) — scoped to `#budget_rf_versions` so the two
+   * never get confused when read from the same page. */
+  dashboardVersionRow(versionName: string): Locator {
+    return this.page.locator('#budget_rf_versions').getByRole('row', { name: new RegExp(`^${versionName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} `) });
+  }
+
+  /** The Dashboard Versions section's own Forecast column text for one
+   * version — a "runs out ~ <date>" string, or "—" when there's no pace or
+   * no remaining budget. Column order: Version, Approved, Spent, Remaining,
+   * Usage, Forecast, Status (index 5). */
+  async dashboardVersionForecastText(versionName: string): Promise<string> {
+    const cells = this.dashboardVersionRow(versionName).getByRole('cell');
+    return (await cells.nth(5).textContent())?.trim() ?? '';
+  }
+
+  // --- Time-entry form: live budget hints while logging time (RBA-025) ---
+
+  /** Creates a core Redmine issue with both a category and a Target version
+   * assigned — used so the issue's version carries its own approved budget
+   * (set separately via `setVersionBudgetField()`/`submitVersionBudgets()`)
+   * for the time-entry form's version-budget hint TCs. Returns the issue's
+   * numeric id. */
+  async createIssueWithVersion(subject: string, versionName: string, categoryName?: string): Promise<number> {
+    await this.page.goto(this.projectUrl('/issues/new'));
+    await this.page.getByRole('textbox', { name: 'Subject' }).fill(subject);
+    if (categoryName) {
+      await this.page.getByRole('combobox', { name: 'Category' }).selectOption({ label: categoryName });
+    }
+    await this.page.getByRole('combobox', { name: 'Target version' }).selectOption({ label: versionName });
+    await this.page.locator('input[value="Create"]').click();
+    const match = this.page.url().match(/\/issues\/(\d+)/);
+    if (!match) throw new Error(`Issue creation did not redirect to /issues/:id (got ${this.page.url()})`);
+    return Number(match[1]);
+  }
+
+  /** Opens the "New time entry" form for an issue — the real Redmine
+   * time-log page the plugin's `TimeEntryHintHook` renders its live budget
+   * hints into (`view_timelog_edit_form_bottom`) — WITHOUT submitting, so
+   * the hints can be read before any entry is created. */
+  async gotoNewTimeEntry(issueId: number) {
+    await this.page.goto(`/issues/${issueId}/time_entries/new`);
+  }
+
+  /** The time-entry form's version-budget hint/warning (`#budget_rf_version_hint`)
+   * — `null` when absent (the issue's version has no approved budget, or a
+   * restricted viewer is below the plugin's 90% threshold). Covers both the
+   * full "<version>: version budget: Xh left of Yh approved" hint a
+   * dashboard-permitted user sees, and the figure-free short notice a
+   * non-permitted user sees once usage crosses 90%. */
+  async versionHintText(): Promise<string | null> {
+    const hint = this.page.locator('#budget_rf_version_hint');
+    return (await hint.count()) > 0 ? ((await hint.textContent())?.trim() ?? null) : null;
   }
 }

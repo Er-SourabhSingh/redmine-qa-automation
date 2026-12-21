@@ -273,6 +273,51 @@
   settings change is structural, not something a toggle can "undo." It does `IssueCategory.create(name: name[0,
   60], project_id: id)` per name — silent truncation, no count cap, non-bang `create` (a failure doesn't raise).
 
+- **This shared Docker environment's issue-category count can grow large enough to cause genuine client-side
+  rendering slowness, not just flaky navigation.** Confirmed 2026-12-21 during the full final-cycle regression:
+  2,441 categories had accumulated system-wide (1,872 in the main `budget-qa` project alone) purely from months
+  of fixture creation with no suite ever deleting its own categories. This made the "Add Approved Hours" modal's
+  category `<select>` populate slowly enough to fail even at 150–180s per-test timeouts — confirmed via
+  server-side `curl` timing (plain page ~0.02s, Approved Hours page ~7.3s) that this was real client-rendering
+  cost, not a server crash or network issue. Bulk-deleting `IssueCategory` rows down to the 13 original seed
+  categories is safe (confirmed via source read: `ApprovedHour`/`Lock`/`Quota` all declare
+  `belongs_to :category, optional: true`, no DB foreign-key constraint, and `_history.html.erb` already renders
+  a graceful "deleted category" label for an orphaned row) — re-confirmed via a clean re-run (a previously
+  8+-minute, failing suite ran 16/16 Pass in 1.6 minutes afterward). **No suite in this plugin currently deletes
+  its own throwaway categories** — this will recur at the same scale unless a future session adds per-suite
+  category cleanup (an `afterAll` deleting whatever categories that suite itself created).
+- **Several pre-existing test-design bugs in this plugin's own specs were only surfaced by running a genuinely
+  clean full regression for the first time** (2026-12-21) — the shared environment had always previously been in
+  some ambiently-contaminated state that happened to mask them. None were application defects:
+  - `BUDGET_AUDIT_CORE_VIEW_OVERRIDES.spec.ts` assumed `over_budget_mode` starts on "Block" without setting it
+    itself — fixed with a `test.beforeAll` that explicitly navigates to Budget Rules and sets+saves Block mode.
+  - A shared seed category ("Development - Desktop Application") can accumulate un-undone leftover transfers from
+    an earlier interrupted test run (e.g. killed mid-test by the category-volume slowness above) — a TC assuming
+    a seed category's "normal total is always 0" can be wrong for reasons having nothing to do with its own spec.
+  - `BUDGET_AUDIT_EMAIL_ALERTS_DIGEST.spec.ts`'s TC-BGA-185 ("a recipient who loses the permission drops out
+    silently") needs a fixture user that **legitimately** starts with `view_budget_dashboard` — using a role that
+    only has it due to a permission leak (see "Budget Lock Only" below) means fixing that leak breaks this TC;
+    use "Budget View Only"/Willow Belle instead, who correctly and solely has that one permission.
+  - `BUDGET_AUDIT_EMAIL_ALERTS_DIGEST.spec.ts`'s TC-BGA-190 and `BUDGET_AUDIT_ISSUE_ESTIMATE_RULE.spec.ts`'s
+    TC-BGA-202–211 all create a fresh category with **zero approved budget** and expect a plain time entry (or
+    raw `TimeEntry.create!`) to succeed — this silently depends on the project's ambient `over_budget_mode` being
+    "Warn", not "Block". Since "Block" is the plugin's own correct persistent default (see above), any TC testing
+    something *other* than the category-budget check (an estimate rule, a version-level alert) must grant the
+    category real budget headroom first, or the category-level check refuses the entry before the thing actually
+    under test is ever reached.
+  - `BUDGET_AUDIT_EXPORT_PDF_CSV.spec.ts`'s TC-BGA-098 asserted the global Budget Report CSV has exactly 2 lines
+    (header + one project row) — an assumption only valid in a genuinely single-project environment, long since
+    invalidated by other suites' own throwaway projects. Assert structurally instead (≥1 data row, no "Total"
+    row, the project name present) rather than an exact row count.
+  - `BUDGET_AUDIT_PERFORMANCE.spec.ts`'s TC-BGA-167 compared a CSV export's row count against
+    `page.locator('table tbody tr').count()` on the Dashboard — but the Dashboard page actually renders **3
+    separate `<table>` elements** (Categories, Member Quota, Versions), so the plain locator sums all three,
+    not just the Categories table the CSV actually exports. Scope the locator to the "Budget by category"
+    section specifically.
+- **A "Budget Lock Only" role gaining `view_budget_dashboard` is the same leaked-permission class already
+  documented for "No Budget Permissions" above, just a different role** — re-verify any single-permission fixture
+  role's actual permission list after a Permissions Upgrade suite run, not just the "No Budget Permissions" one.
+
 ## Recurring Issues
 
 - One confirmed application bug so far across all 12 functional suites plus Security and Performance (169 TCs):

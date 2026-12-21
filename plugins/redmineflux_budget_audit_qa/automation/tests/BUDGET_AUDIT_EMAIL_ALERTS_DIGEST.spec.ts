@@ -87,20 +87,27 @@ test.describe('Functional Cases', () => {
     test.slow(); // multiple rails-runner round trips plus two UI saves push this past the default 30s
     const budget = new BudgetAuditPage(page, projectIdentifier);
     await budget.gotoBudgetRules();
-    await budget.setRecipientChecked('Luna Blossom', true);
+    // Willow Belle ("Budget View Only") is used here rather than Luna Blossom
+    // ("Budget Lock Only") because this test specifically needs a fixture
+    // user who legitimately has view_budget_dashboard to begin with, so it
+    // can be stripped and verified gone. Luna's role should never carry that
+    // permission (TC-BGA-039 asserts exactly that); it happened to appear on
+    // her role in the past only due to a rake-task permission leak later
+    // fixed, which this test had been accidentally relying on.
+    await budget.setRecipientChecked('Willow Belle', true);
     await budget.saveRulesButton.click();
 
     const before = runRailsScript(
       `p = Project.find_by(identifier: "${projectIdentifier}"); ` +
-      `u = User.find_by(login: "luna.blossom"); ` +
+      `u = User.find_by(login: "willow.belle"); ` +
       `puts BudgetAndAudit::Recipients.for(p).map(&:id).include?(u.id)`
     ).trim();
     expect(before).toBe('true');
 
-    // Temporarily strip view_budget_dashboard from every role Luna holds in this project.
+    // Temporarily strip view_budget_dashboard from every role Willow holds in this project.
     const removed = runRailsScript(
       `p = Project.find_by(identifier: "${projectIdentifier}"); ` +
-      `u = User.find_by(login: "luna.blossom"); ` +
+      `u = User.find_by(login: "willow.belle"); ` +
       `roles = u.roles_for_project(p); ` +
       `roles.each { |r| r.remove_permission!(:view_budget_dashboard) if r.has_permission?(:view_budget_dashboard) }; ` +
       `puts roles.map(&:name).join(",")`
@@ -108,7 +115,7 @@ test.describe('Functional Cases', () => {
 
     const after = runRailsScript(
       `p = Project.find_by(identifier: "${projectIdentifier}"); ` +
-      `u = User.find_by(login: "luna.blossom"); ` +
+      `u = User.find_by(login: "willow.belle"); ` +
       `puts BudgetAndAudit::Recipients.for(p).map(&:id).include?(u.id)`
     ).trim();
     expect(after).toBe('false');
@@ -118,7 +125,7 @@ test.describe('Functional Cases', () => {
       `${removed.split(',').map(name => `Role.find_by(name: "${name}")&.add_permission!(:view_budget_dashboard)`).join('; ')}`
     );
     await budget.gotoBudgetRules();
-    await budget.setRecipientChecked('Luna Blossom', false);
+    await budget.setRecipientChecked('Willow Belle', false);
     await budget.saveRulesButton.click();
   });
 
@@ -224,6 +231,14 @@ test.describe('Functional Cases', () => {
     await budget.gotoBudgetVersions();
     await budget.setVersionBudgetField(versionName, '10', 'TC-BGA-190 setup');
     await budget.submitVersionBudgets();
+
+    // Give the category its own ample budget so the raw TimeEntry.create!
+    // below isn't refused by the category-level approved-hours check
+    // regardless of this project's current global enforcement mode (Block
+    // vs. Warn) — this test is about the version-level alert, not the
+    // category check, so it shouldn't depend on ambient enforcement state.
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 20, 'TC-BGA-190 category headroom');
 
     const versionId = runRailsScript(
       `p = Project.find_by(identifier: "${projectIdentifier}"); ` +

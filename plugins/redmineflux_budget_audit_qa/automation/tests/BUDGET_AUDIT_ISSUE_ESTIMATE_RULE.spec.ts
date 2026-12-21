@@ -10,7 +10,10 @@ import { runRailsScript } from '../utilities/permissionsRake';
  * Every issue created here still gets a category (via `createIssueCategory`/`createIssue`) even
  * though it's irrelevant to this rule — `check_approved_hour`'s own separate validation requires
  * `issue.category_id` present on ANY time entry for this plugin, a pre-existing constraint
- * confirmed in the Email Alerts/Digest suite's TC-190 fix.
+ * confirmed in the Email Alerts/Digest suite's TC-190 fix. Every such category is also given ample
+ * approved-hours headroom (see `addApprovedHours` calls below) so the category-level budget check
+ * never interferes with what this suite is actually testing (the issue-estimate rule) regardless of
+ * the project's current global enforcement mode (Block vs. Warn).
  */
 
 test.describe.configure({ mode: 'serial' }); // shares the project's "Issue estimate" rule setting
@@ -20,6 +23,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-202-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-202 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Block');
     await budget.saveRulesButton.click();
@@ -34,6 +39,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-203-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-203 category headroom');
     const issueId = await budget.createIssueWithEstimate(`TC-BGA-203 issue`, category, 5);
     const result = await budget.attemptTimeEntry(issueId, 5, 'TC-BGA-203 exactly at estimate');
     expect(result.succeeded).toBe(true);
@@ -43,6 +50,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-204-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-204 category headroom');
     const issueId = await budget.createIssueWithEstimate(`TC-BGA-204 issue`, category, 10);
 
     const first = await budget.attemptTimeEntry(issueId, 4, 'TC-BGA-204 step1');
@@ -59,6 +68,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-205-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-205 category headroom');
 
     // Build the over-estimate state with the rule off first (TC-BGA-211's own premise), then switch to Block.
     await budget.gotoBudgetRules();
@@ -81,6 +92,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-206-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-206 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Block');
     await budget.saveRulesButton.click();
@@ -99,6 +112,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-207-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-207 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Block');
     await budget.saveRulesButton.click();
@@ -112,6 +127,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-208-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-208 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Block');
     await budget.saveRulesButton.click();
@@ -143,6 +160,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-209-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-209 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Warn');
     await budget.saveRulesButton.click();
@@ -166,6 +185,8 @@ test.describe('Functional Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-210-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-210 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Warn');
     await budget.saveRulesButton.click();
@@ -188,6 +209,8 @@ test.describe('Permission / Scope Cases', () => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const category = `TC-BGA-211-cat ${Date.now()}`;
     await budget.createIssueCategory(category);
+    await budget.gotoApprovedHours();
+    await budget.addApprovedHours(category, 50, 'TC-BGA-211 category headroom');
     await budget.gotoBudgetRules();
     await budget.setIssueEstimateRule('Off');
     await budget.saveRulesButton.click();

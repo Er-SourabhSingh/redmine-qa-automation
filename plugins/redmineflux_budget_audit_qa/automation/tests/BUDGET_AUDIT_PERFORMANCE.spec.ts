@@ -63,7 +63,16 @@ test.describe('Performance Cases', () => {
     test.setTimeout(60_000);
     const budget = new BudgetAuditPage(page, projectIdentifier);
     await budget.gotoDashboard();
-    const dashboardRowCount = await page.locator('table tbody tr').count();
+    // Scoped to the Categories section's own table specifically — the plain
+    // `table tbody tr` locator also catches the Member Quota table's rows
+    // (one per member-per-category, can far outnumber the category rows
+    // themselves) and the Versions table, so comparing it directly against
+    // the category-only CSV export is an apples-to-oranges count once the
+    // environment has accumulated enough quota rows.
+    const dashboardRowCount = await page
+      .locator('.budget_rf_section', { has: page.getByRole('heading', { name: 'Budget by category' }) })
+      .locator('table tbody tr')
+      .count();
     const start = Date.now();
     const { status, text } = await budget.fetchExportCsv();
     const duration = Date.now() - start;

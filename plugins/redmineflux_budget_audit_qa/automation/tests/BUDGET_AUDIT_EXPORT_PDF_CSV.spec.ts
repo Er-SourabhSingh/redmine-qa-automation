@@ -185,15 +185,22 @@ test.describe('Functional Cases — Global Budget Report Export', () => {
 
   test('TC-BGA-098 - export reflects report sort order / totals row behaviour', async () => {
     test.setTimeout(60_000);
-    // Ticket does not commit to a specific preserved sort order for a
-    // single-project report; recording the observed behaviour: the CSV's
-    // only data row is the project itself, with no separate totals row
-    // (the on-screen report's "Total (1 project)" row is a display-only
-    // summary, confirmed absent from the CSV export).
+    // Ticket does not commit to a specific preserved sort order; recording
+    // the observed behaviour: no data row is a separate totals row (the
+    // on-screen report's "Total (N projects)" row is a display-only
+    // summary, confirmed absent from the CSV export). This environment is
+    // shared and cumulative — other suites create their own throwaway
+    // projects over time, so the export's row count isn't assumed to be
+    // exactly one project; only that no row is a totals row, and this
+    // project's own row is present among them.
     const { text } = await budget.fetchBudgetReport('csv');
     const lines = text!.trim().split('\n');
-    expect(lines.length).toBe(2); // header + the one project row
-    expect(lines[1]).not.toContain('Total');
+    const dataLines = lines.slice(1);
+    expect(dataLines.length).toBeGreaterThanOrEqual(1);
+    for (const line of dataLines) {
+      expect(line).not.toMatch(/^Total\b/);
+    }
+    expect(text).toContain('Budget QA');
   });
 });
 

@@ -48,6 +48,23 @@ async function apiGetCategoryId(categoryName: string): Promise<number> {
 }
 
 test.describe('Functional Cases — RBA-010 category-move budget check', () => {
+  // TC-BGA-043/044/045 assume the project's enforcement mode is "Block the
+  // time entry" without setting it themselves (only TC-BGA-046 explicitly
+  // flips to Warn and restores Block afterward). A different suite run
+  // earlier in this shared, cumulative environment can leave the mode on
+  // Warn, which silently flips these tests' expected refusal into a
+  // success — not an app bug, a missing test-setup step. Force the known
+  // starting state here rather than assuming it.
+  test.beforeAll(async ({ browser }) => {
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const budget = new BudgetAuditPage(page, projectIdentifier);
+    await budget.gotoBudgetRules();
+    await budget.setEnforcementMode('Block the time entry');
+    await budget.saveRulesButton.click();
+    await context.close();
+  });
+
   test('TC-BGA-043 - Block mode refuses a category move the target cannot cover', async ({ page }) => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const tag = Date.now();

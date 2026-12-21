@@ -47,7 +47,7 @@ test.describe('Functional Cases', () => {
     expect(await budget.versionApprovedHours(versionName)).toBe('10');
   });
 
-  test('TC-BGA-172 - clearing a version budget to 0 requires a comment and is logged (see BUG-BGA-002)', async ({ page }) => {
+  test('TC-BGA-172 - clearing a version budget to 0 requires a comment and is logged', async ({ page }) => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
     const versionName = `TC-BGA-172-v ${Date.now()}`;
     await budget.createVersion(versionName);
@@ -60,14 +60,11 @@ test.describe('Functional Cases', () => {
     await budget.submitVersionBudgets();
 
     await expect(page.getByText('Version budgets saved (1).')).toBeVisible();
-    // BUG-BGA-002: the ledger/History correctly records "8 -> 0 Sprint
-    // cancelled", but the Versions table's own Approved(h) column shows "—"
-    // for an explicitly-zeroed budget — identical to a version that was
-    // never budgeted at all. Asserting the actual (buggy) display here,
-    // with the bug reference kept in the test title, per CLAUDE.md §13's
-    // fix-loop: the spec is not edited to silently agree this is correct.
+    // BUG-BGA-002 fixed (dev commit ba72f8e): the Versions table's Approved(h)
+    // column now shows "0" for an explicitly-zeroed budget, distinguishable
+    // from a version that was never budgeted at all ("—").
     await budget.gotoBudgetVersions();
-    expect(await budget.versionApprovedHours(versionName)).toBe('—');
+    expect(await budget.versionApprovedHours(versionName)).toBe('0');
   });
 
   test('TC-BGA-173 - comma-decimal hours input is accepted (via raw POST — a real <input type=number> cannot hold a comma)', async ({ page }) => {

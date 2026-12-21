@@ -6,9 +6,10 @@
 > approves hours per shared version (sprint/release) instead of per category, using the exact same append-only
 > ledger pattern as category approved hours (`BudgetAndAudit::VersionBudget`, table `rf_version_budgets`,
 > migration `20261220000001`).
-> **Status: executed 2026-12-18 — 17/18 Pass.** Automated as
+> **Status: executed 2026-12-18 — 17/18 Pass; retested 2026-12-21 — 18/18 Pass.** Automated as
 > `automation/tests/BUDGET_AUDIT_VERSION_BUDGETS.spec.ts`. One genuine app discrepancy found and filed as
-> **BUG-BGA-002** (Low, production `#133923`, assigned Prashant Chaurasia) — see TC-BGA-172.
+> **BUG-BGA-002** (Low, production `#133923`, assigned Prashant Chaurasia) — see TC-BGA-172. Fixed by dev
+> (commit `ba72f8e`), retested 2026-12-21, confirmed and closed.
 > **Production testcases created 2026-12-18**: new child test suite "Budget Versions" (#593) under "Budget and
 > Audit" (#578), category "Development - Quality Assurance & Testing" (611), all 12 testcases added to Run #757
 > ("Budget and Audit — Full Test Run") with results recorded — see Production Testcases table below.
@@ -19,7 +20,7 @@
 |-------|-------------------|--------------------|
 | TC-BGA-170 | #133926 | Passed |
 | TC-BGA-171 | #133927 | Passed |
-| TC-BGA-172 | #133928 | Failed — defect #133923 (BUG-BGA-002) |
+| TC-BGA-172 | #133928 | Passed (retested 2026-12-21 after fix for defect #133923 / BUG-BGA-002) |
 | TC-BGA-173 | #133929 | Passed |
 | TC-BGA-174 | #133930 | Passed |
 | TC-BGA-175 | #133931 | Passed |
@@ -36,7 +37,7 @@
 |-------|--------|----------|
 | TC-BGA-170 | Pass | Set 10h with a comment; flash "Version budgets saved (1)."; Approved shows 10. |
 | TC-BGA-171 | Pass | Resubmitting the same value shows "Nothing changed." — no new History row. |
-| TC-BGA-172 | Pass (BUG-BGA-002) | Ledger correctly logs "8 → 0 Sprint cancelled", but Approved(h) column shows "—" for the explicitly-zeroed version, indistinguishable from never-budgeted — filed as BUG-BGA-002. |
+| TC-BGA-172 | Pass | Ledger correctly logs "8 → 0 Sprint cancelled"; Approved(h) column now shows "0" for the explicitly-zeroed version, distinguishable from never-budgeted ("—") — fixed for BUG-BGA-002 (dev commit `ba72f8e`), retested 2026-12-21. |
 | TC-BGA-173 | Pass | `7,5` accepted via raw POST (real `<input type=number>` cannot hold a comma at all — confirmed live, browser blanks even a direct DOM `.value=` assignment); Approved shows 7.5. |
 | TC-BGA-174 | Pass | Blank comment refused with "Comment cannot be blank" (live wording differs from initial ActiveRecord-default assumption "can't be blank"). |
 | TC-BGA-175 | Pass | One row "abc" (non-numeric, via raw POST) produces its own per-row error while the other row's valid value (6) still saves in the same submit. |

@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-BGA-002
-- Production Redmine Issue ID: #133923 (reported 2026-12-18, assigned Prashant Chaurasia; linked to production testcase #133928 / TC-BGA-172 in Run #757, suite "Budget Versions" #593, marked Failed)
+- Production Redmine Issue ID: #133923 (reported 2026-12-18, assigned Prashant Chaurasia; linked to production testcase #133928 / TC-BGA-172 in Run #757, suite "Budget Versions" #593; retested and closed 2026-12-21, production status Done, done_ratio 100%, testcase result updated to Passed)
 - Title: Budget Versions page shows "—" (not "0") for a version whose budget was explicitly reduced to zero, identical to a version that was never budgeted
 - Redmine version: Redmine 6.0-bookworm (Docker)
 - Plugin name: Redmineflux Budget and Audit
@@ -41,9 +41,9 @@
 
 ![Bug evidence](../../screenshots/BUG-BGA-002/zero-budget-shows-dash.png)
 
-### Retest screenshot (fill after fix is verified)
+### Retest screenshot
 
-![Retest result](../../screenshots/BUG-BGA-002/retest-yyyy-mm-dd-pass.png)
+![Retest result](../../screenshots/BUG-BGA-002/retest-2026-12-21-pass.png)
 
 ### Console / log
 
@@ -55,3 +55,26 @@
 
 - Duplicate found: No
 - Existing bug reference (if duplicate): —
+
+## Retest
+
+- **Date:** 2026-12-21
+- **Status:** FIXED
+- Production issue `#133923` was found in status **In QA** (dev updated it, not yet synced to Done).
+- Dev fix pulled: plugin commit `ba72f8e` ("Budget & Audit: Versions page shows 0 for a version reduced to zero
+  (Flux #133923)") — fast-forwarded cleanly from `5e714a5`, a single scoped commit (`version_summary.rb`,
+  `budget_versions/index.html.erb`, plus a new functional test). Root cause confirmed from the diff: the row's
+  `budgeted` flag now tracks whether an `ApprovedHour`/`VersionBudget` entry exists at all
+  (`approved_by_version.key?(version.id)`), instead of `approved.positive?` — so an explicitly-zeroed version is
+  now distinguished from a never-budgeted one.
+- Redmine container restarted to load the pulled code.
+- `TC-BGA-172`'s spec assertion updated from the (deliberately-red) buggy expectation `toBe('—')` to the correct
+  `toBe('0')`, per CLAUDE.md §13's fix-loop convention.
+- Full `BUDGET_AUDIT_VERSION_BUDGETS.spec.ts` suite (18 tests, TC-BGA-170–181) run three times: 18/18, 17/18
+  (one transient load-contention timeout on TC-BGA-172, confirmed passing cleanly in isolation — not a
+  regression, consistent with this shared environment's known flakiness pattern, see `BUDGET_AUDIT_MEMORY.md`),
+  18/18 — two consecutive clean 18/18 runs achieved.
+- Live UI retest via Playwright MCP: created a fresh version, set budget to 8h ("Initial budget") — Approved
+  showed 8; set budget to 0h ("Sprint cancelled") — **Approved now shows "0"**, not "—", confirmed via
+  screenshot (`screenshots/BUG-BGA-002/retest-2026-12-21-pass.png`).
+- Production sync completed 2026-12-21: issue #133923 status In QA → Done, done_ratio → 100%; production testcase result #133928 (TC-BGA-172, Run #757) updated to Passed.

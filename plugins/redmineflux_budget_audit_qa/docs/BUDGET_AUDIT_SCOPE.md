@@ -31,9 +31,12 @@ is folded into source reads rather than its own dedicated suite per §30's own r
 - Scheduled/automatic category locking (RBA-018).
 - Version-based (as opposed to month-based) budget periods, unless the installed plugin turns out to support
   both — confirm on first execution (RBA-020 left this as an open spec question).
-- Redmine 5.x and 7.x compatibility of the RBA-017 view-patch rewrite — dev explicitly flagged this as not yet
-  checked; track as a known gap, not silently assumed to work.
 - CI integration of the Minitest suite (RBA-015 explicitly left "not done yet").
+
+> **Closed 2026-12-22:** Redmine 5.x/7.x compatibility of the RBA-017 view-patch rewrite (formerly listed here as
+> an open gap) is now fully confirmed — see TC-BGA-054 and `BUDGET_AUDIT_TRACEABILITY_MATRIX.md` row 23. Redmine
+> 7.x: zero app bugs on a disposable instance. Redmine 5.x: the plugin correctly refuses to run at all, by its own
+> declared `requires_redmine version_or_higher: '6.0.0'` floor — not a gap needing a workaround.
 
 ## Redmine Version
 

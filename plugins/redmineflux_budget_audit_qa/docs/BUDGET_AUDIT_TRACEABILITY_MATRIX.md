@@ -40,7 +40,7 @@
 | 20 | Permissions model on upgrade — no auto-grant, rake task, module auto-enable | RBA-014 (`#132719`) | TC-BGA-113–122 | 10/10 Pass (2026-12-17, run twice) | Covered |
 | 21 | Core Redmine view patches (not full overrides) — Spent time, Versions, Plugins admin | RBA-017 (`#132722`) | TC-BGA-043 (shared file) + TC-BGA-051–062 | 13/13 Pass, 3 Blocked (060/061/062) (2026-12-17) | Covered |
 | 22 | Minitest suite / disposable test DB release gate | RBA-015 (`#132720`) | TC-BGA-123–128 | 6/6 Pass (2026-12-17) | Covered |
-| 23 | Redmine 5.x/7.x compatibility of RBA-017's rewrite | RBA-017 dev note ("not yet checked") | TC-BGA-054 | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |
+| 23 | Redmine 5.x/7.x compatibility of RBA-017's rewrite | RBA-017 dev note ("not yet checked") | TC-BGA-054 | Pass, both halves (2026-12-22) — Redmine 7.x: zero app bugs on a disposable instance; Redmine 5.x: plugin correctly refuses to run (declared `requires_redmine 6.0.0+` floor in `init.rb`), confirmed via container logs + a live Playwright MCP browser request | Covered |
 | 24 | CI integration of the Minitest suite | RBA-015 dev note ("Not done yet") | TC-BGA-128 (flagged deferred) | — | **Not Covered — deliberately Blocked/deferred, recorded in `BUDGET_AUDIT_SCOPE.md` Out of Scope** |
 | 25 | Security testing — unauthenticated access, endpoint authorization, cross-project isolation, script/CSV-injection | `SENIOR_QA_STANDARDS.md` §28 (mandatory) | TC-BGA-151–163 | 19/19 Pass (2026-12-18, run twice) | Covered |
 | 26 | Performance testing — load/export time at real large-data volume | `SENIOR_QA_STANDARDS.md` §29 (mandatory) | TC-BGA-164–169 | 6/6 Pass (2026-12-18, run twice) | Covered |

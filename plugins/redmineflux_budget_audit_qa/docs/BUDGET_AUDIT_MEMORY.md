@@ -416,7 +416,12 @@
   current is 5.1.12.stable` — enforced by the plugin's own `init.rb`
   (`requires_redmine version_or_higher: '6.0.0'`). No automation suite can run against Redmine 5.x for this plugin
   at all; TC-BGA-054's Redmine 5.x half is Pass as "correctly refuses to run," closing this TC fully alongside the
-  Redmine 7.x confirmation above.
+  Redmine 7.x confirmation above. **Independently re-verified twice more** (same stack rebuilt from scratch each
+  time): (1) a second `docker logs` capture showed the identical `PluginRequirementError`, with the container
+  visibly crash-restart-looping (`Up N seconds (health: starting)` resetting every few seconds); (2) a Playwright
+  MCP browser navigation to `http://localhost:3022/login` returned `net::ERR_EMPTY_RESPONSE` — confirms at the
+  HTTP layer, independent of container logs, that Puma never starts listening inside this container. All three
+  pieces of evidence (plugin source, container logs ×2, live browser request) agree.
 
 ## Environment Notes
 

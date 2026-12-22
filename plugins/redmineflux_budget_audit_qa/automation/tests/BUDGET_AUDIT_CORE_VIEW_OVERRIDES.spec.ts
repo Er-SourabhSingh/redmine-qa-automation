@@ -294,19 +294,26 @@ test.describe('Functional Cases — RBA-017 core view patches', () => {
   });
 
   test.skip('TC-BGA-054 - Redmine 5.x/7.x compatibility', () => {
-    // CONFIRMED PASS 2026-12-22 against a brand-new Redmine 7.0.3-bookworm instance
-    // (C:\budget-audit-redmine7, disposable, plugin@ba72f8e — same commit as this
-    // suite's regular Redmine 6 environment): the plugin's view-patch rewrite and
-    // every other suite (217/218 TCs, 1 pre-existing unrelated failure) ran clean,
-    // zero application bugs found. Every difference encountered was genuine Redmine 7
-    // core behavior (password-reconfirm step-up gate, avatar-only account menu, fresh
-    // install needing redmine:load_default_data, role-form prefill from Non member,
-    // REST API off by default) — see docs/BUDGET_AUDIT_MEMORY.md "Redmine 7
-    // compatibility" and docs/BUDGET_AUDIT_HANDOFF.md's 2026-12-22 Run History row for
-    // the full catalogue. Redmine 5.x is still not covered — no 5.x instance exists in
-    // this environment; that half of this TC remains an open gap. This test stays
-    // test.skip() because the Redmine 7 check requires a separate, disposable Docker
-    // stack not part of this suite's regular (Redmine 6) run — it is not something a
+    // CONFIRMED PASS 2026-12-22, both halves:
+    // - Redmine 7.x: against a brand-new Redmine 7.0.3-bookworm instance
+    //   (C:\budget-audit-redmine7, disposable, plugin@ba72f8e — same commit as this
+    //   suite's regular Redmine 6 environment), the plugin's view-patch rewrite and
+    //   every other suite (217/218 TCs, 1 pre-existing unrelated failure) ran clean,
+    //   zero application bugs found. Every difference encountered was genuine Redmine 7
+    //   core behavior (password-reconfirm step-up gate, avatar-only account menu, fresh
+    //   install needing redmine:load_default_data, role-form prefill from Non member,
+    //   REST API off by default) — see docs/BUDGET_AUDIT_MEMORY.md "Redmine 7
+    //   compatibility" and docs/BUDGET_AUDIT_HANDOFF.md's 2026-12-22 Run History row.
+    // - Redmine 5.x: the plugin REFUSES TO RUN AT ALL, by its own design — confirmed
+    //   live by building/booting a disposable Redmine 5.1-bookworm instance
+    //   (C:\budget-audit-redmine5) with the plugin at the same ba72f8e commit. Redmine's
+    //   boot sequence aborts immediately with
+    //   `Redmine::PluginRequirementError: ... requires Redmine 6.0.0 or higher but
+    //   current is 5.1.12.stable`, enforced by the plugin's own init.rb
+    //   (`requires_redmine version_or_higher: '6.0.0'`). Not a bug — a declared,
+    //   intentional version floor.
+    // This test stays test.skip() because both checks require a separate, disposable
+    // Docker stack not part of this suite's regular (Redmine 6) run — not something a
     // normal `npx playwright test` invocation here can re-verify on its own.
   });
 

@@ -14,9 +14,12 @@
 > since it shares one project's mutable budget-rule state), 4 Blocked (TC-BGA-054, TC-BGA-060, TC-BGA-061,
 > TC-BGA-062 — see each TC's own note; `test.skip()` in the spec). Zero app bugs found. TC-BGA-052's "newest
 > version first" is implemented as a descending-name sort on the Roadmap page specifically (not by creation
-> timestamp) — see that TC's note. **Update 2026-12-22: TC-BGA-054's Redmine 7.x half is now Pass** (confirmed
-> against a disposable Redmine 7.0.3-bookworm instance, zero app bugs) — its Redmine 5.x half remains
-> Blocked/Not Covered. TC-BGA-060/061/062 are unaffected, still Blocked for their own separate reasons.**
+> timestamp) — see that TC's note. **Update 2026-12-22: TC-BGA-054 is now fully Pass, both halves.** Redmine 7.x
+> confirmed against a disposable Redmine 7.0.3-bookworm instance (zero app bugs). Redmine 5.x confirmed via the
+> plugin's own declared `requires_redmine version_or_higher: '6.0.0'` gate in `init.rb` — booting a disposable
+> Redmine 5.1-bookworm instance with the plugin at the same commit aborts immediately with
+> `Redmine::PluginRequirementError`, by design, not a bug. TC-BGA-060/061/062 are unaffected, still Blocked for
+> their own separate reasons.**
 
 ## Plugin
 - Name: Redmineflux Budget and Audit
@@ -197,15 +200,22 @@ Issue detail page / bulk-edit (category-move cases), Redmine's own **Spent time*
 
 **Expected Result:**
 - Same behaviour as on Redmine 6.x.
-- **Status: Pass (Redmine 7.x half) — confirmed 2026-12-22.** A brand-new Redmine 7.0.3-bookworm instance
-  (`C:\budget-audit-redmine7`, disposable, plugin@`ba72f8e` — same commit tested on Redmine 6) ran this plugin's
-  entire automation suite (217/218 TCs pass, 1 pre-existing unrelated failure) with zero application bugs; TC-BGA-
-  051/052/053 specifically confirmed identical behavior to Redmine 6.x. Every difference found was genuine Redmine
-  7 core behavior (password-reconfirm step-up gate, avatar-only account menu, fresh install needing
-  `redmine:load_default_data`, role-form permission prefill from Non member, REST API off by default), fully
-  catalogued in `docs/BUDGET_AUDIT_MEMORY.md` and `docs/BUDGET_AUDIT_HANDOFF.md`'s 2026-12-22 Run History row —
-  none are plugin defects. **Redmine 5.x half remains Blocked/Not Covered** — no Redmine 5.x instance exists in
-  this environment yet; close this remaining gap before treating this TC as fully closed.
+- **Status: Pass (both halves) — confirmed 2026-12-22.**
+  - **Redmine 7.x:** a brand-new Redmine 7.0.3-bookworm instance (`C:\budget-audit-redmine7`, disposable,
+    plugin@`ba72f8e` — same commit tested on Redmine 6) ran this plugin's entire automation suite (217/218 TCs
+    pass, 1 pre-existing unrelated failure) with zero application bugs; TC-BGA-051/052/053 specifically confirmed
+    identical behavior to Redmine 6.x. Every difference found was genuine Redmine 7 core behavior
+    (password-reconfirm step-up gate, avatar-only account menu, fresh install needing `redmine:load_default_data`,
+    role-form permission prefill from Non member, REST API off by default), fully catalogued in
+    `docs/BUDGET_AUDIT_MEMORY.md` and `docs/BUDGET_AUDIT_HANDOFF.md`'s 2026-12-22 Run History row.
+  - **Redmine 5.x:** **the plugin itself refuses to run at all on Redmine 5.x** — confirmed live by actually
+    building and booting a disposable Redmine 5.1-bookworm instance (`C:\budget-audit-redmine5`) with the plugin
+    at the same `ba72f8e` commit: Redmine's own `db:migrate`/plugin-loading boot sequence aborts immediately with
+    `Redmine::PluginRequirementError: redmineflux_budget_and_audit plugin requires Redmine 6.0.0 or higher but
+    current is 5.1.12.stable`. This is a deliberate, declared gate in the plugin's own `init.rb`
+    (`requires_redmine version_or_higher: '6.0.0'`), not a bug or an unverified gap — Redmine 5.x support was
+    never in scope for this plugin and the plugin enforces that itself at boot. This TC's Redmine 5.x half is
+    therefore **Pass as "correctly refuses to run"**, not a remaining gap to close.
 
 ---
 

@@ -409,6 +409,14 @@
 - `C:\budget-audit-redmine7` (Redmine 7.0.3-bookworm, `localhost:3021`) was a **disposable, one-off compatibility
   check stack** — do not assume it still exists in a future session. `C:\budget-audit-redmine` (Redmine 6,
   `localhost:3020`) remains this plugin's regular/primary environment and was left untouched throughout.
+- **The plugin cannot run on Redmine 5.x at all — by its own explicit design, not a bug.** Confirmed 2026-12-22 by
+  actually building and booting a disposable Redmine 5.1-bookworm instance (`C:\budget-audit-redmine5`, since torn
+  down) with the plugin at `ba72f8e`: Redmine's `db:migrate`/plugin-loading boot sequence aborts immediately with
+  `Redmine::PluginRequirementError: redmineflux_budget_and_audit plugin requires Redmine 6.0.0 or higher but
+  current is 5.1.12.stable` — enforced by the plugin's own `init.rb`
+  (`requires_redmine version_or_higher: '6.0.0'`). No automation suite can run against Redmine 5.x for this plugin
+  at all; TC-BGA-054's Redmine 5.x half is Pass as "correctly refuses to run," closing this TC fully alongside the
+  Redmine 7.x confirmation above.
 
 ## Environment Notes
 

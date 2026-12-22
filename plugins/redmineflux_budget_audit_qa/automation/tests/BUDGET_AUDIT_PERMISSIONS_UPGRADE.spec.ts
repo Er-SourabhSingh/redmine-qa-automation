@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { runPermissionsRake, getRoleBudgetPermissions, removeRolePermissions, runRailsScript } from '../utilities/permissionsRake';
 import { execFileSync } from 'child_process';
-import { getDockerContainerName } from '../utilities/env';
+import { getDockerContainerName, getAdminCredentials } from '../utilities/env';
 
 /**
  * Permissions on Upgrade suite (RBA-014 / production #132719), TC-BGA-113–122.
@@ -212,6 +212,35 @@ test.describe('Functional Cases — the rake task', () => {
     try {
       removeRolePermissions('Reporter', BUDGET_PERMS);
     } catch {}
+
+    // TC-BGA-116/117/118's unscoped APPLY=1 runs sweep EVERY role lacking
+    // view_budget_dashboard that has any other budget permission (confirmed
+    // live: even provision.setup.ts's single-permission seed roles qualify,
+    // and manage_approved_hours additionally pulls in view_budget_audit — see
+    // TC-BGA-120's own asserted rake-task output). Discovered this session: a
+    // prior full-suite run's collateral grant to these shared seed roles
+    // silently persisted into a later run's permission-boundary TCs
+    // (CATEGORY_LOCK TC-BGA-039/040, ESTIMATED_VS_APPROVED TC-BGA-089,
+    // OVERVIEW_CARD TC-BGA-112, EMAIL_ALERTS_DIGEST TC-BGA-192,
+    // FORECAST_TREND_WARNINGS TC-BGA-230), since this environment isn't wiped
+    // between runs. Reset each seed role back to exactly its intended budget
+    // permission (or none) rather than leaving the sweep's residue behind.
+    const SEED_ROLE_INTENDED_PERM: Record<string, string | null> = {
+      'No Budget Permissions': null,
+      'Budget Lock Only': 'lock_budget_category',
+      'Budget Approve Only': 'manage_approved_hours',
+      'Budget Log Time No Dashboard': null,
+    };
+    for (const [roleName, intended] of Object.entries(SEED_ROLE_INTENDED_PERM)) {
+      try {
+        removeRolePermissions(roleName, BUDGET_PERMS);
+        if (intended) {
+          runRailsScript(
+            `Role.find_by(name: ${JSON.stringify(roleName)})&.add_permission!(:${intended})`
+          );
+        }
+      } catch {}
+    }
   });
 });
 
@@ -236,6 +265,14 @@ test.describe('UI Placement Cases', () => {
 
   test('TC-BGA-122 - the originally-planned Configure-page reminder/role table is absent (explicitly removed)', async ({ page }) => {
     await page.goto('/settings/plugin/redmineflux_budget_and_audit');
+    // Redmine 7's password-reconfirm step-up gate expires after a time
+    // window, not just once per login — on a long serial run this test can
+    // hit it cold again even though auth.setup.ts cleared it earlier.
+    const confirmField = page.getByRole('textbox', { name: 'Password*' });
+    if (await confirmField.isVisible().catch(() => false)) {
+      await confirmField.fill(getAdminCredentials().password);
+      await page.getByRole('button', { name: 'Submit' }).click();
+    }
     const body = await page.textContent('body');
     expect(body).not.toContain('Budget and Audit permissions per role');
     // Only the rba-033 default-categories editor is present.

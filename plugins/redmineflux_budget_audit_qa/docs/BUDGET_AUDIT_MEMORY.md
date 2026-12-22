@@ -360,6 +360,56 @@
   hint and Cancel) broke TC-BGA-086's "summary note is absent" check on a subsequent run, until both categories'
   gaps were closed in an `afterAll`.
 
+- **Redmine 7 compatibility (RBA-017/TC-BGA-054, confirmed 2026-12-22): the plugin (`ba72f8e`) is fully compatible
+  — zero application bugs found.** Every genuine difference found was Redmine 7 core behavior, now handled in
+  `automation/`, never worked around in the plugin itself:
+  - Redmine 7 adds a **"Confirm your password to continue"** step-up re-authentication gate before certain admin
+    actions (e.g. this plugin's own Configure page), absent in Redmine 6. It is **time-limited, not
+    one-time-per-login** — it can re-trigger well into a long serial test run even after being cleared once at
+    login. A page-object method or spec that visits an admin page needing it must check-and-clear it on every
+    visit (see `gotoPluginConfigure()` in `BudgetAuditPage.ts`), not just once in `auth.setup.ts`.
+  - Redmine 7's account menu is avatar-only (initials), with no literal "Logged in as X" text until clicked — a
+    version-agnostic login check should assert leaving `/login` and the Login button's absence, not look for
+    specific "logged in" text.
+  - A genuinely fresh Redmine 7 instance has zero Trackers/IssueStatuses/custom Roles/Enumerations until `bin/rails
+    redmine:load_default_data` is run explicitly — Redmine 6's Docker image apparently ships pre-seeded, masking
+    this until a truly from-scratch Redmine 7 instance was tried.
+  - **`RolesController#new` prefills a brand-new role's permission checkboxes from the built-in Non member role's
+    current permission set** (`Role.non_member.permissions`), confirmed via Redmine core source. A role-creation
+    flow that only ever *adds* its intended permission(s), without first clicking "Uncheck all" (`exact: true` —
+    the non-exact match also hits 10+ per-module "Check all / Uncheck all" toggle links and causes a strict-mode
+    violation), silently leaks whatever Non-member currently has (e.g. `view_time_entries`) into every seed role.
+  - **REST API (`Setting.rest_api_enabled`) is off by default** on a fresh instance and is **not** covered by
+    `redmine:load_default_data` — a direct API call against a freshly-bootstrapped instance gets a `403` with an
+    **empty body** (not a JSON error), which breaks naive `res.json()` parsing with a confusing
+    `SyntaxError: Unexpected end of JSON input` that looks unrelated to permissions. Enable it explicitly during
+    bootstrap (`Setting.rest_api_enabled = '1'`).
+- **Several pre-existing test-automation gaps were only surfaced by running the full suite against a truly fresh
+  instance for the first time (2026-12-22) — none are Redmine-7-specific, all would reproduce on a brand-new
+  Redmine 6 too, all fixed:**
+  - The Dashboard's Period filter dropdown is purely data-driven (`ApprovedHour.periods(@project.id)`) — a month
+    with zero prior approvals isn't an option, and Playwright's `selectOption({label})` silently no-ops (doesn't
+    throw) on a missing label, hanging the paired `waitForURL` for the full timeout. `filterDashboardByPeriod()`
+    now checks the option exists first and returns `false` without navigating if not, so callers can treat that as
+    a definitive 0 instead of timing out.
+  - `BUDGET_AUDIT_PERMISSIONS_UPGRADE.spec.ts`'s unscoped `rake ... permissions APPLY=1` run sweeps every role
+    project-wide lacking `view_budget_dashboard` that has any other budget permission, not just the Developer/
+    Reporter the test explicitly checks — its own `afterAll` must also restore every one of this plugin's own
+    custom seed roles to their exact intended single permission, or the corruption silently persists into later
+    runs' earlier-alphabetical tests (same class of bug as the "No Budget Permissions"/"Budget Lock Only" leaks
+    already documented above, now confirmed to require the sweep's own cleanup to be complete, not just the two
+    roles it directly asserts on).
+  - A fixture user chosen for "is this recipient eligible" must actually have `view_budget_dashboard` — a role
+    that only ever had it by accident via the above rake-sweep leak stops being eligible once the leak is fixed
+    (hit on TC-BGA-184, corrected to reuse `willow.belle`/"Budget View Only" as TC-BGA-185 already does).
+  - The plugin's monthly-repeat sweep (`BudgetAndAudit::Repeater.run`) is genuinely project-wide, not scoped to one
+    test's own fixture category — an assertion of "exactly 1 category swept" can be broken by an unrelated
+    fixture elsewhere in the shared project that happens to also qualify (e.g. its period coincides with the real
+    calendar's actual "last month"); assert `>= 1`, not `=== 1`, unless the test fully isolates its own project.
+- `C:\budget-audit-redmine7` (Redmine 7.0.3-bookworm, `localhost:3021`) was a **disposable, one-off compatibility
+  check stack** — do not assume it still exists in a future session. `C:\budget-audit-redmine` (Redmine 6,
+  `localhost:3020`) remains this plugin's regular/primary environment and was left untouched throughout.
+
 ## Environment Notes
 
 - Redmine's own "auto-fill Identifier from Name" on `/projects/new` is driven by a keyup/keypress JS listener

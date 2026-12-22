@@ -1,4 +1,5 @@
 import type { Page, Locator } from '@playwright/test';
+import { getAdminCredentials } from '../../utilities/env';
 
 /**
  * Page object for the Budget and Audit plugin's project-level screens
@@ -272,12 +273,26 @@ export class BudgetAuditPage {
   }
 
   /** `monthLabel` must match an option exactly, e.g. "December 2026", or
-   * "All (normal budget)" to clear the filter. */
-  async filterDashboardByPeriod(monthLabel: string) {
+   * "All (normal budget)" to clear the filter.
+   *
+   * The dropdown only ever lists periods that already have at least one
+   * ApprovedHour record (`ApprovedHour.periods(@project.id)` server-side) —
+   * a month nobody has ever approved hours against simply isn't an option
+   * yet. `selectOption({label})` silently no-ops when the label doesn't
+   * match any option (it neither throws nor navigates), so calling this
+   * for such a month would otherwise hang the paired `waitForURL` for the
+   * full test timeout. Returns false without navigating in that case —
+   * callers should treat that as "this period has never existed, so its
+   * figure is definitionally 0" rather than reading the (still unfiltered)
+   * table. */
+  async filterDashboardByPeriod(monthLabel: string): Promise<boolean> {
+    const hasOption = (await this.dashboardPeriodFilter.locator('option', { hasText: monthLabel }).count()) > 0;
+    if (!hasOption) return false;
     await Promise.all([
       this.page.waitForURL(monthLabel === 'All (normal budget)' ? /\/budget(\?(?!.*period=).*)?$/ : /period=/),
       this.dashboardPeriodFilter.selectOption({ label: monthLabel }),
     ]);
+    return true;
   }
 
   // --- Dashboard ---
@@ -1125,6 +1140,17 @@ export class BudgetAuditPage {
 
   async gotoPluginConfigure() {
     await this.page.goto('/settings/plugin/redmineflux_budget_and_audit');
+    // Redmine 7's "Confirm your password to continue" step-up gate (new in
+    // 7, not present in 6) expires after a time window, not just once per
+    // login — auth.setup.ts clears it up front, but a long serial suite can
+    // still hit it again on a later visit once that window has passed.
+    // Clear it inline, every visit, rather than relying on setup alone.
+    const confirmField = this.page.getByRole('textbox', { name: 'Password*' });
+    if (await confirmField.isVisible().catch(() => false)) {
+      const admin = getAdminCredentials();
+      await confirmField.fill(admin.password);
+      await this.page.getByRole('button', { name: 'Submit' }).click();
+    }
   }
 
   async setSendBudgetEmails(enabled: boolean) {

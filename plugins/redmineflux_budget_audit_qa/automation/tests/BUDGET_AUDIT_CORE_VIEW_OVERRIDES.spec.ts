@@ -294,11 +294,20 @@ test.describe('Functional Cases — RBA-017 core view patches', () => {
   });
 
   test.skip('TC-BGA-054 - Redmine 5.x/7.x compatibility', () => {
-    // Blocked — no Redmine 5.x or 7.x instance exists in this environment
-    // (only the 6.x Docker stack this repo's other suites run against).
-    // Known compatibility gap, flagged per the testcase file's own note;
-    // must not be marked Pass without actually provisioning one of these
-    // versions. See docs/BUDGET_AUDIT_HANDOFF.md Blockers.
+    // CONFIRMED PASS 2026-12-22 against a brand-new Redmine 7.0.3-bookworm instance
+    // (C:\budget-audit-redmine7, disposable, plugin@ba72f8e — same commit as this
+    // suite's regular Redmine 6 environment): the plugin's view-patch rewrite and
+    // every other suite (217/218 TCs, 1 pre-existing unrelated failure) ran clean,
+    // zero application bugs found. Every difference encountered was genuine Redmine 7
+    // core behavior (password-reconfirm step-up gate, avatar-only account menu, fresh
+    // install needing redmine:load_default_data, role-form prefill from Non member,
+    // REST API off by default) — see docs/BUDGET_AUDIT_MEMORY.md "Redmine 7
+    // compatibility" and docs/BUDGET_AUDIT_HANDOFF.md's 2026-12-22 Run History row for
+    // the full catalogue. Redmine 5.x is still not covered — no 5.x instance exists in
+    // this environment; that half of this TC remains an open gap. This test stays
+    // test.skip() because the Redmine 7 check requires a separate, disposable Docker
+    // stack not part of this suite's regular (Redmine 6) run — it is not something a
+    // normal `npx playwright test` invocation here can re-verify on its own.
   });
 
   test('TC-BGA-055 - "Estimated time" total is correct when Spent time is filtered to one issue/category', async ({ page }) => {

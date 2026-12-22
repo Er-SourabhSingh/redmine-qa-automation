@@ -40,6 +40,13 @@ const NO_PERM_ROLE = 'No Budget Permissions';
 const NO_PERM_DISPLAY_NAME = 'Daisy Skye';
 
 setup('provision environment', async ({ page }) => {
+  // This single test creates 4 roles, 5 users and 5 memberships end-to-end via
+  // real UI navigation — on a brand-new, never-before-provisioned instance
+  // that's comfortably more work than the default 30s budget covers (observed
+  // live: ran out partway through the 3rd of 4 provisionSinglePermissionMember
+  // calls). A one-time bootstrap step, not something worth timing tightly.
+  setup.setTimeout(120_000);
+
   const admin = getAdminCredentials();
   const noPerm = getNoPermCredentials();
 
@@ -47,13 +54,25 @@ setup('provision environment', async ({ page }) => {
   await page.getByRole('textbox', { name: 'Login' }).fill(admin.username);
   await page.getByRole('textbox', { name: /Password/ }).fill(admin.password);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page.getByText('Logged in as')).toBeVisible();
+  // Version-agnostic login check: Redmine 6's header shows "Logged in as X"
+  // directly, Redmine 7's is an avatar-only account menu with no such text
+  // until opened. Both agree on leaving /login and dropping its Login button.
+  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page.getByRole('button', { name: 'Login' })).toHaveCount(0);
 
   // --- Role: create "No Budget Permissions" if it doesn't already exist ---
   await page.goto(`${baseURL}/roles`);
   const roleExists = await page.getByRole('link', { name: NO_PERM_ROLE }).isVisible().catch(() => false);
   if (!roleExists) {
     await page.goto(`${baseURL}/roles/new`);
+    // A fresh /roles/new prefills its checkboxes from the Non member role's
+    // current permission set (RolesController#new), which includes several
+    // core permissions beyond View Issues (e.g. Log spent time, Save
+    // queries). Harmless for most seed roles here, but TC-BGA-136 depends on
+    // this one lacking every permission except View Issues — uncheck
+    // everything first so the role's final set is exactly what's checked
+    // below, independent of whatever Non member happens to have.
+    await page.getByRole('link', { name: 'Uncheck all', exact: true }).click();
     await page.getByRole('textbox', { name: 'Name *' }).fill(NO_PERM_ROLE);
     await page.getByRole('checkbox', { name: 'View Issues' }).check();
     await page.getByRole('button', { name: 'Create' }).click();
@@ -80,7 +99,9 @@ setup('provision environment', async ({ page }) => {
   const isMember = await page.getByRole('link', { name: NO_PERM_DISPLAY_NAME, exact: true }).isVisible().catch(() => false);
   if (!isMember) {
     await page.getByRole('link', { name: 'New member' }).click();
-    await page.getByRole('checkbox', { name: NO_PERM_DISPLAY_NAME, exact: true }).check();
+    // Not exact: Redmine 7's member-picker checkbox accessible name is prefixed
+    // with the avatar's initials (e.g. "DS Daisy Skye"), unlike Redmine 6's.
+    await page.getByRole('checkbox', { name: NO_PERM_DISPLAY_NAME }).check();
     await page.getByRole('checkbox', { name: NO_PERM_ROLE }).check();
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('link', { name: NO_PERM_DISPLAY_NAME, exact: true })).toBeVisible();
@@ -143,6 +164,10 @@ async function provisionSinglePermissionMember(
     .catch(() => false);
   if (!roleExists) {
     await page.goto(`${baseURL}/roles/new`);
+    // See the same note in the main setup() body above — uncheck the
+    // Non-member-prefilled baseline first so each single-permission role
+    // really has only View Issues + its one named permission.
+    await page.getByRole('link', { name: 'Uncheck all', exact: true }).click();
     await page.getByRole('textbox', { name: 'Name *' }).fill(roleName);
     await page.getByRole('checkbox', { name: 'View Issues' }).check();
     await page.getByRole('checkbox', { name: permissionLabel, exact: true }).check();
@@ -182,7 +207,8 @@ async function provisionSinglePermissionMember(
     .catch(() => false);
   if (!isMember) {
     await page.getByRole('link', { name: 'New member' }).click();
-    await page.getByRole('checkbox', { name: displayName, exact: true }).check();
+    // Not exact — see the same note in the main `setup()` body above.
+    await page.getByRole('checkbox', { name: displayName }).check();
     await page.getByRole('checkbox', { name: roleName }).check();
     await page.getByRole('button', { name: 'Add' }).click();
     await expect(page.getByRole('link', { name: displayName, exact: true })).toBeVisible();

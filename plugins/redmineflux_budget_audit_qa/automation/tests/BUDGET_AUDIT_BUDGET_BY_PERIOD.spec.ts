@@ -79,7 +79,10 @@ test.describe('Functional Cases', () => {
     // assert the delta rather than an absolute final value.
     const readApproved = async (monthLabel: string) => {
       await budget.gotoDashboard();
-      await budget.filterDashboardByPeriod(monthLabel);
+      // A month nobody has ever approved hours against isn't a dropdown
+      // option yet, so its figure is definitionally 0 - see
+      // filterDashboardByPeriod()'s own comment.
+      if (!(await budget.filterDashboardByPeriod(monthLabel))) return 0;
       const row = page.locator('table tbody tr', { hasText: category });
       if ((await row.count()) === 0) return 0;
       const text = await row.locator('td').nth(1).textContent();
@@ -130,6 +133,10 @@ test.describe('Functional Cases', () => {
 
 test.describe('Workflow Cases', () => {
   test('TC-BGA-019/020 - transfer and its undo on a period-budgeted category only touch the normal total', async ({ page }) => {
+    // One extra round trip beyond the original (the transfer-source baseline
+    // added above) pushed this comfortably past the default 30s on a single,
+    // serially-run container.
+    test.setTimeout(60_000);
     const budget = new BudgetAuditPage(page, projectIdentifier);
     // A category not reused by any other TC in this suite, so a parallel
     // run can't pollute its totals.
@@ -137,7 +144,7 @@ test.describe('Workflow Cases', () => {
 
     const readPeriodApproved = async () => {
       await budget.gotoDashboard();
-      await budget.filterDashboardByPeriod('December 2026');
+      if (!(await budget.filterDashboardByPeriod('December 2026'))) return 0;
       const row = page.locator('table tbody tr', { hasText: category });
       if ((await row.count()) === 0) return 0;
       const text = await row.locator('td').nth(1).textContent();
@@ -151,6 +158,17 @@ test.describe('Workflow Cases', () => {
       10,
       'TC-BGA-019/020 period baseline',
       'December 2026'
+    );
+
+    // The transfer's source category needs a normal-budget baseline to
+    // transfer FROM. On the long-lived environment this suite was originally
+    // written against, other TCs had already given it hours by the time this
+    // one ran; a fresh environment has no such history, so the test supplies
+    // its own baseline rather than assuming one exists elsewhere.
+    await budget.addApprovedHours(
+      'Development - Web Application - Backend',
+      5,
+      'TC-BGA-019/020 transfer-source baseline'
     );
 
     await budget.transferHours(
@@ -209,7 +227,7 @@ test.describe('Negative Cases', () => {
 
     const readApproved = async () => {
       await budget.gotoDashboard();
-      await budget.filterDashboardByPeriod('December 2027');
+      if (!(await budget.filterDashboardByPeriod('December 2027'))) return 0;
       const row = page.locator('table tbody tr', { hasText: category });
       if ((await row.count()) === 0) return 0;
       const text = await row.locator('td').nth(1).textContent();
@@ -221,6 +239,7 @@ test.describe('Negative Cases', () => {
     await budget.addApprovedHours(category, 6, 'TC-BGA-025 future period', 'December 2027');
 
     await budget.gotoDashboard();
+    // Guaranteed to exist now - just created above.
     await budget.filterDashboardByPeriod('December 2027');
     const row = page.locator('table tbody tr', { hasText: category });
     const afterText = await row.locator('td').nth(1).textContent();

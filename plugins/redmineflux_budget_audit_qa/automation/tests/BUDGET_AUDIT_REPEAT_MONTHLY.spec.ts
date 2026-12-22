@@ -49,7 +49,14 @@ test.describe('Functional Cases', () => {
       `puts created; puts row; puts last_row&.updated_by.inspect; puts last_row&.comment`
     ).trim().split('\n');
 
-    expect(result[0]).toBe('1'); // one row created
+    // At least our own category's row — `Repeater.run` sweeps every eligible
+    // category project-wide (by real calendar last-month period, not a
+    // synthetic one scoped to this test), so another suite's leftover
+    // fixture that happens to carry a real last-month budget (e.g.
+    // BUDGET_AUDIT_BUDGET_BY_PERIOD's "November 2026" data, when today's
+    // actual last month is November) is legitimately swept up too — that's
+    // correct plugin behavior, not something this TC should assume away.
+    expect(Number(result[0])).toBeGreaterThanOrEqual(1);
     expect(result[1]).toBe('20.0'); // copied forward
     expect(result[2]).toBe('nil'); // system-authored
     expect(result[3]).toBe(`Repeated from ${lastMonth}`);

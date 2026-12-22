@@ -21,12 +21,27 @@ async function login(page: import('@playwright/test').Page, username: string, pa
   await page.getByRole('textbox', { name: 'Login' }).fill(username);
   await page.getByRole('textbox', { name: /Password/ }).fill(password);
   await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page.getByText('Logged in as')).toBeVisible();
+  // Version-agnostic login check: Redmine 6's header shows "Logged in as X"
+  // directly, Redmine 7's is an avatar-only account menu with no such text
+  // until opened. Both agree on leaving /login and dropping its Login button.
+  await expect(page).not.toHaveURL(/\/login/);
+  await expect(page.getByRole('button', { name: 'Login' })).toHaveCount(0);
 }
 
 setup('authenticate as admin', async ({ page }) => {
   const admin = getAdminCredentials();
   await login(page, admin.username, admin.password);
+  // Redmine 7 adds a one-time "Confirm your password to continue" step-up
+  // gate before certain admin actions (e.g. a plugin's Configure page) —
+  // not present in Redmine 6, not a plugin behaviour. Pre-clear it here so
+  // every admin-session test (e.g. BUDGET_AUDIT_SETTINGS_DEFAULT_CATEGORIES,
+  // BUDGET_AUDIT_PERMISSIONS_UPGRADE) doesn't hit it cold.
+  await page.goto(`${baseURL}/settings/plugin/redmineflux_budget_and_audit`);
+  const confirmField = page.getByRole('textbox', { name: 'Password*' });
+  if (await confirmField.isVisible().catch(() => false)) {
+    await confirmField.fill(admin.password);
+    await page.getByRole('button', { name: 'Submit' }).click();
+  }
   await page.context().storageState({ path: '.auth/admin.json' });
 });
 

@@ -60,14 +60,22 @@ test.describe('Functional Cases', () => {
 
   test('TC-BGA-184 - a user with "No notifications" mail setting is excluded even if chosen', async ({ page }) => {
     const budget = new BudgetAuditPage(page, projectIdentifier);
+    // Willow Belle ("Budget View Only"), not Autumn Grace ("Budget Approve
+    // Only") — this test needs a fixture user who is actually recipient-
+    // eligible (has view_budget_dashboard) to begin with, so the mail
+    // setting is what excludes her, not plain ineligibility. Autumn Grace
+    // only ever satisfied that here by accident, via the same rake-task
+    // permission leak TC-BGA-185's own comment documents (fixed this
+    // session) — with that leak gone she's correctly never eligible at all,
+    // so her checkbox never appears in the recipient picker.
     const userLogin = runRailsScript(
-      `u = User.find_by(login: "autumn.grace"); ` +
+      `u = User.find_by(login: "willow.belle"); ` +
       `u.update!(mail_notification: "none"); ` +
       `puts u.login`
     ).trim();
 
     await budget.gotoBudgetRules();
-    await budget.setRecipientChecked('Autumn Grace', true);
+    await budget.setRecipientChecked('Willow Belle', true);
     await budget.saveRulesButton.click();
 
     const eligible = runRailsScript(
@@ -78,7 +86,7 @@ test.describe('Functional Cases', () => {
     expect(eligible).toBe('false');
 
     // restore: drop the chosen recipient and the mail_notification override
-    await budget.setRecipientChecked('Autumn Grace', false);
+    await budget.setRecipientChecked('Willow Belle', false);
     await budget.saveRulesButton.click();
     runRailsScript(`User.find_by(login: "${userLogin}").update!(mail_notification: "all")`);
   });

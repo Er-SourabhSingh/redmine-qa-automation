@@ -13,8 +13,16 @@
 > `get_run_testcases` (19 Passed / 4 Failed including the aggregate). **Same day, follow-up pass: verified all 8
 > of #133496's own acceptance criteria (see the table below) — 5 gaps not covered by the 22 TCs alone (plugin-
 > not-installed, screens-match-tools, UI regression, live read-only toggle, the dev's own unit suite) were
-> executed and all came back PASS; only criterion 4 (permission-refusal message) is FAIL, which is BUG-MCP-009,
-> already filed and reported.** Caveat: the
+> executed and all came back PASS; only criterion 4 (permission-refusal message) was FAIL at the time, which is
+> BUG-MCP-009, already filed and reported.** **Same day, retest pass: pulled `redmineflux_shift_management`
+> master (commit `39a73d8`, "rsm-197: the REST API says why it refuses, refuses unknown users, keeps holiday
+> schemas in use (Flux #134237, #134238, #134239)"), restarted `redmine`+`mcp`, and confirmed all 3 bugs fixed —
+> BUG-MCP-009/010/011 retested and closed, production issues #134237/#134238/#134239 synced to Done/100%, and
+> Run #762 synced to **22/22 Passed** (TC-MCP-111, TC-MCP-120, TC-MCP-121 and the aggregate testcase all moved
+> from Failed to Passed). Acceptance criterion 4 is now **PASS** too — all 8/8 criteria pass. A quick regression
+> check (an unused, inactive, holiday-free schema still deletes normally) confirmed the fix doesn't over-block.
+> Retest/regression fixtures (shift, team, assignment, membership, 2 holiday schemas, 1 holiday) built and torn
+> down the same session.** Caveat: the
 > `redmineflux-local` connector authenticates as a single fixed API key (Redmine **Administrator**, who bypasses
 > every permission check), so every permission-gating assertion below was verified by direct REST call with
 > each fixture user's own key (same dual-verification method this suite's fixtures were built for), while CRUD
@@ -49,14 +57,14 @@
 | 1 | Plugin installed → MCP detects & registers the tool group | **PASS** | TC-MCP-107: 88 tools confirmed via `ToolSearch` + `docker compose logs mcp` ("Loaded plugin: shift_management — 88 tools"). |
 | 2 | Plugin **not** installed → no Shift Management tools registered | **PASS** (new this pass) | Moved `plugins/redmineflux_shift_management` out of the mounted folder, restarted `redmine` (discovery endpoint → `404`), restarted `mcp` — logs read `"Plugin not detected: shift_management (skipped)"`, total tool count dropped from 700 to **612** (88 fewer), and the final summary line's "Detected plugins" list no longer names `shift_management` (14/17 instead of 15/17). Plugin folder restored, both containers restarted again, discovery endpoint confirmed back (`401 — auth required`, not `404`). |
 | 3 | Read tool result matches what the plugin's own screens show | **PASS** (new this pass, 2 screens spot-checked) | Logged into the browser as Admin (local disposable stack only — reset the admin password via `rails runner` since `admin/admin` no longer worked) and compared two screens byte-for-byte against their MCP tool: **Dashboard** vs `get_dashboard` (no shift, not clocked in, no leave balance, 0 on leave, 0 pending, same upcoming holiday "QA Fixture Holiday") — exact match; **Reports → Summary** vs `get_report_summary` (31 employees, 0 present/absent/on-leave, identical 30-day attendance-trend numbers per date, including the two days with 1 present) — exact match. |
-| 4 | User without the permission → refused, message names what's missing | **FAIL** | This is **BUG-MCP-009** (TC-MCP-111) — refusal is correct, but the message is always a bare `"Forbidden"`, never names the permission. Already filed and reported to production (#134237). |
+| 4 | User without the permission → refused, message names what's missing | **PASS** (fixed, retested 2026-12-23) | Was **BUG-MCP-009** (TC-MCP-111) — fixed in commit `39a73d8`. Retested with a fresh `zeropermtest` key: every refusal now names the specific permission/rule, e.g. `{"error":"Forbidden: requires the 'View Shift Calendar' permission"}`. Production #134237 synced Done/100%. |
 | 5 | Wrong input / missing record → clear 4xx, never HTTP 500 | **PASS** | TC-MCP-126: every entity's get/update/delete on a nonexistent id returned a clean 4xx across 80+ calls, zero 500s. |
 | 6 | New endpoints apply the same permission checks as the plugin's screens; **the plugin's screens behave exactly as before** | **PASS** (new this pass, UI regression check) | Same browser session as #3: opened **Dashboard**, **Shift Calendar** (paginated 31-user grid, team filter, month nav, legend — all render and function), **Reports** (all 5 tabs, chart + table, byte-matching MCP data) and **Settings** (`/settings/plugin/redmineflux_shift_management`, loads `200`, no `404`/error) — all four render cleanly with the plugin's existing UI untouched; no regression found from adding the new API layer. |
 | 7 | Read-only mode blocks every Shift Management write tool | **PASS** (upgraded from audit-only to a live toggle this pass) | See TC-MCP-127's own Result — flipped `REDMINEFLUX_READ_ONLY` to `true`, live-called `create_department` via the real MCP tool, got the standard `BLOCKED: ... read-only mode` refusal; reverted and confirmed writes work again. |
 | 8 | Full MCP unit suite passes; new endpoints/tools have tests + a live check with admin, limited user, non-member | **PASS** (new this pass, with a documented caveat) | Ran the dev's own `tests/unit/` suite (not shipped in the `mcp` image — copied in via `docker cp`, `pytest`/`pytest-asyncio` installed ad hoc in the running container): **4548 passed, 2 failed, 1 skipped, 0 errors** (a 3rd apparent error, `caplog` not found, was self-inflicted by an added `-p no:logging` flag disabling pytest's own logging plugin — confirmed by rerunning that one file without the flag: 13/13 pass). The 2 failures (`test_read_only_default_true`, `test_transport_defaults_to_stdio`) are confirmed **test-environment artifacts, not product bugs**: both assert the *default* value when the env var is unset, using `patch.dict(os.environ, base_env, clear=False)` — which deliberately does *not* clear the ambient environment — and this container's own `docker-compose.yml` explicitly sets `REDMINEFLUX_READ_ONLY=false` and `REDMINEFLUX_TRANSPORT=streamable-http` for real (needed for this whole session's testing), so the "default" the test expects is never actually exercised in this container. The 1 skip is an intentionally documented design choice (`test_sse_auth_bypass.py`: the ApiKeyMiddleware closure isn't importable at module scope; covered instead by `tests/test_production_sse.py`'s live-uvicorn integration test, which plus `test_claude_api.py`/`test_role_scenarios.py` are the suite's integration tier, out of scope for "unit suite" and not run here). The admin/limited-user/non-member multi-role live check is already covered by this suite's own fixtures (`sm.*` roles + `zeropermtest`) across TC-MCP-108–125. |
 
-**Net result: all 8 acceptance criteria now checked. 7 PASS, 1 FAIL (criterion 4 = BUG-MCP-009, already filed and
-reported to production).**
+**Net result: all 8 acceptance criteria now checked and PASS, 8/8.** (Criterion 4 was BUG-MCP-009, retested and
+confirmed fixed the same day — see the retest pass note above.)
 >
 > **Tool registration confirmed live** (`docker compose logs mcp`): `Loaded plugin: shift_management — 88
 > tools` — matches the spec's own acceptance criterion exactly (88 tools, prefix `redmineflux_shift_management_
@@ -242,12 +250,13 @@ with its own reason, matching the spec's documented "207 errors per person" beha
 500 or silent partial success). `list_my_shift_assignments` for the assigned user shows exactly their own
 assignment(s), none of anyone else's.
 
-**Result: FAIL on the bulk-invalid-id behavior — BUG-MCP-010 filed.** A valid id (37) assigned correctly.
-But a *nonexistent* user id (999999) did **not** land in a `207`/`errors` entry as the spec's own documented
-per-person-status behavior promises (and as duplicate-`effective_from`/invalid-date-range cases already do,
-confirmed working) — it silently created an orphan assignment row (`user: null`) and reported `HTTP 201`/
-"Shift assignment(s) created" as if every id had succeeded. See `BUG-MCP-010` for full repro and root cause
-(`RfShiftAssignment` has no existence check on `user_id`). Everything else — `get_shift_assignment`,
+**Result: PASS (fixed, retested 2026-12-23).** A valid id (37) assigned correctly.
+A *nonexistent* user id (999999) originally did **not** land in a `207`/`errors` entry as the spec's own
+documented per-person-status behavior promises — it silently created an orphan assignment row (`user: null`) and
+reported `HTTP 201`/"Shift assignment(s) created" as if every id had succeeded; this was **BUG-MCP-010**, fixed
+in plugin commit `39a73d8` and retested the same day: `assign_shift(user_ids=[1, 999999, 999998], ...)` now
+returns `"1 assignment(s) created. ... 2 refused: user #999999: User 999999 does not exist or is not active ..."`
+— refused per-id with a clear message, nothing orphaned. Everything else — `get_shift_assignment`,
 `update_shift_assignment` (partial, including making an assignment open-ended), `delete_shift_assignment`,
 and `list_my_shift_assignments` (ungated, correctly scoped to the caller only) — round-tripped cleanly.
 
@@ -408,13 +417,15 @@ holiday_schema` as the privileged user; same create as `zeropermtest`.
 
 **Expected Result:** Full CRUD round-trips for the privileged user; `zeropermtest` refused.
 
-**Result: FAIL on the delete guard — BUG-MCP-011 filed.** Create/update/list all work correctly, including
-`update_holiday_schema(active=true)` correctly switching the active schema (deactivating others). But
-`delete_holiday_schema` is never refused even while holidays still reference it, and even when it is the
-*only*/active schema — deleting it silently orphaned a still-existing holiday and left `list_effective_
-holidays` reporting **zero** holidays for the year, with no warning. Every sibling "delete while referenced"
-guard elsewhere in this plugin (shifts, leave types, policy bands, departments — all independently confirmed
-working this session) refuses the same way; this one doesn't. See `BUG-MCP-011`.
+**Result: PASS (fixed, retested 2026-12-23).** Create/update/list all work correctly, including
+`update_holiday_schema(active=true)` correctly switching the active schema (deactivating others).
+`delete_holiday_schema` originally was never refused even while holidays still reference it, and even when it
+was the *only*/active schema — deleting it silently orphaned a still-existing holiday and left `list_effective_
+holidays` reporting **zero** holidays for the year, with no warning; this was **BUG-MCP-011**, fixed in plugin
+commit `39a73d8` and retested the same day: `delete_holiday_schema` now refuses while active
+("cannot be deleted while it is the active schema") and while any holiday still references it ("cannot be
+deleted while 1 holiday still refers to it") — confirmed an unused, holiday-free schema still deletes normally
+(no over-blocking regression).
 
 ## Teams & Departments
 
@@ -426,13 +437,15 @@ working this session) refuses the same way; this one doesn't. See `BUG-MCP-011`.
 **Expected Result:** Full CRUD + membership round-trips for the privileged user; member list reflects
 add/remove accurately; `zeropermtest` refused team creation.
 
-**Result: FAIL on the invalid-user-id path — same defect class as BUG-MCP-010.** Team/membership CRUD itself
-is solid: `add_team_members` correctly refuses an *already-a-member* id ("User is already a member of this
-team"), and `remove_team_member`/`update_team`/`delete_team`-while-has-members(implicit via department guard)
-all behave correctly. But `add_team_members(user_ids=[999999])` (a nonexistent user) was **not** refused —
-it silently created a membership row for a nonexistent user ("1 member(s) added... member #38 — — member") —
-same root-cause pattern as `assign_shift`. Folded into `BUG-MCP-010` as a second confirmed location rather
-than filed separately, since it is the same missing-validation defect class.
+**Result: PASS (fixed, retested 2026-12-23).** Team/membership CRUD itself is solid: `add_team_members`
+correctly refuses an *already-a-member* id ("User is already a member of this team"), and
+`remove_team_member`/`update_team`/`delete_team`-while-has-members(implicit via department guard) all behave
+correctly. `add_team_members(user_ids=[999999])` (a nonexistent user) originally was **not** refused — it
+silently created a membership row for a nonexistent user ("1 member(s) added... member #38 — — member") — same
+root-cause pattern as `assign_shift`, folded into **BUG-MCP-010** rather than filed separately. Fixed in plugin
+commit `39a73d8` and retested the same day: `add_team_members(team_id=11, user_ids=[1, 999999])` now returns
+`"1 member(s) added. ... 1 refused: user #999999: User 999999 does not exist or is not active"` — the valid id
+still succeeds, the invalid one is refused per-id.
 
 ### TC-MCP-122 — Department CRUD (with teams), `manage_departments`-gated
 

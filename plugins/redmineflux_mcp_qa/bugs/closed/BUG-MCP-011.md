@@ -74,3 +74,19 @@
 
 - Duplicate found: No
 - Existing bug reference (if duplicate): N/A
+
+## Retest — 2026-12-23
+
+- **Result: FIXED.** Pulled `redmineflux-shift-management` master (commit `39a73d8`, "rsm-197: the REST API says why
+  it refuses, refuses unknown users, keeps holiday schemas in use (Flux #134237, #134238, #134239)"), restarted the
+  `redmine` and `mcp` containers on `C:\crux-redmine`, built a fresh throwaway active schema (#3) with one holiday
+  (#3), and re-ran the exact repro:
+  - `delete_holiday_schema(schema_id=3)` while still active →
+    `"Validation error: This holiday schema cannot be deleted while it is the active schema. Make another schema active first."`
+  - Deactivated it, retried while its holiday still referenced it →
+    `"Validation error: This holiday schema cannot be deleted while 1 holiday still refers to it. Delete or move its holidays first."`
+  - **Regression check**: created a second, unused, inactive, holiday-free schema (#4) and deleted it — succeeded
+    normally (`"Holiday schema deleted"`), confirming the new guard only blocks genuine in-use cases, not every
+    schema.
+  Both refusal paths from the acceptance criterion now work. Retest fixtures (schemas #3/#4, holiday #3) cleaned
+  up afterward.

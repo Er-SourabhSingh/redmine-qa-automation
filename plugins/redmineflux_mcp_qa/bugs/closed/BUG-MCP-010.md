@@ -89,3 +89,17 @@
 
 - Duplicate found: No
 - Existing bug reference (if duplicate): N/A
+
+## Retest — 2026-12-23
+
+- **Result: FIXED.** Pulled `redmineflux-shift-management` master (commit `39a73d8`, "rsm-197: the REST API says why
+  it refuses, refuses unknown users, keeps holiday schemas in use (Flux #134237, #134238, #134239)"), restarted the
+  `redmine` and `mcp` containers on `C:\crux-redmine`, built a fresh throwaway shift (#4) and team (#11), and re-ran
+  the exact repro:
+  - `assign_shift(user_ids=[1, 999999, 999998], shift_id=4, effective_from="2026-12-29")` →
+    `"1 assignment(s) created.\n  #8 Redmine Admin (#1) → ...\n2 refused:\n  user #999999: User 999999 does not exist or is not active\n  user #999998: User 999998 does not exist or is not active"`
+  - `add_team_members(team_id=11, user_ids=[1, 999999])` →
+    `"1 member(s) added.\n  member #39 Redmine Admin (#1) — member, joined 2026-12-23\n1 refused:\n  user #999999: User 999999 does not exist or is not active"`
+  Both tools now refuse a nonexistent id per-id with a clear message instead of silently creating an orphan row
+  with `user:null`/blank name — the valid id in the same call still succeeds normally, confirming no regression
+  to the working path. Retest fixtures (shift #4, team #11, assignment #8, membership #39) cleaned up afterward.

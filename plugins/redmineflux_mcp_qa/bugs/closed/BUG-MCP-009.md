@@ -85,3 +85,17 @@
 
 - Duplicate found: No
 - Existing bug reference (if duplicate): N/A
+
+## Retest — 2026-12-23
+
+- **Result: FIXED.** Pulled `redmineflux-shift-management` master (commit `39a73d8`, "rsm-197: the REST API says why
+  it refuses, refuses unknown users, keeps holiday schemas in use (Flux #134237, #134238, #134239)"), restarted the
+  `redmine` and `mcp` containers on `C:\crux-redmine`, and re-ran the exact repro with a fresh `zeropermtest` (id 28)
+  API key:
+  ```
+  GET /shift_management/api/v1/calendar?month=2026-12 → {"error":"Forbidden: requires the 'View Shift Calendar' permission"}
+  GET /shift_management/api/v1/shifts               → {"error":"Forbidden: requires the 'Manage Shifts \u0026 Assignments' permission"}
+  PUT /shift_management/api/v1/settings              → {"error":"Forbidden: only an administrator may change the Shift Management settings"}
+  ```
+  Every refusal now names the specific permission or rule, as #133496's acceptance criterion requires. No
+  regression observed — refusal still returns HTTP 403, not a 500 or a false-positive block on granted access.

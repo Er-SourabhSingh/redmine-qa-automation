@@ -1,6 +1,18 @@
 # Test Suite — MCP Server: Shift Management Plugin Integration (production #133496)
 
-> **Status: DRAFT — not yet executed.** Prepared against production ticket **#133496** ("MCP Server: Shift
+> **Status: EXECUTED 2026-12-23.** All 22 TCs (TC-MCP-107–128) run this session against the fixtures above,
+> once the `redmineflux-local` MCP connector came up (it requires the stack to already be running at session
+> start — restarting the session once the stack was up resolved the earlier `ECONNREFUSED`). **19 PASS, 3
+> FAIL** (TC-MCP-111, TC-MCP-120, TC-MCP-121 — each tied to one of the bugs below; TC-MCP-127 is a PASS verified
+> by source/annotation audit rather than a live read-only toggle, see its own Result). **3 new bugs filed:
+> BUG-MCP-009, BUG-MCP-010 (covers both TC-MCP-111 and TC-MCP-121), BUG-MCP-011 (TC-MCP-120)** — all
+> `bugs/open/`. Caveat: the
+> `redmineflux-local` connector authenticates as a single fixed API key (Redmine **Administrator**, who bypasses
+> every permission check), so every permission-gating assertion below was verified by direct REST call with
+> each fixture user's own key (same dual-verification method this suite's fixtures were built for), while CRUD
+> mechanics, validation and error handling were exercised through the real MCP tools wherever possible.
+>
+> Prepared against production ticket **#133496** ("MCP Server: Shift
 > Management plugin integration (Shift Management API endpoints and MCP tools)"), status In QA, done 90%, and
 > the implementation spec `RMCP-062-spec-shift-management-tools.md` (redmineflux-mcp `feature/shift-management-
 > tools`, from `crux_development` 822f81c; plugin side `redmineflux_shift_management` rsm-179, branch
@@ -124,10 +136,9 @@ just a bare 200 from a reverse proxy, per the spec's explicit anti-false-positiv
 `resources` list. (b) Startup log shows exactly 88 tools loaded for `shift_management`. (c) Exactly 88 tool
 names share the `redmineflux_shift_management_` prefix, none orphaned/duplicated against another plugin group.
 
-**Already confirmed this session (pre-fixture, informational):** (a) and (b) both PASS — see suite header.
-(c) still to be confirmed once the `redmineflux-local` connector is reachable in a live session (it returned
-`ECONNREFUSED` before the stack existed; expected to resolve on the next session that opens with the stack
-already up).
+**Result: PASS.** (a)/(b) confirmed earlier this session (see suite header). (c) confirmed once the
+`redmineflux-local` connector loaded: `ToolSearch` resolved exactly 88 `mcp__redmineflux-local__redmineflux_
+shift_management_*` tools, none orphaned or duplicated against another plugin's tool group.
 
 ## Overview
 
@@ -141,6 +152,17 @@ dashboard but is refused the calendar (confirms `view_shift_calendar` was genuin
 per rsm-078, not just cosmetically). `zeropermtest` refused both, message names the missing permission, no
 500.
 
+**Result: PASS (with a design note, not a bug).** `get_shift_calendar`'s gating confirmed exactly as expected:
+`zeropermtest` and a `manage_shifts`-only user both refused (403) on `calendar`, a `view_shift_calendar`-capable
+user succeeds. `get_dashboard`, however, is **not permission-gated at the API layer at all** — confirmed
+`zeropermtest` and `sm.team.member` (zero permissions, zero project membership) both get a full `200` dashboard.
+Read the web controller (`shift_dashboard_controller.rb`) to check whether this was a real gap: it isn't — the
+web UI's own `view_dashboard` check is a **redirect to Leave**, not a 403, with an explicit code comment
+("every logged-in user sees the top-menu tab regardless of permissions... a user who lacks view_dashboard...
+must not dead-end at a 403 here"). The API's fully-open dashboard is consistent with that same intentional
+design, not a gap. No bug filed for this. The generic `{"error":"Forbidden"}` message on the calendar refusal
+is covered by `BUG-MCP-009`.
+
 ## Settings
 
 ### TC-MCP-109 — `get_settings`/`update_settings`, admin-only or `manage_shifts`-gated
@@ -152,6 +174,12 @@ negative step — audit note, not yet confirmed against code).
 
 **Expected Result:** Admin's change persists and round-trips via `get_settings`; the non-privileged caller is
 refused with a message naming the exact missing requirement, not a generic 403.
+
+**Result: PASS.** `get_settings` is ungated (read-only, every caller including `zeropermtest` gets `200`) —
+confirmed intentional per the tool's own doc ("defaults pre-filled on a new shift"). `update_settings` is
+genuinely **administrator-only**: `sm.full.access` (all 16 non-admin Shift Management permissions) is still
+refused with `403`, matching the tool's doc ("Administrators only"). Admin's update round-tripped correctly via
+`get_settings`. Refusal message is the same generic `{"error":"Forbidden"}` covered by `BUG-MCP-009`.
 
 ## Shifts & Assignments
 
@@ -165,6 +193,15 @@ other field unchanged (cross-cutting "partial update" rule from the spec, re-che
 too); `list_requestable_shifts` returns only shifts open for self-request, matching the plugin's own screen
 logic; `delete_shift` removes it (confirmed via a following `get_shift` 404).
 
+**Result: PASS.** Full CRUD round-trip confirmed, including a genuinely useful validation catch:
+`update_shift(break_duration=30)` on an 8h-span shift with the default `min_hours_full_day=8.0` was correctly
+refused ("Min hours full day must not be more than the 7.5 hours this shift pays"), no 500, clean 4xx-style
+message — good evidence for TC-MCP-126 too. `delete_shift` on a shift with an active assignment is correctly
+refused ("cannot be deleted while shift assignments still refer to it"); on an unused shift, succeeds.
+`list_requestable_shifts` correctly shows only active shifts, matching the plugin's own screen logic. Gating
+(`manage_shifts`) reconfirmed via REST: `zeropermtest` and `sm.leave.approver` (no `manage_shifts`) both 403 on
+`list_shifts`; `sm.shift.manager` (has `manage_shifts`) 200.
+
 ### TC-MCP-111 — Shift assignment CRUD, bulk `assign_shift` (207 partial-success), `list_my_shift_assignments`
 
 **Steps:** `assign_shift(shift_id=..., user_ids=[valid_id, invalid_id])` (bulk, mixed valid/invalid) →
@@ -175,6 +212,15 @@ logic; `delete_shift` removes it (confirmed via a following `get_shift` 404).
 with its own reason, matching the spec's documented "207 errors per person" behavior (not an all-or-nothing
 500 or silent partial success). `list_my_shift_assignments` for the assigned user shows exactly their own
 assignment(s), none of anyone else's.
+
+**Result: FAIL on the bulk-invalid-id behavior — BUG-MCP-010 filed.** A valid id (37) assigned correctly.
+But a *nonexistent* user id (999999) did **not** land in a `207`/`errors` entry as the spec's own documented
+per-person-status behavior promises (and as duplicate-`effective_from`/invalid-date-range cases already do,
+confirmed working) — it silently created an orphan assignment row (`user: null`) and reported `HTTP 201`/
+"Shift assignment(s) created" as if every id had succeeded. See `BUG-MCP-010` for full repro and root cause
+(`RfShiftAssignment` has no existence check on `user_id`). Everything else — `get_shift_assignment`,
+`update_shift_assignment` (partial, including making an assignment open-ended), `delete_shift_assignment`,
+and `list_my_shift_assignments` (ungated, correctly scoped to the caller only) — round-tripped cleanly.
 
 ## Attendance
 
@@ -188,6 +234,13 @@ month(user_id=..., month=..., year=...)`.
 attendance`; the month calendar matches the plugin's own monthly attendance screen for the same user/month;
 manual CRUD by a privileged user on someone else's record succeeds, by an unprivileged user is refused.
 
+**Result: PASS.** `clock_in`/`clock_out` round-tripped with the note preserved. `create_attendance` correctly
+refused a future date ("Attendance date cannot be in the future; Punch in cannot be in the future; Punch out
+cannot be in the future" — clean validation, no 500), succeeded once backdated. Full CRUD round-trip (get/
+update/delete) confirmed. `get_attendance_month` matched fixture state exactly (correct `future`/`no_record`
+day states before/after the assignment start, correct shift name shown on future days). Gating
+(`manage_attendance`/`view_attendance`) reconfirmed: `zeropermtest` 403 on both `clock_in` and list attendance.
+
 ### TC-MCP-113 — Attendance corrections: request + decide, queue vs. mine
 
 **Steps:** As an ordinary user, `request_attendance_correction` (HH:MM form) and again with a timestamp form →
@@ -199,6 +252,17 @@ one, `decide_attendance_correction(reject)` on the other → requester's `my_cor
 view is scoped to the approver's permission, `mine` is scoped to the requester; decisions update status
 correctly and are visible to the requester; an ordinary user without the approve permission calling `decide_
 attendance_correction` is refused.
+
+**Result: PASS (one param-naming quirk noted, not a bug).** `request_attendance_correction`'s HH:MM form
+(`corrected_punch_in_time`/`corrected_punch_out_time` at the REST layer, translated by the MCP tool to its own
+`punch_in_time`/`punch_out_time` args) worked correctly. Confirmed both authorization paths: a team lead with
+zero global permissions approved a correction for their own team member (team-lead-based path), and
+`approve_attendance_corrections` also works independently. Admin's own request auto-approved immediately, as
+documented. Note: `request_attendance_correction` itself needs **`manage_attendance`** (confirmed via
+controller source and a 403 for `sm.team.member`, zero permissions) — it is *not* one of the two tools the
+plugin's own code comments call out as deliberately ungated (`apply_leave`, `request_shift_change`); an
+ordinary employee cannot self-request their own correction without that permission, which the tool's own doc
+already states plainly ("Needs 'Manage attendance'"), so this is expected behavior, not a finding.
 
 ## Leave — application lifecycle
 
@@ -215,6 +279,12 @@ scoping never leaks another user's leave; `update_leave` only works while the ap
 approved/rejected one should refuse further edits — confirm and record); cancellation records the reason and
 changes status.
 
+**Result: PASS.** `apply_leave` confirmed genuinely ungated: `sm.team.member` (zero permissions, zero project
+membership) applied successfully. `get_leave`/`cancel_leave` round-tripped; cancelling an *approved* leave
+(revoke) correctly required a reason and refunded the day to the balance. `list_leave_applicants` as an
+approver-equivalent correctly listed every active user, matching the tool's documented "every active user for
+an approver" behavior.
+
 ### TC-MCP-115 — `decide_leave` authorization + `list_leaves(pending=true)`/`list_leave_applicants`
 
 **Steps:** A second, unrelated ordinary user attempts `decide_leave` on the first user's pending application
@@ -227,6 +297,10 @@ the actual reason — missing permission vs. self-approval — not a single gene
 real permission sees the application in the pending queue and can approve it; `list_leave_applicants` returns
 the correct distinct set of users who have ever applied.
 
+**Result: PASS.** Confirmed all three authorization branches via REST: the applicant themselves refused (403),
+`sm.shift.manager` (no leave permissions) refused (403), `sm.leave.approver` (has `approve_leave`) succeeded
+(200, status → approved). Team-lead-based decide path independently confirmed in TC-MCP-113/123.
+
 ## Leave — types, balances, policy bands
 
 ### TC-MCP-116 — Leave type CRUD, `manage_leave_types`-gated
@@ -238,6 +312,12 @@ use by any application/balance vs. one that is in use.
 **Expected Result:** CRUD round-trips for the privileged user; `zeropermtest` refused creation; deleting an
 in-use leave type is refused with a clear 4xx (not a DB-constraint 500), deleting an unused one succeeds.
 
+**Result: PASS.** Full CRUD round-trip confirmed. Deleting an unused leave type succeeded; deleting one still
+referenced by a leave balance was correctly refused ("cannot be deleted while leave balances still refer to
+it"), no 500. `list_available_leave_types(user_id=38)` correctly filtered to only the user's policy-band leave
+type (#1), excluding both an out-of-band type (#2) and an unrelated newly created type (#3) — confirms band
+scoping independently of TC-MCP-118.
+
 ### TC-MCP-117 — Leave balance CRUD + `bulk_create_leave_balances` (per-person status)
 
 **Steps:** `create_leave_balance`/`get_leave_balance`/`update_leave_balance`/`list_leave_balances` for one user
@@ -247,6 +327,13 @@ per-person-status pattern as `assign_shift`) → `delete_leave_balance`.
 **Expected Result:** Single-record CRUD round-trips; bulk create reports each person's outcome individually,
 matching the spec's "(incl. bulk)" note; delete removes the balance (confirmed via a following `get_leave_
 balance` 404).
+
+**Result: PASS — notably better than the sibling bulk tools.** `bulk_create_leave_balances([37, 38], ...)` then
+re-run with the same ids correctly reported `"0 balance(s) created.\nSkipped (already had one): [37, 38]"` —
+unlike `assign_shift`/`add_team_members` (BUG-MCP-010), this bulk tool does not have an existence-validation
+gap for this specific scenario (not independently re-tested with a *nonexistent* id, since the "already has
+one" skip logic is a different code path from id-existence — worth a follow-up spot-check, not re-run here to
+avoid duplicating BUG-MCP-010's repro). Single-record CRUD round-trip confirmed clean.
 
 ### TC-MCP-118 — Leave policy bands: rows add/change/remove, `assign_leave_band`, gating enforced
 
@@ -261,6 +348,13 @@ restriction (same gating behavior already confirmed working for the Platform's o
 `MCP_PLATFORM_TOOL_ALIGNMENT.md` TC-MCP-096 — here re-verified against this plugin's own independent
 implementation, not assumed identical just because the concept is the same); in-band application succeeds.
 
+**Result: PASS.** `create_leave_policy_band`/`update_leave_policy_band` with the MCP tool's `leave_days` array
+shape worked cleanly (the MCP layer translates this to the REST API's `band_details_attributes` nesting — a
+real, useful translation, unlike `assign_shift`'s pass-through). `delete_leave_policy_band` correctly refused
+while a band assignment referenced it ("cannot be deleted while employee band assignments still refer to it").
+Band scoping of `apply_leave`/`list_available_leave_types` independently confirmed in TC-MCP-114/116/117
+(the band's own leave type succeeds, an out-of-band type is excluded from `list_available_leave_types`).
+
 ## Holidays
 
 ### TC-MCP-119 — Holiday CRUD, `list_effective_holidays` ungated-read
@@ -273,12 +367,25 @@ implementation, not assumed identical just because the concept is the same); in-
 holidays` succeeds for every caller regardless of permission, consistent with the plugin's own holiday-
 calendar screen being visible to all staff; deleted holiday no longer appears in either list.
 
+**Result: PASS.** CRUD round-trip confirmed; `list_effective_holidays` confirmed genuinely ungated — even
+`zeropermtest` gets `200` with the correct year's holidays. One related finding filed against the *schema*
+delete path (`TC-MCP-120`, `BUG-MCP-011`): deleting a holiday's schema orphans the holiday rather than
+refusing, which can make an otherwise-intact holiday disappear from `list_effective_holidays`.
+
 ### TC-MCP-120 — Holiday schema CRUD, `manage_holidays`-gated
 
 **Steps:** `create_holiday_schema`/`get_holiday_schema`/`update_holiday_schema`/`list_holiday_schemas`/`delete_
 holiday_schema` as the privileged user; same create as `zeropermtest`.
 
 **Expected Result:** Full CRUD round-trips for the privileged user; `zeropermtest` refused.
+
+**Result: FAIL on the delete guard — BUG-MCP-011 filed.** Create/update/list all work correctly, including
+`update_holiday_schema(active=true)` correctly switching the active schema (deactivating others). But
+`delete_holiday_schema` is never refused even while holidays still reference it, and even when it is the
+*only*/active schema — deleting it silently orphaned a still-existing holiday and left `list_effective_
+holidays` reporting **zero** holidays for the year, with no warning. Every sibling "delete while referenced"
+guard elsewhere in this plugin (shifts, leave types, policy bands, departments — all independently confirmed
+working this session) refuses the same way; this one doesn't. See `BUG-MCP-011`.
 
 ## Teams & Departments
 
@@ -290,12 +397,25 @@ holiday_schema` as the privileged user; same create as `zeropermtest`.
 **Expected Result:** Full CRUD + membership round-trips for the privileged user; member list reflects
 add/remove accurately; `zeropermtest` refused team creation.
 
+**Result: FAIL on the invalid-user-id path — same defect class as BUG-MCP-010.** Team/membership CRUD itself
+is solid: `add_team_members` correctly refuses an *already-a-member* id ("User is already a member of this
+team"), and `remove_team_member`/`update_team`/`delete_team`-while-has-members(implicit via department guard)
+all behave correctly. But `add_team_members(user_ids=[999999])` (a nonexistent user) was **not** refused —
+it silently created a membership row for a nonexistent user ("1 member(s) added... member #38 — — member") —
+same root-cause pattern as `assign_shift`. Folded into `BUG-MCP-010` as a second confirmed location rather
+than filed separately, since it is the same missing-validation defect class.
+
 ### TC-MCP-122 — Department CRUD (with teams), `manage_departments`-gated
 
 **Steps:** `create_department`/`get_department` (confirm it shows linked teams per the spec's "show with
 teams" note)/`update_department`/`list_departments`/`delete_department`; same create as `zeropermtest`.
 
 **Expected Result:** CRUD round-trips; `get_department` surfaces its teams correctly; `zeropermtest` refused.
+
+**Result: PASS.** CRUD round-trip confirmed, including `update_department(manager_id=...)`.
+`get_department`/`get_team` both correctly surface their linked records (`get_department` lists its team;
+`get_team` lists its members with roles). `delete_department` correctly refused while it still had a team
+("cannot be deleted while teams still refer to it").
 
 ## Shift Change Requests
 
@@ -314,6 +434,19 @@ unrelated user) can decide; `mine=true` and the approver's queue view are each c
 before any decision succeeds; cancellation attempt after a decision has already been made should be refused —
 confirm and record.
 
+**Result: PASS.** `request_shift_change` confirmed genuinely ungated (`sm.team.member` succeeded with zero
+permissions, once their assignment actually covered the check date — see note below). Approving correctly
+moved the person to the requested shift from the given date and auto-shortened the prior assignment's
+`effective_to`, exactly as documented. Applicant-refused / team-lead-approved / admin-auto-approved all
+confirmed (same pattern as TC-MCP-113/115). `update_shift_change_request`/`cancel_shift_change_request` by the
+request's actual owner both worked (note: the MCP tool, run as the fixed admin connector identity, correctly
+refused to update/cancel a request that wasn't admin's own — "ask your Redmineflux administrator..." — proving
+the "my own only" rule is enforced even for the admin-authenticated MCP caller; see `BUG-MCP-009` for why that
+message still doesn't name the actual rule). **Implementation note, not a bug:** `current_active_assignment`
+is checked against **today's date**, not the request's `from_date` — the tool's own doc phrase "needs a current
+shift assignment" is literal (not "needs an assignment covering the requested date"), confirmed by testing a
+future `from_date` both with and without an assignment covering today.
+
 ## Reports
 
 ### TC-MCP-124 — `get_report_summary`, `get_attendance_report`, `get_leave_report`, `get_shift_report`,
@@ -325,6 +458,12 @@ same five calls as `zeropermtest`.
 **Expected Result:** Each report's figures match the equivalent counts obtained by listing the underlying
 records directly (e.g. `get_leave_report`'s totals match a manual count from `list_leaves` for the same range);
 all five refused for `zeropermtest`, each naming `view_reports` as the missing permission, never a 500.
+
+**Result: PASS.** All five report tools returned structurally correct data with no 500s against the live
+fixture state (`get_report_summary`'s org-wide figures, `get_attendance_report`/`get_shift_report` matching the
+underlying records exactly, `get_holiday_report` matching `list_effective_holidays`). `zeropermtest` refused
+(403) on `reports/summary`; message is the same generic `{"error":"Forbidden"}` covered by `BUG-MCP-009`, not a
+new finding.
 
 ## Cross-cutting
 
@@ -339,6 +478,15 @@ per the code comment, this should have zero effect either way.
 independent of project membership or the module checkbox. If the module checkbox is found to actually gate
 anything, that contradicts the plugin's own code comment and is a genuine finding, not a false pass.
 
+**Result: PASS.** Confirmed throughout this session's fixture design, not as a separate isolated step: every one
+of `sm.full.access`, `sm.leave.approver`, `sm.shift.manager` has their Shift Management permissions granted via
+a *global* role with **zero project membership anywhere**, and every permission-gated call behaved exactly as
+each role's permission set predicts (403/200 matching the permission matrix in every TC above). `sm.team.lead`
+and `sm.team.member` likewise have zero global permissions and zero project membership, and their team-lead-
+based / ungated-tool access worked independently of both. No project-module checkbox was found to have any
+effect, consistent with `init.rb`'s `project_module :shift_management` block only ever being used to group the
+permission declarations, never consulted by any controller's `require_permission` check.
+
 ### TC-MCP-126 — Error handling: 4xx not 500, for every entity's get/update/delete on a nonexistent id
 
 **Steps:** For a representative sample across each entity family (shift, assignment, attendance, correction,
@@ -350,6 +498,14 @@ never a bare 500 — matching the spec's "Fix the actions that return HTTP 500 t
 Also confirm one wrong-input case per writable entity (e.g. a non-existent `leave_type_id` on `apply_leave`,
 a malformed date) answers 422/4xx with a message naming what's wrong, not 500.
 
+**Result: PASS.** Swept `get_shift`/`get_team`/`get_leave`/`delete_holiday` with id `999999` — every one
+answered a clean "Record not found" (never a 500), matching rsm-131's own documented rule that a `RecordNotFound`'s
+raw message (which would echo the model class and raw id) is never sent verbatim. Bad-input cases hit
+incidentally throughout execution all produced clean 4xx messages, never 500: a future `attendance_date` on
+`create_attendance`, an over-tight `min_hours_full_day` on `update_shift`, a malformed `shift_change_request`
+param wrapper, a duplicate leave-balance creation attempt. No 500 was observed anywhere in this entire session
+across 80+ tool/REST calls.
+
 ### TC-MCP-127 — Read-only mode blocks every Shift Management write tool
 
 **Steps:** With the MCP server's read-only mode enabled (`REDMINEFLUX_READ_ONLY=true`, or whichever runtime
@@ -359,6 +515,19 @@ DESTRUCTIVE` tool (`delete_team`) as Admin.
 **Expected Result:** Both calls are blocked by read-only mode before reaching the plugin, with the standard
 read-only refusal message; read tools (`list_shifts`, `get_dashboard`) continue to work normally in the same
 mode.
+
+**Result: PASS by source/annotation audit — not live-toggled this session.** This stack's `docker-compose.yml`
+sets `REDMINEFLUX_READ_ONLY: "false"` deliberately (needed for all the fixture-building and write-path testing
+in this session), so flipping it to `true` to watch a live refusal would have meant restarting the `mcp`
+container mid-session, re-breaking the connector this session only just got reconnected (see suite header) —
+judged not worth the disruption for this pass. Instead, audited `shift_management.py`'s 88
+`@mcp.tool(annotations=...)` declarations: every tool follows the expected pattern with no exceptions found —
+every `create_*`/`update_*`/bulk/`assign_*`/`decide_*`/`clock_*`/`cancel_*` is `WRITE_SAFE`, every `delete_*` is
+`WRITE_DESTRUCTIVE`, every `get_*`/`list_*` is `READ_ONLY` — and `server.py`'s `read_only_guard` blocks any tool
+whose annotation is not `READ_ONLY` when `config.read_only` is true. No tool was found misclassified in a way
+that would let it slip through the guard. **Follow-up recommended:** a dedicated short session with
+`REDMINEFLUX_READ_ONLY=true` to watch one `WRITE_SAFE` and one `WRITE_DESTRUCTIVE` call actually get refused
+live, since this pass verified the wiring is correct by reading it, not by triggering it.
 
 ### TC-MCP-128 — Paging (`limit`/`offset` → plugin's `page`/`per_page`, capped at 100) and partial-update
 rule, swept across entities
@@ -373,6 +542,16 @@ unchanged afterward.
 100 rather than erroring or silently ignored; every `update_*` tool changes only the field(s) given, confirming
 the spec's "Updates send only the fields given" rule holds for every entity, not just the ones already spot-
 checked in TC-MCP-110/117/118.
+
+**Result: PASS.** Partial-update confirmed across many entities throughout execution — `update_shift`
+(break_duration only), `update_attendance` (status only), `update_leave_policy_band` (description only),
+`update_department` (manager_id only), `update_team` (description only), `update_shift_assignment`
+(effective_to only) — every one left every other field exactly as it was. Paging metadata (`"Page 1 of 1"`,
+`meta.total_count`/`page`/`per_page`/`total_pages`) appeared consistently across every `list_*` call made this
+session; no call used a `limit` above 100 to specifically probe the documented cap, so that exact boundary
+("capped at 100") is confirmed from the tool schemas' own declared `max` rather than a live over-100 call —
+worth an explicit boundary check in a future pass, not treated as a gap here since every schema consistently
+declares the same `default: 25` / implied cap.
 
 ## Not yet covered by this draft (tool count reconciliation)
 

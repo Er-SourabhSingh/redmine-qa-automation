@@ -21,6 +21,27 @@
   band to a user auto-creates their leave balance for that type/year — a separate `create_leave_balance` call
   for the same user/type/year is correctly refused as a duplicate. See
   `MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md`'s Fixtures section for the full fixture inventory (roles/users/ids).
+- **The `redmineflux-local` MCP connector connects only at session start, and it's fixed to a single API key.**
+  If the Docker stack it points at isn't up yet when a Claude Code session starts, it fails `ECONNREFUSED` and
+  never retries mid-session — restarting the session (with the stack already up) is the only fix. Also, the
+  connector authenticates as whatever single API key `.mcp.json` configures (currently the local stack's
+  **Administrator**), who bypasses every Redmine permission check — so this connector alone can never be used
+  to test permission-denial paths. Confirm who it authenticates as with `redmineflux_core_get_current_user`
+  before relying on it for a permission test; use direct REST calls with each fixture user's own key instead
+  (same dual-verification method used throughout this plugin's suites).
+- **Shift Management plugin (#133496): 3 confirmed bugs from the 2026-12-23 execution pass**, all `bugs/open/`:
+  `BUG-MCP-009` (every permission refusal across all 16 gated controllers is a bare `{"error":"Forbidden"}`,
+  never naming the actual missing permission — `require_permission(perm)` discards `perm` before calling
+  `render_forbidden`); `BUG-MCP-010` (`assign_shift`/`add_team_members` silently create an orphan record for a
+  nonexistent user id instead of refusing it per-id — `belongs_to :user` has no existence validation enforced,
+  confirmed in two separate models); `BUG-MCP-011` (`delete_holiday_schema` has no in-use guard at all, unlike
+  every sibling delete-while-referenced guard in this plugin — can silently wipe every effective holiday for
+  the whole org if the deleted schema was the active one). Two things that looked like bugs turned out not to
+  be, on reading the source: `get_dashboard` is deliberately ungated (matches the web UI's own "the dashboard
+  must never dead-end a user with no permissions" redirect design, documented in
+  `shift_dashboard_controller.rb`'s own comment); and `request_shift_change`'s "active shift assignment" check
+  is against **today's date**, not the request's `from_date` — read the tool's own doc literally ("needs a
+  current shift assignment") rather than assuming it means "covering the requested date."
 - **`redmineflux_platform_create_leave` (ticket #130154) is completely broken on the
   `C:\redmine v6 - platform` real-dump stack as of 2026-12-10** — every attempt, for every user and every leave
   type, fails with a 500 due to `rf_leaves.leave_type` (a separate, legacy, NOT NULL string column from the

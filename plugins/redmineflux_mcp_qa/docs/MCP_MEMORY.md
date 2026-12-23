@@ -4,6 +4,13 @@
 
 ## Known Quirks
 
+- **`C:\crux-redmine`'s default `REDMINE_PORT` (3015, in `.env`) can collide with other sessions' leftover
+  Docker stacks** — on 2026-12-23 an unrelated stack (`redmine6platform-funcretest`) was still holding 3015
+  from an earlier session. Don't stop someone else's running container to free the port; instead move this
+  stack's own `.env` `REDMINE_PORT` to an unused one (3021 was used this time — check `docker ps` first) and
+  note the change in that session's handoff. The MCP/crux-core services talk to Redmine over the internal
+  Docker network (`http://redmine:3000`) regardless of the host port, so changing it doesn't affect
+  `redmineflux-local`'s `localhost:8082/mcp` connector config at all.
 - **`redmineflux_platform_create_leave` (ticket #130154) is completely broken on the
   `C:\redmine v6 - platform` real-dump stack as of 2026-12-10** — every attempt, for every user and every leave
   type, fails with a 500 due to `rf_leaves.leave_type` (a separate, legacy, NOT NULL string column from the

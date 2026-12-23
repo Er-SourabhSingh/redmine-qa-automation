@@ -2,17 +2,42 @@
 
 ## Last Session
 
-- Date: 2026-12-10
-- Redmine Version: real production-dump upgrade-path build (6.x base)
-- Environment: dedicated stack `C:\redmine v6 - platform` (`localhost:3013`) + new `redmineflux-platform-local`
-  MCP connector (`localhost:8084/mcp`)
+- Date: 2026-12-23
+- Redmine Version: 6.0-bookworm (local Docker, `C:\crux-redmine`, moved to `localhost:3021` this session)
+- Environment: `C:\crux-redmine` (MCP `localhost:8082/mcp`, admin API key
+  `a47f42bc539c5bfe3a10cc392838fa5c8d2e7a35`)
 
 > Sessions between 2026-11-20 and 2026-11-24 (SDK2/OAuth suite completion, the Nuitka-binary coverage suite,
 > BUG-MCP-004/005/006) were tracked in detail across `TIME_LOG.md` and this plugin's bug files; see
 > `MCP_SDK2_OAUTH_SIGNIN.md` and `MCP_NUITKA_BINARY_COVERAGE.md` for that work's own status. This section
 > always reflects only the most recent session — see Run History below for the full log.
 
-## Completed This Session (2026-12-10)
+## Completed This Session (2026-12-23)
+
+- Pulled production ticket **#133496** ("MCP Server: Shift Management plugin integration") — new
+  `redmineflux_shift_management_*` MCP tool group (88 tools) over new `/shift_management/api/v1` endpoints on
+  the Shift Management plugin side (rsm-179). User had already pulled both repos onto `C:\crux-redmine`
+  (`plugins/redmineflux_shift_management`, `services/redmineflux-mcp`) before this session started.
+- Brought the `C:\crux-redmine` stack up (`docker compose up -d --build`). Default `REDMINE_PORT=3015` was
+  occupied by an unrelated leftover stack (`redmine6platform-funcretest`, a different session's container, left
+  untouched) — moved this stack's `.env` to `REDMINE_PORT=3021` instead (documented in `.env` itself); no other
+  port or service in the compose file changed.
+- **Confirmed tool registration live**, pre-fixture: `docker compose logs mcp` shows `Loaded plugin:
+  shift_management — 88 tools`, matching the implementation spec
+  (`services/redmineflux-mcp/backlogs/specification/RMCP-062-spec-shift-management-tools.md`) exactly. Also
+  confirmed the plugin's own discovery endpoint (`GET /shift_management/api/v1`) returns the required
+  top-level `plugin` key, not just a bare 200.
+- Read `init.rb`'s permission block: all 16 Shift Management permissions are **global** (not project-scoped),
+  assignable to any role without project membership; `apply_leave` and `request_shift_change` are
+  deliberately ungated for every authenticated user (rsm-071/rsm-076).
+- **Wrote `MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md`** (TC-MCP-107–128, 22 TCs covering all 88 tools, grouped by
+  capability area — same density convention as the Helpdesk/Testcase Management tool-coverage suites), plus a
+  Fixtures-needed list. **Not yet executed** — the `redmineflux-local` MCP connector was still `ECONNREFUSED`
+  at session start (stack wasn't up yet) and never reconnected mid-session; execution needs a session that
+  starts with the stack already running, or can proceed via direct REST calls against
+  `/shift_management/api/v1` the same way prior sessions dual-verified tool results.
+
+## Completed Prior Session (2026-12-10)
 
 - Stood up a new dedicated local MCP server for ticket **#130154** ("Redmineflux MCP Server: align all tools
   with the Redmineflux Platform"), on the same real-dump stack used for `PLATFORM_DATA_MIGRATION_INTEGRITY.md`
@@ -71,6 +96,11 @@
 
 ## In Progress
 
+- **`MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md` (TC-MCP-107–128) is drafted but not executed.** Next session:
+  build the fixtures listed in that file's "Fixtures needed" section (a partial-permission role or two,
+  reuse `zeropermtest` id 28 for the zero-permission path, a team lead vs. non-lead pair, one disposable
+  shift/assignment/attendance/leave-type/band/holiday/team/department), then execute TC-MCP-107 through 128 in
+  order.
 - `MCP_PLATFORM_TOOL_ALIGNMENT.md` TC-MCP-096 is BLOCKED (not complete) pending a fix for `BUG-MCP-008`; once
   fixed, re-run its remaining steps (approve/reject/cancel, visibility, band-gating) and update the suite file
   and this handoff.
@@ -82,6 +112,8 @@
 - ~~`BUG-MCP-008` (open) blocks TC-MCP-096 completion~~ — **superseded 2026-12-10: closed same day as NOT A
   BUG, see addendum below. TC-MCP-096 is no longer blocked by a real defect; it can be retested as a normal
   fixture rebuild whenever next picked up.**
+- None for the new Shift Management suite — tool registration is already confirmed working; only fixture
+  setup and execution remain.
 
 ## Next Session Start Point
 
@@ -151,3 +183,4 @@ file moved `bugs/open/` → `bugs/closed/`, `bugs/_index.md` updated. Full three
 | 2026-11-24 | 6.0-bookworm (local Docker, localhost:3015) | Local (`C:\crux-redmine`) + production `ztflux` | Claude (guided by Prashant Chaurasia) | Reported BUG-MCP-007 to production (#129351, journal + defect link to testcase #129350/run #689), then received the developer's investigation claiming it was a missing-Sidekiq-worker environment issue, not a code defect. Independently re-verified in full rather than accepting at face value: confirmed via source read that `Helpdesk::SlaMonitorWorker` (a 2-minute Sidekiq cron job) is the only writer of the `response_breached`/`resolution_breached` DB flags `get_sla_status`/`sla_analytics`/`list_tickets` read, while `dashboard`'s badge also live-checks the deadline; confirmed `C:\crux-redmine` has no Sidekiq service; manually started Sidekiq against the live stack, waited for one real cron cycle, and confirmed all 4 tools converged exactly afterward on the same 2 tickets from the original finding. Closed #129351 as Done (Won't Fix was blocked by workflow permissions), updated #129350's description, moved the local bug file to closed/, updated MCP_MEMORY.md with a new Known Quirk and MCP_HELPDESK_TOOL_COVERAGE_V2.md's result from 16/17+1-bug to 17/17 PASS. |
 | 2026-12-11 | Real production-dump upgrade-path build | `C:\redmine v6 - platform` (localhost:3013) | Claude (guided by Sourabh Singh) | Unblocked and fully retested TC-MCP-096 (leave types/bands/requests full lifecycle), the one TC still blocked after BUG-MCP-008's NOT-A-BUG closure. The real-dump stack itself still carried the one genuinely unmapped legacy row (`rf_leaves#23`) that blocked `create_leave` on this specific stack — repaired it exactly as migration 026 would on a clean upgrade (backfilled `leave_type_id` via the `rf_leave_types` code lookup, then dropped the legacy `leave_type` column), no code change. Rebuilt fresh fixtures (3 users, 1 team, disposable leave type/band/assignment) and retested all 4 steps via direct REST calls per fixture identity: file + visibility (filer sees own, unrelated user 404s), approve/reject/cancel with authorization (team approver can decide, non-approver and self-approval both correctly refused 403/404), calculate-days over a weekend (cross-checked against `check_working_day`, exact match), and band-gating (out-of-band type refused with the correct message, in-band type succeeds). All 4 PASS. All disposable fixtures deleted after; `rf_leaves`/`rf_leave_types` confirmed back to their original 13/7 real rows. `MCP_PLATFORM_TOOL_ALIGNMENT.md` updated to 9/9 PASS. |
 | 2026-12-11 | Real production-dump upgrade-path build | Local dev `redmineflux-platform-local` connector (backing `C:\redmine v6 - platform`, localhost:3013) | Claude (guided by Sourabh Singh) | **MCP tool duplicate-audit for ticket #130154's acceptance criterion "no duplicate shared-record tools remain in plugin groups (or they are documented aliases of the Platform tools)" — new suite `MCP_TOOL_DUPLICATE_AUDIT.md` (TC-MCP-100–106), 0 new bugs.** Inventoried every installed consumer plugin's tool group (CRM, Helpdesk, Invoice, Shift Management, Timesheet, Workload) for every shared-record keyword (team/member/department/organization/contact/holiday/leave/band) via targeted `ToolSearch` queries against the local dev connector, then read each matching tool's docstring to classify it as gone/aliased/genuinely-own-work. Confirmed: Timesheet's previously-404ing team create/update/delete tools are fully removed (not left as dead stubs); Invoice's previously-403ing customer tools (`redmineflux_invoice_list_customers` etc.) no longer exist at all; Workload's and Shift Management's team/holiday/leave-type/band CRUD tools are either gone or carry explicit "still works and does the same as redmineflux_platform_X" docstrings; CRM's contact/company delete/export/import tools explicitly dispatch those two branches straight to the Platform's REST API while keeping deal/lead on CRM's own; Helpdesk's distinct Customer model (a login account, not the Platform's Contact) is correctly left untouched, with its own tools' docstrings explicitly distinguishing the two. **Important caveat recorded**: this audit covers the **local dev connector only** (the actual `feature/platform-tools` branch) — the **production** `redmineflux` connector still shows the old pre-fix tool set (confirmed directly: `redmineflux_workload_holiday_create`/`leave_action`/`member_add` etc. still live there), since the branch is still "In QA" per the dev's own journal on #130154 and not yet merged/released. This is expected, not a new finding. |
+| 2026-12-23 | 6.0-bookworm (local Docker, `C:\crux-redmine`, moved to localhost:3021 this session) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Pulled production ticket #133496 (MCP Shift Management plugin integration, 88 new tools). User had already pulled both repos (`redmineflux_shift_management` rsm-179, `redmineflux-mcp` with the shift-management-tools work already in 1.10.0) onto `C:\crux-redmine`. Brought the stack up (default port 3015 was held by an unrelated leftover stack from another session — moved this stack own .env to 3021, no other stack touched). Confirmed tool registration live (Loaded plugin: shift_management — 88 tools) and the plugin discovery endpoint. Read init.rb permission model (all 16 permissions global, 2 capabilities deliberately ungated). Wrote MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md (TC-MCP-107-128, 22 TCs, not yet executed — connector was ECONNREFUSED before the stack existed and did not reconnect mid-session). |

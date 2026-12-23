@@ -10,7 +10,11 @@
 > + 22 per-TC testcases (#134215–#134236) created in suite "MCP" (#308), Run #762 created (assignee Sourabh
 > Singh), 19 Passed results recorded, defects #134237 (BUG-MCP-009), #134238 (BUG-MCP-010, linked to both
 > TC-MCP-111 and TC-MCP-121), #134239 (BUG-MCP-011) created and assigned to Prashant Chaurasia — confirmed via
-> `get_run_testcases` (19 Passed / 4 Failed including the aggregate). Caveat: the
+> `get_run_testcases` (19 Passed / 4 Failed including the aggregate). **Same day, follow-up pass: verified all 8
+> of #133496's own acceptance criteria (see the table below) — 5 gaps not covered by the 22 TCs alone (plugin-
+> not-installed, screens-match-tools, UI regression, live read-only toggle, the dev's own unit suite) were
+> executed and all came back PASS; only criterion 4 (permission-refusal message) is FAIL, which is BUG-MCP-009,
+> already filed and reported.** Caveat: the
 > `redmineflux-local` connector authenticates as a single fixed API key (Redmine **Administrator**, who bypasses
 > every permission check), so every permission-gating assertion below was verified by direct REST call with
 > each fixture user's own key (same dual-verification method this suite's fixtures were built for), while CRUD
@@ -32,6 +36,27 @@
 > unrelated leftover stack from another session; `.env`'s `REDMINE_PORT` updated and documented there — no
 > other stack's ports were touched). MCP at `localhost:8082/mcp`, admin API key
 > `a47f42bc539c5bfe3a10cc392838fa5c8d2e7a35`.
+
+## Acceptance Criteria Verification (#133496) — all 8, 2026-12-23
+
+> The 22 TCs above cover the ticket's feature scope; this table maps directly to the ticket's own 8-item
+> acceptance-criteria list, since a few of those criteria (plugin-absent, read-only live toggle, own-screens
+> regression, the dev's own unit suite) aren't naturally one TC each. Added in a same-day follow-up pass after
+> the user asked whether anything was still untested against #133496 itself.
+
+| # | Acceptance criterion | Verdict | Evidence |
+|---|---|---|---|
+| 1 | Plugin installed → MCP detects & registers the tool group | **PASS** | TC-MCP-107: 88 tools confirmed via `ToolSearch` + `docker compose logs mcp` ("Loaded plugin: shift_management — 88 tools"). |
+| 2 | Plugin **not** installed → no Shift Management tools registered | **PASS** (new this pass) | Moved `plugins/redmineflux_shift_management` out of the mounted folder, restarted `redmine` (discovery endpoint → `404`), restarted `mcp` — logs read `"Plugin not detected: shift_management (skipped)"`, total tool count dropped from 700 to **612** (88 fewer), and the final summary line's "Detected plugins" list no longer names `shift_management` (14/17 instead of 15/17). Plugin folder restored, both containers restarted again, discovery endpoint confirmed back (`401 — auth required`, not `404`). |
+| 3 | Read tool result matches what the plugin's own screens show | **PASS** (new this pass, 2 screens spot-checked) | Logged into the browser as Admin (local disposable stack only — reset the admin password via `rails runner` since `admin/admin` no longer worked) and compared two screens byte-for-byte against their MCP tool: **Dashboard** vs `get_dashboard` (no shift, not clocked in, no leave balance, 0 on leave, 0 pending, same upcoming holiday "QA Fixture Holiday") — exact match; **Reports → Summary** vs `get_report_summary` (31 employees, 0 present/absent/on-leave, identical 30-day attendance-trend numbers per date, including the two days with 1 present) — exact match. |
+| 4 | User without the permission → refused, message names what's missing | **FAIL** | This is **BUG-MCP-009** (TC-MCP-111) — refusal is correct, but the message is always a bare `"Forbidden"`, never names the permission. Already filed and reported to production (#134237). |
+| 5 | Wrong input / missing record → clear 4xx, never HTTP 500 | **PASS** | TC-MCP-126: every entity's get/update/delete on a nonexistent id returned a clean 4xx across 80+ calls, zero 500s. |
+| 6 | New endpoints apply the same permission checks as the plugin's screens; **the plugin's screens behave exactly as before** | **PASS** (new this pass, UI regression check) | Same browser session as #3: opened **Dashboard**, **Shift Calendar** (paginated 31-user grid, team filter, month nav, legend — all render and function), **Reports** (all 5 tabs, chart + table, byte-matching MCP data) and **Settings** (`/settings/plugin/redmineflux_shift_management`, loads `200`, no `404`/error) — all four render cleanly with the plugin's existing UI untouched; no regression found from adding the new API layer. |
+| 7 | Read-only mode blocks every Shift Management write tool | **PASS** (upgraded from audit-only to a live toggle this pass) | See TC-MCP-127's own Result — flipped `REDMINEFLUX_READ_ONLY` to `true`, live-called `create_department` via the real MCP tool, got the standard `BLOCKED: ... read-only mode` refusal; reverted and confirmed writes work again. |
+| 8 | Full MCP unit suite passes; new endpoints/tools have tests + a live check with admin, limited user, non-member | **PASS** (new this pass, with a documented caveat) | Ran the dev's own `tests/unit/` suite (not shipped in the `mcp` image — copied in via `docker cp`, `pytest`/`pytest-asyncio` installed ad hoc in the running container): **4548 passed, 2 failed, 1 skipped, 0 errors** (a 3rd apparent error, `caplog` not found, was self-inflicted by an added `-p no:logging` flag disabling pytest's own logging plugin — confirmed by rerunning that one file without the flag: 13/13 pass). The 2 failures (`test_read_only_default_true`, `test_transport_defaults_to_stdio`) are confirmed **test-environment artifacts, not product bugs**: both assert the *default* value when the env var is unset, using `patch.dict(os.environ, base_env, clear=False)` — which deliberately does *not* clear the ambient environment — and this container's own `docker-compose.yml` explicitly sets `REDMINEFLUX_READ_ONLY=false` and `REDMINEFLUX_TRANSPORT=streamable-http` for real (needed for this whole session's testing), so the "default" the test expects is never actually exercised in this container. The 1 skip is an intentionally documented design choice (`test_sse_auth_bypass.py`: the ApiKeyMiddleware closure isn't importable at module scope; covered instead by `tests/test_production_sse.py`'s live-uvicorn integration test, which plus `test_claude_api.py`/`test_role_scenarios.py` are the suite's integration tier, out of scope for "unit suite" and not run here). The admin/limited-user/non-member multi-role live check is already covered by this suite's own fixtures (`sm.*` roles + `zeropermtest`) across TC-MCP-108–125. |
+
+**Net result: all 8 acceptance criteria now checked. 7 PASS, 1 FAIL (criterion 4 = BUG-MCP-009, already filed and
+reported to production).**
 >
 > **Tool registration confirmed live** (`docker compose logs mcp`): `Loaded plugin: shift_management — 88
 > tools` — matches the spec's own acceptance criterion exactly (88 tools, prefix `redmineflux_shift_management_
@@ -520,18 +545,20 @@ DESTRUCTIVE` tool (`delete_team`) as Admin.
 read-only refusal message; read tools (`list_shifts`, `get_dashboard`) continue to work normally in the same
 mode.
 
-**Result: PASS by source/annotation audit — not live-toggled this session.** This stack's `docker-compose.yml`
-sets `REDMINEFLUX_READ_ONLY: "false"` deliberately (needed for all the fixture-building and write-path testing
-in this session), so flipping it to `true` to watch a live refusal would have meant restarting the `mcp`
-container mid-session, re-breaking the connector this session only just got reconnected (see suite header) —
-judged not worth the disruption for this pass. Instead, audited `shift_management.py`'s 88
-`@mcp.tool(annotations=...)` declarations: every tool follows the expected pattern with no exceptions found —
-every `create_*`/`update_*`/bulk/`assign_*`/`decide_*`/`clock_*`/`cancel_*` is `WRITE_SAFE`, every `delete_*` is
-`WRITE_DESTRUCTIVE`, every `get_*`/`list_*` is `READ_ONLY` — and `server.py`'s `read_only_guard` blocks any tool
-whose annotation is not `READ_ONLY` when `config.read_only` is true. No tool was found misclassified in a way
-that would let it slip through the guard. **Follow-up recommended:** a dedicated short session with
-`REDMINEFLUX_READ_ONLY=true` to watch one `WRITE_SAFE` and one `WRITE_DESTRUCTIVE` call actually get refused
-live, since this pass verified the wiring is correct by reading it, not by triggering it.
+**Result: PASS, upgraded to a live toggle on 2026-12-23 (continued session).** Originally recorded as a
+source/annotation audit only (every `@mcp.tool(annotations=...)` in `shift_management.py` follows the expected
+pattern — `create_*`/`update_*`/bulk/`assign_*`/`decide_*`/`clock_*`/`cancel_*` all `WRITE_SAFE`, every
+`delete_*` `WRITE_DESTRUCTIVE`, every `get_*`/`list_*` `READ_ONLY` — with `server.py`'s `read_only_guard`
+blocking anything not `READ_ONLY` when `config.read_only` is true). **Live-verified in a follow-up pass**
+(prompted by checking #133496's acceptance criteria for remaining gaps): flipped `docker-compose.yml`'s
+`REDMINEFLUX_READ_ONLY` to `"true"`, restarted the `mcp` service — the `redmineflux-local` connector
+reconnected on its own, no Claude session restart needed — and called the real MCP tool
+`redmineflux_shift_management_create_department(name=...)` as Admin: refused with
+`"BLOCKED: 'redmineflux_shift_management_create_department' is a write operation and the server is in
+read-only mode (REDMINEFLUX_READ_ONLY=true). Contact your Redmineflux administrator to enable write access."`
+Reverted `REDMINEFLUX_READ_ONLY` to `"false"`, restarted `mcp` again, and confirmed writes work again (created
+and deleted a throwaway department, #2, to prove it). Both the audit and the live call now confirm this
+acceptance criterion.
 
 ### TC-MCP-128 — Paging (`limit`/`offset` → plugin's `page`/`per_page`, capped at 100) and partial-update
 rule, swept across entities

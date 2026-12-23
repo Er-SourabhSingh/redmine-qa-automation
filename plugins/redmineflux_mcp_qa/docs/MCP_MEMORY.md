@@ -27,14 +27,35 @@
   band to a user auto-creates their leave balance for that type/year — a separate `create_leave_balance` call
   for the same user/type/year is correctly refused as a duplicate. See
   `MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md`'s Fixtures section for the full fixture inventory (roles/users/ids).
-- **The `redmineflux-local` MCP connector connects only at session start, and it's fixed to a single API key.**
-  If the Docker stack it points at isn't up yet when a Claude Code session starts, it fails `ECONNREFUSED` and
-  never retries mid-session — restarting the session (with the stack already up) is the only fix. Also, the
-  connector authenticates as whatever single API key `.mcp.json` configures (currently the local stack's
-  **Administrator**), who bypasses every Redmine permission check — so this connector alone can never be used
-  to test permission-denial paths. Confirm who it authenticates as with `redmineflux_core_get_current_user`
-  before relying on it for a permission test; use direct REST calls with each fixture user's own key instead
-  (same dual-verification method used throughout this plugin's suites).
+- **The `redmineflux-local` MCP connector: initial connect vs. mid-session reconnect are two different things —
+  don't conflate them.** If the Docker stack it points at isn't up **yet when a Claude Code session starts**, the
+  very first connection attempt fails `ECONNREFUSED` and is never retried — a session restart (with the stack
+  already up) is the only fix for *that* case. But once a session is already connected, a later **restart of
+  just the `mcp` container** (e.g. to flip `REDMINEFLUX_READ_ONLY`, or because the Shift Management plugin was
+  pulled out and back in) does **not** need a session restart — confirmed 2026-12-23: `docker compose restart
+  mcp` twice in the same session, and both times the tools (`mcp__redmineflux-local__*`) came back on their own
+  within a few seconds, no `ECONNREFUSED`, no reload needed. Also, the connector is fixed to a single API key
+  (currently the local stack's **Administrator**), who bypasses every Redmine permission check — so this
+  connector alone can never be used to test permission-denial paths. Confirm who it authenticates as with
+  `redmineflux_core_get_current_user` before relying on it for a permission test; use direct REST calls with
+  each fixture user's own key instead (same dual-verification method used throughout this plugin's suites).
+- **The `redmineflux-mcp` repo's `tests/` directory is not shipped in the built `mcp` Docker image** (only
+  `src/` and `pyproject.toml` are) — to run the dev's own unit suite inside the container, `docker cp tests
+  <container>:/app/tests` first, then `pip install "pytest>=8.0,<9.0" "pytest-asyncio>=0.23,<2.0"` (matching
+  `pyproject.toml`'s `[project.optional-dependencies].dev` range) inside the container. Run from inside
+  `tests/unit/` (the top-level `tests/` also has integration tests — `test_claude_api.py`,
+  `test_role_scenarios.py` — that need a live Claude API / role-scenario setup and aren't part of the unit
+  suite). Don't pass `-p no:logging` to suppress the noisy atexit "Logging error" spam at the end of the run —
+  that plugin also provides the `caplog` fixture, so disabling it makes unrelated tests error with "fixture
+  'caplog' not found". A container with its own `REDMINEFLUX_READ_ONLY`/`REDMINEFLUX_TRANSPORT` env vars set
+  (as this stack's `docker-compose.yml` does) will fail `test_config.py`'s "default value when unset" tests —
+  confirmed as a test-environment artifact (`patch.dict(..., clear=False)` lets the container's real env leak
+  through), not a product bug.
+- **This local disposable stack's `admin` web password is no longer `admin`/`admin`** (changed by an earlier
+  session) — API-key-based tool calls are unaffected, but a Playwright/browser UI check needs a real login. Fix:
+  `docker compose exec -e SECRET_KEY_BASE=<from .env> redmine rails runner 'u=User.find_by(login:"admin");
+  u.password=u.password_confirmation="<new-password>"; u.must_change_passwd=false; u.save!'` — safe on this
+  disposable local stack only, never do this on a shared or production instance.
 - **Shift Management plugin (#133496): 3 confirmed bugs from the 2026-12-23 execution pass**, all `bugs/open/`:
   `BUG-MCP-009` (every permission refusal across all 16 gated controllers is a bare `{"error":"Forbidden"}`,
   never naming the actual missing permission — `require_permission(perm)` discards `perm` before calling

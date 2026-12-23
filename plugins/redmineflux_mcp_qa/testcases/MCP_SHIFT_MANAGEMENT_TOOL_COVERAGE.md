@@ -47,24 +47,69 @@ Two capabilities are deliberately **ungated** for every authenticated user (per 
 applying for leave (`apply_leave`) and requesting a shift change on one's own active assignment
 (`request_shift_change`).
 
-## Fixtures needed (to build before execution)
+## Fixtures — built and verified live 2026-12-23 (via direct REST, before this session's execution pass)
 
-- A **Shift Management Admin** role (or reuse an existing global-permission fixture) with every permission
-  above, for the full-access path.
-- **Two partial-permission fixture users**, each with a different single permission (e.g. one with only
-  `view_leave`+`approve_leave`, one with only `manage_shifts`), to prove permission checks are per-capability,
-  not all-or-nothing.
-- **`zeropermtest`** (id 28, existing clean zero-global-permission fixture, reused from the MCP/Platform suites)
-  as the "no permission" negative-path user for every gated tool.
-- At least 2 ordinary authenticated users (no Shift Management permissions at all) for the two ungated
-  capabilities — `apply_leave`, `request_shift_change` — to confirm they work with **zero** permission.
-- One **team lead** fixture (a team's designated approver, if the plugin models lead-scoped shift-change
-  approval per the spec's "lead scope" note on `list_shift_change_requests`) vs. a non-lead team member, to
-  exercise the "approver can decide, non-approver and self cannot" authorization pattern seen on the Platform
-  leave tools (`MCP_PLATFORM_TOOL_ALIGNMENT.md` TC-MCP-096 precedent).
-- At least one shift, one shift assignment, one attendance record, one leave type + policy band + balance, one
-  holiday + holiday scheme, one team + department, created as disposable fixtures and torn down after the run
-  (same convention as every other MCP tool-coverage suite — no real/shared data touched).
+Role/user creation isn't reachable through the MCP tool layer itself (Redmine's `RolesController` doesn't
+accept the REST API at all — confirmed via a 403 on `POST /roles.json` — and `UsersController` does, but no
+MCP tool wraps it), so all of this was built with the admin API key directly against `/roles` (via `rails
+runner`, not REST) and `/shift_management/api/v1/*`, the same endpoints the MCP tools themselves call.
+
+**Project:** "Crux Shift Management Agent Test Project" (id **22**).
+
+**Roles created** (Administration > Roles and Permissions — global permissions, so project membership is only
+a vehicle to assign a role, not a scope restriction):
+
+| Role | id | Permissions |
+|---|---|---|
+| SM Full Access | 12 | all 16 Shift Management permissions |
+| SM Leave Approver | 13 | `view_leave`, `approve_leave` |
+| SM Shift Manager | 14 | `manage_shifts` |
+
+**Users created** (password `QaFixture#2026!` for all 5; API keys captured below for direct-REST dual
+verification):
+
+| Login | id | API key | Project 22 membership | Purpose |
+|---|---|---|---|---|
+| `sm.full.access` | 34 | `46ee259c69d9135ab91484a1eef525f588091b81` | SM Full Access | full-access path |
+| `sm.leave.approver` | 35 | `02ea837aee185fb4d0e815b99729598c83e3676a` | SM Leave Approver | leave-approval-gated tools |
+| `sm.shift.manager` | 36 | `605ad188426707f145f04da0efb997c3e3e02013` | SM Shift Manager | shift/assignment-gated tools |
+| `sm.team.lead` | 37 | `4af6953d1f0362d4f3319d5da798bc1a79533f3e` | none (by design) | team lead — approves via team structure, not a permission |
+| `sm.team.member` | 38 | `b700913e9c07016446eb749db0ce70c9e0862672` | none (by design) | applicant/requester — exercises the two ungated capabilities with zero permission and zero project membership |
+
+Confirmed live (spot-checked before building the rest): `sm.leave.approver` → `GET leave/pending` = 200;
+`sm.shift.manager` → same call = 403, `GET shifts` = 200; `sm.team.lead` (no membership anywhere) →
+`GET leave/my_leaves` = 200 (ungated), `GET shifts` = 403 (no `manage_shifts`) — permission wiring behaves
+exactly as `init.rb` documents.
+
+Reused: **`zeropermtest`** (id 28, pre-existing clean zero-global-permission fixture) as the "no permission" /
+"unrelated non-approver" negative-path user for every gated tool and for TC-MCP-115/123's authorization checks.
+
+**Disposable data:**
+
+| Entity | id | Detail |
+|---|---|---|
+| Department | 1 | "QA Fixture Department" |
+| Team | 10 | "QA Fixture Team", department 1, `lead_id`=37 (sm.team.lead); member 38 (sm.team.member) added via `POST teams/10/team_members` |
+| Shift | 1 | "QA Fixture Morning Shift", 09:00–17:00 |
+| Shift Assignment | 1 | shift 1 → sm.team.member (38), 2026-12-24–2027-01-24 |
+| Leave Type | 1 | "QA Fixture Annual Leave" — **in-band** (the policy band below allows it) |
+| Leave Type | 2 | "QA Fixture Sick Leave" — **deliberately left out of the band**, the out-of-band negative fixture for TC-MCP-118 |
+| Leave Policy Band | 1 | "QA Fixture Band", one row: leave type 1, 10 days/year |
+| Band Assignment | 1 | band 1 → sm.team.member (38) — **this auto-created the matching Leave Balance**; a separate `create_leave_balance` call for the same user/type/year is correctly refused ("already has a balance") |
+| Leave Balance | 1 | sm.team.member, type 1, year 2026, 10.0 available (auto-created by the band assignment above) |
+| Holiday | 1 | "QA Fixture Holiday", 2027-01-01 |
+| Holiday Schema | 1 | "QA Fixture Holiday Schema", holiday 1 linked via `schema_id` |
+
+**Request-shape quirks discovered while building these** (not bugs — just what each endpoint actually expects;
+recorded so execution doesn't have to rediscover them): `POST shift_assignments` takes `user_ids` **top-level**
+but `shift_id`/`effective_from`/`effective_to` **nested** under `shift_assignment`; `POST
+teams/:id/team_members` and `POST user_band_assignments` take `user_id(s)` / `band_id` **top-level with no
+wrapper object at all**; `holidays` uses `holiday_date` (not `date`), and schema linkage is set via the
+holiday's own `schema_id`, not the other way around; `leave_policy_bands` needs
+`band_details_attributes: [{leave_type_id, days}]`, not a bare `rows` array.
+
+All of the above is disposable and will be torn down (users, roles, project, and all plugin-side records)
+once the suite's execution pass is complete — same convention as every other MCP tool-coverage suite.
 
 ## Detection & Registration
 

@@ -36,6 +36,32 @@
   at session start (stack wasn't up yet) and never reconnected mid-session; execution needs a session that
   starts with the stack already running, or can proceed via direct REST calls against
   `/shift_management/api/v1` the same way prior sessions dual-verified tool results.
+- **Fixtures built and verified live** (via REST, since role/user creation isn't exposed through the MCP tool
+  layer): project **"Crux Shift Management Agent Test Project" (id=22)**; 3 new global-permission roles —
+  **SM Full Access (id=12,** all 16 permissions**), SM Leave Approver (id=13,** `view_leave`+`approve_leave`**),
+  SM Shift Manager (id=14,** `manage_shifts`**)**; 5 new users — `sm.full.access` (34), `sm.leave.approver`
+  (35), `sm.shift.manager` (36), `sm.team.lead` (37), `sm.team.member` (38) — the first 3 are project-22
+  members with their matching role, the lead/member pair hold **zero** project memberships and **zero**
+  Shift Management permissions on purpose (proves the ungated `apply_leave`/`request_shift_change` paths and
+  the team-lead-based, not-permission-based, approval path). Reused `zeropermtest` (id 28, pre-existing clean
+  fixture) for the zero-permission / unrelated-non-approver negative path.
+  Disposable data: Department "QA Fixture Department" (1); Team "QA Fixture Team" (10, lead=sm.team.lead,
+  member=sm.team.member); Shift "QA Fixture Morning Shift" (1, 09:00–17:00) assigned to sm.team.member
+  (assignment id 1, 2026-12-24–2027-01-24); 2 Leave Types — "QA Fixture Annual Leave" (1, **in-band**) and
+  "QA Fixture Sick Leave" (2, **deliberately out-of-band**, for TC-MCP-118's gating negative check); Leave
+  Policy Band "QA Fixture Band" (1, allows only leave type 1, 10 days/year) assigned to sm.team.member (this
+  auto-created their Leave Balance, confirmed via `list_leave_balances` — 10.0 available, no separate
+  `create_leave_balance` call needed/possible once a band is assigned); Holiday "QA Fixture Holiday" (1,
+  2027-01-01) linked to Holiday Schema "QA Fixture Holiday Schema" (1).
+  **API quirks found while building these** (also logged to `MCP_MEMORY.md`): role creation is **not**
+  exposed over Redmine's REST API (403, HTML-only controller) — used `rails runner` instead (needs
+  `-e SECRET_KEY_BASE=...` passed explicitly to `docker compose exec`, since the official image's entrypoint
+  only exports it inside its own `rails server` process, not to a fresh `exec` session). Several
+  Shift Management endpoints mix top-level and nested-resource param shapes inconsistently: `shift_assignments`
+  create takes `user_ids` top-level but `shift_id`/`effective_from`/`effective_to` nested under
+  `shift_assignment`; `team_members`/`user_band_assignments` take `user_id(s)`/`band_id` top-level with **no**
+  wrapper object at all; `holidays` uses `holiday_date` (not `date`) and takes `schema_id` directly on the
+  holiday. None of this is a bug — it's just what the TCs' actual request bodies need to look like.
 
 ## Completed Prior Session (2026-12-10)
 

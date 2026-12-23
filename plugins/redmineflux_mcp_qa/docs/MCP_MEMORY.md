@@ -11,6 +11,16 @@
   note the change in that session's handoff. The MCP/crux-core services talk to Redmine over the internal
   Docker network (`http://redmine:3000`) regardless of the host port, so changing it doesn't affect
   `redmineflux-local`'s `localhost:8082/mcp` connector config at all.
+- **Shift Management plugin API (ticket #133496) request-shape quirks** found while hand-building fixtures
+  directly against `/shift_management/api/v1/*` (not bugs, just what each endpoint expects): `POST
+  shift_assignments` takes `user_ids` top-level but `shift_id`/`effective_from`/`effective_to` nested under a
+  `shift_assignment` key; `POST teams/:id/team_members` and `POST user_band_assignments` take `user_id(s)` /
+  `band_id` top-level with **no** wrapper object; `holidays` uses `holiday_date` (not `date`), and a holiday
+  takes `schema_id` itself rather than the schema listing its holidays; `leave_policy_bands` needs
+  `band_details_attributes: [{leave_type_id, days}]`, not a bare `rows` array. Also: assigning a leave policy
+  band to a user auto-creates their leave balance for that type/year — a separate `create_leave_balance` call
+  for the same user/type/year is correctly refused as a duplicate. See
+  `MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md`'s Fixtures section for the full fixture inventory (roles/users/ids).
 - **`redmineflux_platform_create_leave` (ticket #130154) is completely broken on the
   `C:\redmine v6 - platform` real-dump stack as of 2026-12-10** — every attempt, for every user and every leave
   type, fails with a 500 due to `rf_leaves.leave_type` (a separate, legacy, NOT NULL string column from the

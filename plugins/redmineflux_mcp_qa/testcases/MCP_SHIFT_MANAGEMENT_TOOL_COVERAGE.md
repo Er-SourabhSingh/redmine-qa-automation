@@ -6,7 +6,11 @@
 > FAIL** (TC-MCP-111, TC-MCP-120, TC-MCP-121 — each tied to one of the bugs below; TC-MCP-127 is a PASS verified
 > by source/annotation audit rather than a live read-only toggle, see its own Result). **3 new bugs filed:
 > BUG-MCP-009, BUG-MCP-010 (covers both TC-MCP-111 and TC-MCP-121), BUG-MCP-011 (TC-MCP-120)** — all
-> `bugs/open/`. Caveat: the
+> `bugs/open/`. **Reported to production 2026-12-23**, per explicit user approval: aggregate testcase #134214
+> + 22 per-TC testcases (#134215–#134236) created in suite "MCP" (#308), Run #762 created (assignee Sourabh
+> Singh), 19 Passed results recorded, defects #134237 (BUG-MCP-009), #134238 (BUG-MCP-010, linked to both
+> TC-MCP-111 and TC-MCP-121), #134239 (BUG-MCP-011) created and assigned to Prashant Chaurasia — confirmed via
+> `get_run_testcases` (19 Passed / 4 Failed including the aggregate). Caveat: the
 > `redmineflux-local` connector authenticates as a single fixed API key (Redmine **Administrator**, who bypasses
 > every permission check), so every permission-gating assertion below was verified by direct REST call with
 > each fixture user's own key (same dual-verification method this suite's fixtures were built for), while CRUD

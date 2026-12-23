@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-MCP-010
-- Production Redmine Issue ID: <!-- fill after report_defect is approved and executed -->
+- Production Redmine Issue ID: #134238
 - Title: Missing user-existence validation lets bulk-add tools silently create orphan rows for a nonexistent user id — confirmed in both `assign_shift` (shift assignments) and `add_team_members` (team memberships)
 - Redmine version: 6.0 (local Docker, `C:\crux-redmine`, `localhost:3021`)
 - Plugin name: Redmineflux Shift Management (`redmineflux_shift_management`), surfaced while testing #133496's `redmineflux_shift_management_assign_shift` MCP tool, but the defect is in the plugin's own `ShiftAssignmentsController#create` / `RfShiftAssignment` model, not the MCP layer — the MCP tool forwards the plugin's response verbatim.

@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-MCP-011
-- Production Redmine Issue ID: <!-- fill after report_defect is approved and executed -->
+- Production Redmine Issue ID: #134239
 - Title: Deleting a holiday schema — including the active one — is never refused, even while holidays still reference it; it silently orphans them and can wipe every effective holiday for the org
 - Redmine version: 6.0 (local Docker, `C:\crux-redmine`, `localhost:3021`)
 - Plugin name: Redmineflux Shift Management (`redmineflux_shift_management`), surfaced while testing #133496's `redmineflux_shift_management_delete_holiday_schema` MCP tool, but the defect is in the plugin's own model/controller, not the MCP layer.

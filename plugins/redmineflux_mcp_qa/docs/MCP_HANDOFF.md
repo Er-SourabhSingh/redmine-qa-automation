@@ -89,8 +89,20 @@
     sibling "delete while referenced" guard elsewhere in the plugin (shifts, leave types, policy bands,
     departments - all independently confirmed working). Deleting the active schema silently orphaned a
     holiday and made `list_effective_holidays` report zero holidays for the org with no warning.
-- **Not yet reported to production** - pending the user's explicit go-ahead per `REDMINEFLUX-MCP-SETUP.md` §4.
-- **Fixtures left in place** (not yet torn down) in case the next session needs to re-verify any of the 3 bugs
+- **Reported to production same day, per explicit user approval** (user specified the full flow: testcases →
+  suite → run → report_defect, same pattern as `BUG-MCP-008`'s report): created 1 aggregate testcase (#134214)
+  + 22 per-TC testcases (#134215-#134236, TC-MCP-107-128) in suite "MCP" (#308); created Run #762 "Shift
+  Management MCP Tool Coverage — 2026-12-23" (environment "Docker + Redmine 6 + Chrome + Default theme",
+  assignee **Sourabh Singh**); recorded 19 Passed results via one bulk call; filed 3 defects via
+  `report_defect` (never `bulk_create_status_results` for the defect-linking part — see §4.3d's documented
+  incident) — **#134237 (BUG-MCP-009, Medium)**, **#134238 (BUG-MCP-010, Medium — linked to both TC-MCP-111 and
+  TC-MCP-121, same root cause)**, **#134239 (BUG-MCP-011, raised to High for the production Priority/Severity
+  mapping given its org-wide silent-data-loss impact)**; all 3 assigned to **Prashant Chaurasia**, with Defect
+  Type/Severity/priority custom fields set via a follow-up `update_issue` call each (`report_defect` doesn't set
+  custom fields). All 3 also linked to the aggregate testcase #134214 (3 Failed result rows, one per defect).
+  Verified end-to-end via `get_run_testcases`: 19 Passed / 4 Failed (aggregate + TC-111/120/121), matching the
+  local suite file exactly. Local bug files and `bugs/_index.md` updated with the production issue IDs.
+- **Fixtures left in place** (not yet torn down) in case a future session needs to re-verify any of the 3 bugs
   once a fix lands; tear-down is the next session's first housekeeping step once that's no longer needed.
 
 ## Completed Prior Session (2026-12-10)
@@ -152,11 +164,11 @@
 
 ## In Progress
 
-- **`MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md` (TC-MCP-107-128) is fully executed (19/22 PASS, 3 FAIL) but not
-  yet reported to production.** Next session: get explicit approval to report BUG-MCP-009/010/011 to
-  `flux.zehntech.com` project `ztflux` (see `REDMINEFLUX-MCP-SETUP.md` §4), then tear down this session's
-  disposable fixtures (project 22, roles 12-14, users 34-38, department/team/shift/leave-type/band/holiday
-  fixtures) once no longer needed for a bug-fix retest.
+- **`MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md` (TC-MCP-107-128) is fully executed (19/22 PASS, 3 FAIL) and
+  reported to production (Run #762, defects #134237/#134238/#134239) — see "Completed This Session" above.**
+  Next session: once a fix lands for any of BUG-MCP-009/010/011, retest and sync Run #762's result + the
+  defect's status; otherwise tear down this session's disposable fixtures (project 22, roles 12-14, users
+  34-38, department/team/shift/leave-type/band/holiday fixtures) once no longer needed for a retest.
 - A short follow-up pass with `REDMINEFLUX_READ_ONLY=true` set on the `mcp` service would upgrade TC-MCP-127
   from a source/annotation audit to a live-verified PASS (not done this session to avoid restarting the
   connector mid-execution — see that TC's own Result for the audit detail).
@@ -171,14 +183,14 @@
 - ~~`BUG-MCP-008` (open) blocks TC-MCP-096 completion~~ — **superseded 2026-12-10: closed same day as NOT A
   BUG, see addendum below. TC-MCP-096 is no longer blocked by a real defect; it can be retested as a normal
   fixture rebuild whenever next picked up.**
-- None blocking for the new Shift Management suite — it is fully executed. Reporting BUG-MCP-009/010/011 to
-  production needs the user's explicit write-approval first (`REDMINEFLUX-MCP-SETUP.md` §4), same as every
-  other bug this plugin has reported.
+- None blocking for the new Shift Management suite — it is fully executed and reported to production (Run
+  #762, defects #134237/#134238/#134239, all open pending a developer fix).
 
 ## Next Session Start Point
 
-- **Shift Management (#133496): get approval and report BUG-MCP-009/010/011 to production**, then tear down
-  this session's disposable fixtures. See this file's 2026-12-23 "Completed This Session" entry and
+- **Shift Management (#133496): BUG-MCP-009/010/011 reported to production (Run #762, defects
+  #134237/#134238/#134239) — watch for developer response, then retest and tear down this session's disposable
+  fixtures.** See this file's 2026-12-23 "Completed This Session" entry and
   `MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md`'s per-TC Result fields for full detail on all 3 bugs and the 19 PASS
   TCs.
 - `BUG-MCP-008` reported to production same day: aggregate testcase #131625 plus one production testcase per
@@ -210,12 +222,13 @@
 ## Open Bugs Found
 
 - **BUG-MCP-009** (open, Medium) — Shift Management API permission refusals never name the missing permission
-  (bare `{"error":"Forbidden"}` plugin-wide, plus a generic MCP-layer fallback that's no better). Not yet
-  reported to production.
+  (bare `{"error":"Forbidden"}` plugin-wide, plus a generic MCP-layer fallback that's no better). Reported to
+  production as #134237 (Run #762), assigned Prashant Chaurasia.
 - **BUG-MCP-010** (open, Medium) — `assign_shift`/`add_team_members` silently create orphan records for
-  nonexistent user ids instead of refusing them per-id. Not yet reported to production.
-- **BUG-MCP-011** (open, Medium-High) — `delete_holiday_schema` has no in-use guard; can silently wipe every
-  effective holiday for the org. Not yet reported to production.
+  nonexistent user ids instead of refusing them per-id. Reported to production as #134238 (Run #762, linked to
+  both TC-MCP-111 and TC-MCP-121), assigned Prashant Chaurasia.
+- **BUG-MCP-011** (open, High) — `delete_holiday_schema` has no in-use guard; can silently wipe every
+  effective holiday for the org. Reported to production as #134239 (Run #762), assigned Prashant Chaurasia.
 - ~~**BUG-MCP-008** (open, High)~~ — **closed 2026-12-10 as NOT A BUG, test-environment artifact.**
 
 **Addendum (2026-12-10, continued) — developer challenge, three-stage re-test, closed as NOT A BUG.** The
@@ -255,3 +268,4 @@ file moved `bugs/open/` → `bugs/closed/`, `bugs/_index.md` updated. Full three
 | 2026-12-11 | Real production-dump upgrade-path build | Local dev `redmineflux-platform-local` connector (backing `C:\redmine v6 - platform`, localhost:3013) | Claude (guided by Sourabh Singh) | **MCP tool duplicate-audit for ticket #130154's acceptance criterion "no duplicate shared-record tools remain in plugin groups (or they are documented aliases of the Platform tools)" — new suite `MCP_TOOL_DUPLICATE_AUDIT.md` (TC-MCP-100–106), 0 new bugs.** Inventoried every installed consumer plugin's tool group (CRM, Helpdesk, Invoice, Shift Management, Timesheet, Workload) for every shared-record keyword (team/member/department/organization/contact/holiday/leave/band) via targeted `ToolSearch` queries against the local dev connector, then read each matching tool's docstring to classify it as gone/aliased/genuinely-own-work. Confirmed: Timesheet's previously-404ing team create/update/delete tools are fully removed (not left as dead stubs); Invoice's previously-403ing customer tools (`redmineflux_invoice_list_customers` etc.) no longer exist at all; Workload's and Shift Management's team/holiday/leave-type/band CRUD tools are either gone or carry explicit "still works and does the same as redmineflux_platform_X" docstrings; CRM's contact/company delete/export/import tools explicitly dispatch those two branches straight to the Platform's REST API while keeping deal/lead on CRM's own; Helpdesk's distinct Customer model (a login account, not the Platform's Contact) is correctly left untouched, with its own tools' docstrings explicitly distinguishing the two. **Important caveat recorded**: this audit covers the **local dev connector only** (the actual `feature/platform-tools` branch) — the **production** `redmineflux` connector still shows the old pre-fix tool set (confirmed directly: `redmineflux_workload_holiday_create`/`leave_action`/`member_add` etc. still live there), since the branch is still "In QA" per the dev's own journal on #130154 and not yet merged/released. This is expected, not a new finding. |
 | 2026-12-23 | 6.0-bookworm (local Docker, `C:\crux-redmine`, moved to localhost:3021 this session) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Pulled production ticket #133496 (MCP Shift Management plugin integration, 88 new tools). User had already pulled both repos (`redmineflux_shift_management` rsm-179, `redmineflux-mcp` with the shift-management-tools work already in 1.10.0) onto `C:\crux-redmine`. Brought the stack up (default port 3015 was held by an unrelated leftover stack from another session — moved this stack own .env to 3021, no other stack touched). Confirmed tool registration live (Loaded plugin: shift_management — 88 tools) and the plugin discovery endpoint. Read init.rb permission model (all 16 permissions global, 2 capabilities deliberately ungated). Wrote MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md (TC-MCP-107-128, 22 TCs, not yet executed — connector was ECONNREFUSED before the stack existed and did not reconnect mid-session). |
 | 2026-12-23 | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Executed `MCP_SHIFT_MANAGEMENT_TOOL_COVERAGE.md` (TC-MCP-107-128) for production ticket #133496, after a session restart made the `redmineflux-local` MCP connector reachable (88 tools confirmed). CRUD/validation/error-handling exercised through the real MCP tools (connector authenticates as Redmine Administrator); every permission-gating assertion dual-verified via direct REST with each fixture user's own key. **19/22 PASS, 3 FAIL.** Filed **BUG-MCP-009** (permission refusals never name the missing permission, plugin-wide), **BUG-MCP-010** (assign_shift/add_team_members silently create orphan records for nonexistent user ids instead of refusing them per-id), **BUG-MCP-011** (delete_holiday_schema has no in-use guard, can silently wipe every effective holiday for the org). Two apparent anomalies investigated via source read and confirmed intentional design, not bugs: get_dashboard's non-gating (matches the web UI's own documented never-dead-end redirect behavior) and request_shift_change's today-not-requested-date active-assignment check. TC-MCP-127 (read-only mode) verified by source/annotation audit rather than a live toggle, to avoid restarting the connector mid-execution. Not yet reported to production; fixtures left in place pending bug-fix retest. |
+| 2026-12-23 | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) + production `ztflux` | Claude (guided by Sourabh Singh) | Reported BUG-MCP-009/010/011 to production per explicit user approval, following the user's specified flow (testcases → suite → run → report_defect, per the pattern he set out — testcases first, moved into the MCP suite, then a run assigned to Sourabh Singh, then defects assigned to Prashant Chaurasia). Created 1 aggregate testcase (#134214) + 22 per-TC testcases (#134215-#134236, TC-MCP-107-128) in suite "MCP" (#308); created Run #762 "Shift Management MCP Tool Coverage — 2026-12-23" (environment "Docker + Redmine 6 + Chrome + Default theme", assignee Sourabh Singh); recorded 19 Passed results via one bulk call; filed 3 defects via `report_defect` (not `bulk_create_status_results` for the defect-linking step, per §4.3d) — #134237 (BUG-MCP-009, Medium), #134238 (BUG-MCP-010, linked to both TC-MCP-111 and TC-MCP-121), #134239 (BUG-MCP-011, mapped to High given its org-wide silent-data-loss impact); all 3 assigned to Prashant Chaurasia with Defect Type/Severity/priority custom fields set via a follow-up `update_issue` call each. Linked all 3 defects to the aggregate testcase too. Verified end-to-end via `get_run_testcases`: 19 Passed / 4 Failed, matching the local suite file. Local bug files and `bugs/_index.md` updated with the production issue IDs. Fixtures left in place pending a developer fix/retest. |

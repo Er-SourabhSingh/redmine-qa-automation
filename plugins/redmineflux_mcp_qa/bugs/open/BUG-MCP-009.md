@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-MCP-009
-- Production Redmine Issue ID: <!-- fill after report_defect is approved and executed -->
+- Production Redmine Issue ID: #134237
 - Title: Shift Management API permission refusal always says bare `"Forbidden"` — never names the missing permission (violates #133496 acceptance criterion)
 - Redmine version: 6.0 (local Docker, `C:\crux-redmine`, `localhost:3021`)
 - Plugin name: Redmineflux Shift Management (`redmineflux_shift_management`), surfaced while testing the MCP tool-coverage ticket #133496's new `redmineflux_shift_management_*` tool group. The root cause is in the plugin's own REST API (`shift_management_api/v1`), but the gap is not fixed at the MCP layer either: a 403 from a tool backed by a self-service "my own X only" check (confirmed with `update_shift_change_request` / `cancel_shift_change_request` called for a request that is not the caller's own) comes back through the MCP tool as a nicer-looking, templated message — `"Forbidden\nTo fix this, ask your Redmineflux administrator to:\n  • Grant you the required role/permission for this action\n  • Check: Administration → Roles and Permissions → [your role]"` — but it is still a generic fallback that never names the actual permission or rule that was violated, same gap as the raw REST layer's bare `{"error":"Forbidden"}`.

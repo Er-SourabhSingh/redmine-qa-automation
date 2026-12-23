@@ -4,6 +4,12 @@
 
 ## Known Quirks
 
+- **`report_defect` never sets a defect's assignee or custom fields (Defect Type/Severity/priority)** —
+  confirmed 2026-12-23 reporting BUG-MCP-009/010/011 (#134237-#134239). It only creates the issue (default
+  tracker/priority), links it as a testcase→defect relation, and records the IssueStatusResult. A separate
+  `update_issue(issue_id=..., assigned_to_id=..., custom_fields=[...])` call is required right after, for
+  every defect, every time — don't assume `report_defect`'s own params (`defect_priority_id` only sets the
+  built-in Priority) cover the full §4.3b field set.
 - **`C:\crux-redmine`'s default `REDMINE_PORT` (3015, in `.env`) can collide with other sessions' leftover
   Docker stacks** — on 2026-12-23 an unrelated stack (`redmine6platform-funcretest`) was still holding 3015
   from an earlier session. Don't stop someone else's running container to free the port; instead move this

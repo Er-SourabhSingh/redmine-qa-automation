@@ -72,4 +72,5 @@ someone's behalf) was traced to intentional segregation-of-duties logic in `rf_l
   commits, which are also included in each branch's history — confirmed via `git log`/`git ls-tree`).
 - Test Date: 2026-12-24
 - **Production:** Test Case `#134332` (ztflux, suite 435 `crux-agents`), Run `#765` ("Crux — Shift Management
-  Agent (#133497) Execution Run"), status result Passed, run closed.
+  Agent (#133497) Execution Run"), status result Passed, run closed. Parent feature ticket **#133497 marked
+  Done/100%** per explicit user approval.

@@ -1375,6 +1375,11 @@ documented reason rather than an open-ended "not done yet."
   again with real data from the fixtures. **AC5 is now closed — all 7 acceptance criteria of #133497 have been
   independently verified live, no reliance needed on the developer's own reported verification for this one.**
   Test suite updated to 14/14 PASS (TC-CRX-1117–1130).
+- **Production sync completed, per explicit user approval**: created Test Case `#134332` in `ztflux` (suite 435
+  `crux-agents`, matching the established one-testcase-per-agent convention), Run `#765` ("Crux — Shift
+  Management Agent (#133497) Execution Run", env "Docker + Redmine 6 + Chrome + Default theme"), status result
+  Passed, run closed. Parent feature ticket **#133497 marked Done/100%** on production with a full QA summary
+  in the journal.
 - `bugs/open/` still empty for this plugin. Fixture project/roles left in place (not torn down) — may be reused
   for a future Shift Management Agent regression pass; the data rows are disposable test data (see
   `CRUX_AGENT_SHIFT_MANAGEMENT.md`'s fixture note) if cleanup is ever wanted.

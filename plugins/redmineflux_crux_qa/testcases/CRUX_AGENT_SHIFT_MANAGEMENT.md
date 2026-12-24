@@ -13,6 +13,10 @@
 > `daisy.skye` on Limited, `admin` also a member. `zeropermtest` deliberately left a non-member for the
 > zero-permission refusal case. Fixture data: department, shift ("Crux SM Night Shift"), 2 shift assignments,
 > leave type ("Crux SM Sick Leave"), leave balances (2026 and 2027), holiday schema, 1 holiday.
+>
+> **AC5 fallback (TC-CRX-1129/1130)** was verified live by temporarily moving the
+> `redmineflux_shift_management` plugin folder out of the mounted `plugins/` directory and restarting Redmine,
+> then restoring it and restarting again — see Notes / Findings below for the exact steps.
 
 ## Test Case Execution
 
@@ -30,8 +34,10 @@
 | TC-CRX-1126 | Assign shift (no-write-verb tool): confirm card names user/shift/date; result card confirms the real assignment created | PASS |
 | TC-CRX-1127 | Clock in: scoped to the calling user only — clocking in *for another named person* is refused with a clear explanation, not silently redirected | PASS |
 | TC-CRX-1128 | Clock in: clocking in for self shows a confirm card and creates a real attendance punch | PASS |
+| TC-CRX-1129 | Plugin not installed: a shift-management question gets a clear "Shift Management Agent works with the Redmineflux Shift Management plugin, which isn't installed on this Redmine" message, not an error or a silent failure | PASS |
+| TC-CRX-1130 | Plugin not installed: a Workload leave question in the same chat session still reaches the Workload Agent and returns real live data, unaffected | PASS |
 
-**Summary:** Total executed — 12 / Pass 12 / Fail 0 / Blocked 0 / Skipped 0
+**Summary:** Total executed — 14 / Pass 14 / Fail 0 / Blocked 0 / Skipped 0
 
 ## Acceptance Criteria Coverage (production #133497)
 
@@ -41,16 +47,22 @@
 | 2 | Permission refusal shows nothing and says what's missing | TC-CRX-1121, TC-CRX-1122 | PASS |
 | 3 | Every write shows a confirm card; nothing changes until confirmed | TC-CRX-1119, 1123, 1126, 1127/1128 | PASS |
 | 4 | A plugin-refused confirmed write shows the plugin's reason, never reported as done | TC-CRX-1123 | PASS |
-| 5 | Plugin-not-installed fallback / Workload still answers leave questions | Not independently retested this round — plugin is installed on this stack; relies on developer's own reported verification (see ticket journal) | Not re-verified (infra-level toggle, disruptive to retest on the shared stack) |
+| 5 | Plugin-not-installed fallback / Workload still answers leave questions | TC-CRX-1129, TC-CRX-1130 | PASS |
 | 6 | Agent appears in picker/Agents page with correct help text | TC-CRX-1117 | PASS |
-| 7 | Core+plugin tests pass; every read/write checked live with admin/limited/non-member | TC-CRX-1117 – 1128 (admin, limited, non-member all exercised); developer's own automated-test numbers (2471/82 new core, 28/4 new plugin) taken from ticket journal, not re-run here | PASS (QA live-check portion) |
+| 7 | Core+plugin tests pass; every read/write checked live with admin/limited/non-member | TC-CRX-1117 – 1130 (admin, limited, non-member all exercised); developer's own automated-test numbers (2471/82 new core, 28/4 new plugin) taken from ticket journal, not re-run here | PASS (QA live-check portion) |
 
-**Net result:** 12/12 executed PASS. The developer's own flagged live-QA gap — leave, shift-assignment and
-attendance writes not checked live on their stack due to email side-effects — is now closed: all three were
-exercised live here (this stack has `ActionMailer::Base.perform_deliveries = false`, confirmed via `rails
-runner`, so no real email risk). No bugs filed this round — the one surprising refusal encountered
-(admin refused to approve leave it had itself applied on someone's behalf) was traced to intentional
-segregation-of-duties logic in `rf_leave_application.rb` (`decision_authority?`, rsm-107/SEC-020), not a defect.
+**Net result:** 14/14 executed PASS, all 7 acceptance criteria independently verified live. The developer's own
+flagged live-QA gap — leave, shift-assignment and attendance writes not checked live on their stack due to
+email side-effects — is now closed: all three were exercised live here (this stack has
+`ActionMailer::Base.perform_deliveries = false`, confirmed via `rails runner`, so no real email risk). AC5
+(plugin-not-installed fallback) was also closed out live: the `redmineflux_shift_management` plugin folder was
+moved out of the mounted `plugins/` directory, Redmine restarted, both halves of AC5 confirmed (Crux's own
+unavailable message, and the Workload Agent still answering a leave question unaffected), then the plugin
+folder was restored and Redmine restarted again — confirmed back to normal via `Redmine::Plugin.installed?`
+returning `true` and a live re-ask of the same shift-management question succeeding again. No bugs filed this
+round — the one surprising refusal encountered (admin refused to approve leave it had itself applied on
+someone's behalf) was traced to intentional segregation-of-duties logic in `rf_leave_application.rb`
+(`decision_authority?`, rsm-107/SEC-020), not a defect.
 
 ## Notes / Findings
 

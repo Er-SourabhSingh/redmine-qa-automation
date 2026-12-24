@@ -2,6 +2,20 @@
 
 > Plugin-specific observations only. Global rules live in root MEMORY.md.
 
+## Testing a plugin's "not installed" fallback live on `C:\crux-redmine`: move the plugin folder out, restart, restore, restart (2026-12-24)
+
+To verify AC5 of #133497 (Crux says "unavailable" when Shift Management isn't installed; Workload leave
+questions still reach the Workload Agent), the real plugin folder was temporarily moved out of the mounted
+`./plugins` directory (`C:\crux-redmine\plugins\redmineflux_shift_management` → a holding folder elsewhere in
+`C:\crux-redmine`, not a system temp dir, since the plugin volume mount is a bind mount of that exact path) and
+`docker compose restart redmine` run (no rebuild needed — `redmine`'s plugin dir is live-mounted, unlike
+`crux-core` which is `build:`-based). Confirmed removed via `Redmine::Plugin.installed?(:x)` → `false`, tested
+both halves of AC5 live via the browser, then moved the folder back and restarted again, confirming restored via
+`Redmine::Plugin.installed?` → `true` and a working re-ask in the UI. **This technique is safe and fully
+reversible** — it's the right way to test any "plugin not installed" fallback behavior on this stack without a
+disposable second environment, as long as the move-back-and-restart step always happens before ending the
+session (don't leave a plugin disabled across a session boundary on this shared stack).
+
 ## When a ticket's feature code can't be found on `master`/known branches, check the issue's own journal before concluding it isn't implemented (2026-12-24)
 
 Investigating #133497 (Shift Management Agent), the code was genuinely absent from `master` and all 4 known

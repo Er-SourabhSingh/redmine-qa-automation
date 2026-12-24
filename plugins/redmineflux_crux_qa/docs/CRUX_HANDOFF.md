@@ -890,6 +890,7 @@ Per explicit user request ("separate the remaining test suites, stating that Cru
 | 2026-11-26 (continued once more — closing pass, Clear all + Teams turn-off + full translation + env-var backward-compat, #129387 100% complete) | 6.0-bookworm (local Docker, localhost:3015) | Local (`C:\crux-redmine`) | Claude (guided by Vaishnavi Bhavsar) | Per explicit user instruction to leave nothing untested, closed every remaining gap: **Clear all** (AC7) — regenerated an unmatched Slack row, clicked Clear all, reload-verified the list emptied. **Teams turn-off (new TC-1116)** — the first generated Teams secret had already been deleted as cleanup (401 errors resulted); generated a second fresh secret (classifier-gated, approved), confirmed Test connection + a live reply, then turned Teams off and confirmed a genuine `404` for a follow-up mention, no reply. **Translation (TC-1102) expanded to all 12 claimed languages** — live-checked German and Japanese (multi-byte script) in addition to French; read all 12 locale files directly, confirmed 47/47 `crux_integrations_*` keys present and genuinely translated (not English copies) in every one. **Section E, env-var backward-compat** — built a real scenario via a temporary docker-compose override adding fake `CRUX_SLACK_BOT_TOKEN`/`CRUX_SLACK_SIGNING_SECRET` env vars to `crux-core`, recreated the container, confirmed live that the already-saved `enabled=False` Settings state was not silently overridden by the env vars (real behavioral evidence for AC8); read `crux_core/surfaces/settings.py`'s precedence logic directly for the complementary never-configured-via-UI case, since both platforms already carry explicit saved flags from this session's own testing. Direct DB/API-key extraction was classifier-blocked twice (`rails runner`, direct `db.json` read) — worked around via native UI logins and source reads instead. **Full cleanup performed again**: both integrations off, the second Teams secret deleted, the env-var override removed and crux-core recreated clean (confirmed via `docker compose exec crux-core env`), whole stack confirmed healthy. **#129387: 22/22 TCs across all 5 sections, 100% PASS, 0 bugs — genuinely complete.** Nothing reported to production this session.
 | 2026-11-27 (happy-flow sweep across every bundled agent + platform surface) | 7.0.2 (local Docker, binary crux-redmine-mcp-binary stack, localhost:3016) | Local (binary stack, localhost:3016) | Claude (guided by Vaishnavi Bhavsar) | Executed all 15 platform-level + 40 agent-level Crux happy-flow TCs fresh, each native-verified. 15/15 platform-level PASS, 0 bugs. 39/40 agent-level PASS; 3 initially-BLOCKED on genuine fixture gaps (Helpdesk TC-575 no SLA config, Workload TC-541 assignee not a project member, Timesheet TC-447 no 2-level approval chain) — built the missing fixtures for all 3, completed to PASS, including a first-ever genuine DB-verified execution of the L2-before-L1-approval refusal scenario. The 40th, TC-CRX-625 (Code Reviewer), surfaced a genuine defect on real GitHub DevOps data (real repo, PR, commit, build via a Cloudflare tunnel + webhook, plus a self-hosted Actions runner to push a build to terminal status) — filed **BUG-CRX-227**: Code Reviewer's build-lookup only covers issue-linked builds (`issue_builds`), so a real Pending/Queued build on a PR with no issue link reports "No builds recorded." Reported to production ztflux #129508 (Prashant Chaurasia), developer confirmed root cause same day. 54/55 happy-flow TCs genuinely PASS. Also 2 previously-reported "defect" findings (Root-Cause Analyst fabrication, Crux Guide misrouting) re-reproduced live per user request and confirmed non-reproducible one-offs, not filed.
 | 2026-11-27 (BUG-CRX-227 fixed, retested, closed same day) | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3015) | Local (`C:\crux-redmine`) | Claude (guided by Vaishnavi Bhavsar) | Production #129508 moved to Fixed (Round 72) with a developer diff to `agents/code-reviewer.md`: Code Reviewer's tool list now includes `list_builds`/`get_pull_request`/`get_commit`, and its instructions find a PR's builds by its source branch and newest commit, independent of any issue link, treating a Pending/Queued/Running build as "a build with no result yet." Per explicit user instruction, retested on `C:\crux-redmine` (localhost:3015) rather than the original binary stack, since only this source-built stack picks up a `git pull`. Pulled `redmineflux-crux-core` (ff731ef → 5184a16, CRC-128), confirmed the `agents/code-reviewer.md` diff matched the described fix, rebuilt+force-recreated `crux-core` (now 1.0.1), restarted `mcp`. Re-tested "Review the open pull request" with Code Reviewer pinned on this instance's own DevOps fixture (PR #1, branch `sourabhzehntech01-star-patch-1`, no linked issue) — confirmed via direct MCP calls that this instance's PR branch genuinely has no build row, and the agent now correctly says "No CI/CD build has run for this branch" (branch-scoped, honest) instead of the old generic false "No builds recorded," and correctly ignored an unrelated Pending build on a different branch (`main`), confirming the new branch-based lookup (not `issue_builds`) is what's driving the answer. Did not re-verify the exact Pending-build "can't tell yet" wording live on this instance (would need re-establishing the original repro's GitHub webhook/tunnel) — treated as covered by the pulled instruction text (present verbatim) plus the developer's own round-72 live verification. **PASS — closed, production synced Done/100%.** `bugs/open/` empty again.
+| 2026-12-24 (new Shift Management Agent, #133497) | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Pulled `development` branch on `redmineflux-crux-core` (→`516052b`+, CRC-140) and `redmineflux_crux` (→`c3f90bb`+, CRP-79) after the feature's code was found absent from `master`/known `feature/*` branches and only located via the ticket's own journal. Rebuilt `crux-core`, restarted `redmine`, confirmed the new agent registered (`added built-in agents shipped by this release: shift-management`) and its definition file is baked into the image. Built fixtures (project, 2 roles, 3 users, department/shift/leave-type/balances/holiday-schema/holiday). Wrote and executed `CRUX_AGENT_SHIFT_MANAGEMENT.md` (TC-CRX-1117–1128): **12/12 PASS, 0 bugs.** Confirmed Auto routing, confirm-card-before-write, permission refusal (both limited-role and true-non-member tiers), a real plugin validation refusal surfaced honestly, and — closing the developer's own explicitly flagged live-QA gap — live execution of apply leave, approve leave, assign shift, and clock-in (safe on this stack since `ActionMailer::Base.perform_deliveries` is `false`). One surprising refusal (admin couldn't approve leave it had itself proxy-applied) investigated and confirmed intentional segregation-of-duties logic (SEC-020), not a defect.
 
 ## Next Session Start Point (2026-11-04, continued)
 
@@ -1315,3 +1316,54 @@ documented reason rather than an open-ended "not done yet."
   agent resolves by DB id/number as given, not the display run-number column, if this comes up again.
 - `bugs/open/` empty; the full CLAUDE.md §13/§27 final-cycle regression (not just today's happy-flow sweep)
   still has not been run — `STATUS.md` cannot say `Complete` until it is (§10).
+
+## Next Session Start Point (2026-12-24, new Shift Management Agent — #133497)
+
+- **Read production #133497** ("Crux: Shift Management Agent - shifts, rosters, attendance, leave and holidays
+  from Ask Crux"), depends on #133496 (MCP Shift Management tools — already closed, see `redmineflux_mcp_qa`).
+  The feature's code initially appeared absent from `master` and every known `feature/*` branch of
+  `redmineflux-crux-core` and `redmineflux_crux` — re-reading the issue's own journal (`include=journals`)
+  surfaced the real branch, **`development`**, with commits `60a2410` (crux-core, CRC-140) and `afbc52e`
+  (plugin, CRP-79). Both repos were fetched/checked out to `development` and pulled — now at `516052b`+ and
+  `c3f90bb`+ respectively (both ahead of the ticket's own cited commits, which are included in each branch's
+  history). `redmineflux-mcp` needed no change (confirmed already at the right commit, matching the developer's
+  own journal note). Rebuilt `crux-core` (`docker compose up -d --build --force-recreate crux-core` — a
+  build-based service, a plain restart never picks up a pull, see `CRUX_MEMORY.md`) and restarted `redmine`
+  (plugin is live-mounted, restart only). Confirmed via `docker compose logs crux-core` the line `added
+  built-in agents shipped by this release: shift-management`, and via `docker compose exec crux-core cat
+  agents/shift-management.md` that the real agent definition is baked into the running image.
+- **Lesson for future ticket investigation**: when a ticket's code can't be found on `master` or the known
+  `feature/*` branches, check the issue's own journal entries (`include=journals`) before concluding the
+  feature isn't implemented — the developer's journal is the authoritative source for exactly which branch to
+  pull, and it may not show up via a plain `git branch -r` until explicitly `git fetch origin <name>`'d.
+- Built fixtures: project `crux-shift-mgmt-agent-test` (Shift Management + Crux modules), 2 new global roles
+  (**Crux Shift Agent Full Access** — all 16 Shift Management permissions; **Crux Shift Agent Limited (No
+  Holidays)** — same minus `manage_holidays`), `luna.blossom`/`daisy.skye`/`admin` as project members,
+  `zeropermtest` deliberately left a non-member. Data fixtures: department, shift, 2 shift assignments, leave
+  type, leave balances (2026 + 2027), holiday schema + 1 holiday.
+- **Wrote and executed `CRUX_AGENT_SHIFT_MANAGEMENT.md` (TC-CRX-1117–1128), 12/12 PASS, 0 bugs.** Covered: agent
+  appears in the picker with correct text (AC6); Auto routing answers a live shift-roster question (AC1); admin
+  write (new holiday) shows a correct confirm card and the result card reflects the real saved row (AC3); a
+  limited user is refused with the correct missing-permission name and no misleading confirm card (AC2); a
+  true non-member gets a 403 on `/crux/ask` itself, before any model/tool call (AC2); a plugin validation
+  refusal (missing leave balance for the target year, then missing reason) is surfaced verbatim rather than
+  faked as success (AC4); and — the developer's own explicitly flagged gap, "leave, shift-assignment and
+  attendance writes were checked by automated tests, not live, because the plugin sends email for them on the
+  local stack" — all three were exercised **live** here, since this stack's `ActionMailer::Base
+  .perform_deliveries` is `false` (confirmed via `rails runner`), so there was no real email risk: apply leave,
+  approve leave, assign shift, and clock-in all confirmed-and-executed correctly with real result cards.
+- **One surprising result investigated and ruled not a bug**: admin was refused when trying to approve a leave
+  application it had itself submitted on Luna's behalf ("Forbidden: ... requires the Approve/Reject Leave
+  permission or leading the employee's team"), despite holding that permission. Traced to
+  `rf_leave_application.rb#decision_authority?` (rsm-107/SEC-020): `return false if [user_id,
+  applied_by_id].include?(user.id)` fires before the admin/permission check — an explicit, commented
+  segregation-of-duties rule ("never the applicant, never whoever applied on the applicant's behalf"), not a
+  bypass-of-admin bug. Re-tested cleanly with Luna applying for herself and admin (uninvolved) deciding it —
+  passed immediately.
+- **Not independently re-verified this round** (AC5, plugin-not-installed fallback): this stack has the plugin
+  installed; toggling that off would be disruptive to the shared stack and every other suite that depends on
+  it, so this relies on the developer's own reported verification in the ticket journal. Flag as a gap if a
+  disposable stack becomes available.
+- `bugs/open/` still empty for this plugin. Fixture project/roles left in place (not torn down) — may be reused
+  for a future Shift Management Agent regression pass; the data rows are disposable test data (see
+  `CRUX_AGENT_SHIFT_MANAGEMENT.md`'s fixture note) if cleanup is ever wanted.

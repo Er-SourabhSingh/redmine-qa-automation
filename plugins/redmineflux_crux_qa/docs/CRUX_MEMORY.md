@@ -2,6 +2,43 @@
 
 > Plugin-specific observations only. Global rules live in root MEMORY.md.
 
+## When a ticket's feature code can't be found on `master`/known branches, check the issue's own journal before concluding it isn't implemented (2026-12-24)
+
+Investigating #133497 (Shift Management Agent), the code was genuinely absent from `master` and all 4 known
+`feature/*` branches of `redmineflux-crux-core` and `redmineflux_crux` — easy to conclude the feature wasn't
+built yet. Re-fetching the issue with `include=journals` immediately surfaced the real branch (`development`)
+and exact commits in a developer's own journal entry, which also wasn't visible via a plain `git branch -r`
+until explicitly `git fetch origin development`'d by name. **Always read the issue's journal before reporting
+"feature not found anywhere" as a conclusion** — the developer's journal is the authoritative pointer to
+whichever branch/commit actually has the work, and it is not always a `feature/*`-prefixed branch.
+
+## `C:\crux-redmine`'s Shift Management plugin/local stack has `ActionMailer::Base.perform_deliveries = false` (2026-12-24)
+
+Confirmed via `rails runner` (`puts ActionMailer::Base.perform_deliveries` → `false`, `raise_delivery_errors` →
+`false`) — emails are never actually sent or network-attempted on this stack. This matters because the
+Shift Management plugin's developer explicitly avoided live-testing leave/shift-assignment/attendance writes on
+their own stack "because the plugin sends email for them" — on `C:\crux-redmine` that risk doesn't apply, so
+those write paths can and should be tested live here rather than deferred.
+
+## Shift Management permissions are global (role-level), not project-module-scoped, but the module itself (`shift_management`) is per-project (2026-12-24)
+
+`Redmine::AccessControl.permissions` for this plugin: `view_dashboard`, `view_shift_calendar`, `view_attendance`,
+`manage_attendance`, `approve_attendance_corrections`, `manage_shifts`, `view_leave`, `approve_leave`,
+`manage_leave_types`, `manage_leave_balances`, `manage_policy_bands`, `manage_holidays`, `manage_departments`,
+`manage_teams`, `approve_shift_changes`, `view_reports` — none of Redmine's 3 built-in roles (Manager, Reporter,
+Developer) have any of these by default; a project also needs its own `shift_management` module enabled (plus
+`redmineflux_crux` for Ask Crux) before a member's role permissions on it take effect at all.
+
+## `rf_leave_application#decision_authority?` has an intentional segregation-of-duties rule that can look like a permission bug (2026-12-24)
+
+An admin (or anyone) who applied a leave *on someone else's behalf* cannot also approve/reject that same leave
+application, even though they hold `approve_leave` and `User.admin?` would otherwise bypass everything —
+`decision_authority?` checks `return false if [user_id, applied_by_id].include?(user.id)` **before** the
+admin/permission check. This is explicit, commented plugin design (rsm-107/SEC-020: "never the applicant, never
+whoever applied on the applicant's behalf"), not a bug. If a future test shows an unexpected refusal to decide
+a leave, check whether the "refused" user is also the one who originally applied/proxy-applied it before
+concluding it's a defect.
+
 ## The binary stack (localhost:3016) literally cannot pick up a `git pull` — retest fixes on `C:\crux-redmine` (localhost:3015) instead (2026-11-27)
 
 BUG-CRX-227 was found on the "binary" `crux-redmine-mcp-binary` stack (localhost:3016), which runs a pre-built

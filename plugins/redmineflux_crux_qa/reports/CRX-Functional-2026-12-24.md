@@ -61,3 +61,8 @@ None this round.
 - Redmine Version: 6.0-bookworm
 - Environment: Local — `C:\crux-redmine`, `http://localhost:3021`
 - Test Date: 2026-12-24
+- **Production sync:** created Test Case `#134332` ("CRUX_AGENT_SHIFT_MANAGEMENT...") in `ztflux`, added to
+  suite 435 (`crux-agents`, matching the established one-testcase-per-agent convention already used by the other
+  24 agent suites there), run `#765` ("Crux — Shift Management Agent (#133497) Execution Run", environment
+  "Docker + Redmine 6 + Chrome + Default theme", assignee Sourabh Singh), status result recorded Passed, run
+  closed.

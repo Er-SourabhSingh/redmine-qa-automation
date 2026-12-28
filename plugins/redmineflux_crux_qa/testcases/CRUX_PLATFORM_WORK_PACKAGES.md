@@ -11,7 +11,8 @@
 
 > Source: `CRUX_DEV_FEATURE_REFERENCE_20261105.md` §2. Plugin: redmineflux_crux. Redmine 6.0-bookworm,
 > localhost:3015. URL: `/crux/work_packages`.
-> TC range: TC-CRX-754 to TC-CRX-770.
+> TC range: TC-CRX-754 to TC-CRX-770, plus TC-CRX-1169 to TC-CRX-1178 (New work package button, production
+> #134309 — added 2026-12-28, drafted from the feature ticket, not yet executed).
 
 ## Fixtures needed
 
@@ -22,6 +23,10 @@
   Project Setup Agent, Auto-Fixer, CRM Agent, Helpdesk Agent, Invoice Agent.
 - A ticket visible to the confirming user and one NOT visible (different project, no membership) for the
   "every ticket must be visible" rule (TC-765).
+- **For TC-CRX-1169–1178 (#134309):** a user holding *Manage Crux pipelines* but not admin, and a plain user
+  holding neither, to test the New work package button's visibility rule. At least 2 pipelines with different
+  stage/gate counts, so the "stages and gates always copied from the pipeline" check is meaningful. A ticket
+  number that doesn't exist and one in a project the confirming user can't see, for the refusal cases.
 
 ## Positive Cases
 
@@ -79,6 +84,35 @@
   pipeline (7 stages), confirm "n" is always 7 regardless of how many gates it has.
 - **TC-CRX-770** — Ticket links open in a new tab and land on the correct real ticket: click a #id link and
   confirm it opens `/issues/<id>` for the exact ticket shown, in a new browser tab.
+
+## New work package button (production #134309, drafted 2026-12-28, not yet executed)
+
+> Dev notes (feature ticket): a *New work package* button on the Work Packages page, shown only to
+> administrators and users with the *Manage Crux pipelines* permission. Permissions are checked on the server,
+> not only by hiding the button — the plugin checks first, Crux core checks again. Stages and gates are always
+> copied from the chosen pipeline, so a Work Package can never be created without its approval gates.
+
+- **TC-CRX-1169** — The *New work package* button is shown only to administrators and users holding *Manage
+  Crux pipelines*; it is hidden from every other role.
+- **TC-CRX-1170** — A user without admin or *Manage Crux pipelines* is refused on the server even if the create
+  action is attempted directly (not relying on the button being hidden).
+- **TC-CRX-1171** — The form offers: Goal (required), Tickets (ticket numbers, e.g. #1203, #1204), Pipeline
+  (its stages are shown once a pipeline is chosen), Autonomy, and an optional Acceptance field (blank uses the
+  pipeline's own).
+- **TC-CRX-1172** — Submitting a valid form creates the WP in Draft at the chosen pipeline's first stage, shows
+  the message "Work package wp-NNN created.", and the new WP appears in the list.
+- **TC-CRX-1173** — A missing Goal is refused with a clear message; nothing is created.
+- **TC-CRX-1174** — A missing Pipeline is refused with a clear message; nothing is created.
+- **TC-CRX-1175** — A Tickets value that isn't a ticket number (e.g. free text) is refused with a clear message;
+  nothing is created.
+- **TC-CRX-1176** — A ticket the confirming user cannot see (different project, no membership) is refused, named
+  specifically in the message; nothing is created.
+- **TC-CRX-1177** — Stages and approval gates are always copied from the chosen pipeline — confirm the created
+  WP's gate chain exactly matches that pipeline's real stages/gates, even when Acceptance was left blank, so a
+  WP can never end up created without its approval gates.
+- **TC-CRX-1178** — All new UI text for this feature (the New work package form, and the delete-chat
+  confirmation from TC-CRX-1161 in `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`) is available in the 12 Crux languages
+  — spot-check 2–3 non-English locales.
 
 ## Execution — 2026-11-05
 

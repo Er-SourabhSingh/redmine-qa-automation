@@ -2,6 +2,22 @@
 
 > Plugin-specific observations only. Global rules live in root MEMORY.md.
 
+## Writing TCs straight from a feature ticket, ahead of live execution (2026-12-28)
+
+When asked to "pull the latest code and also write the test cases, reading the feature ticket" (two production
+tickets, #133301 and #134309, both already `In QA` with the developer's own journal describing exactly what was
+built), the right sequence was: (1) pull all named repos to the exact commits given, (2) rebuild the stack per
+the existing `build:`-based-services rule below, (3) read each full ticket (`include=journals` — the developer's
+own "how to test" notes are usually richer than the bare acceptance criteria), (4) write TCs directly from the
+AC list + those notes into the *existing* suite file that already covers that UI surface (don't create a new
+suite file for a small addition to an established page — "Stop/Attach" and "Delete chat" both extended
+`CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`, "New work package button" extended `CRUX_PLATFORM_WORK_PACKAGES.md`),
+(5) mark every new TC's result honestly as "Not yet executed," never a guessed PASS, and (6) check whether any
+*existing* TC's own prior finding is now contradicted by the new feature — TC-CRX-999 had asserted "no delete
+chat exists, by design" as a PASS; that is now stale once #134309 ships, so it was marked **superseded** with a
+pointer to the new TC rather than silently left to mislead a future reader. This is a reusable pattern any time
+a new feature ticket extends a page this plugin already has a suite file for.
+
 ## Testing a plugin's "not installed" fallback live on `C:\crux-redmine`: move the plugin folder out, restart, restore, restart (2026-12-24)
 
 To verify AC5 of #133497 (Crux says "unavailable" when Shift Management isn't installed; Workload leave

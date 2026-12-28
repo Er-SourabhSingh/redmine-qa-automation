@@ -5,7 +5,8 @@
 > Source: `CRUX_DEV_FEATURE_REFERENCE_20261105.md` §13.1–13.10. Plugin: redmineflux_crux. Redmine 6.0-bookworm,
 > localhost:3015. URL: `/crux/ask`. This is the single largest platform surface — split from the bubble/errors
 > half (see `CRUX_PLATFORM_ASK_CRUX_BUBBLE_ERRORS.md`) for file size.
-> TC range: TC-CRX-966 to TC-CRX-1020.
+> TC range: TC-CRX-966 to TC-CRX-1020, plus TC-CRX-1131 to TC-CRX-1168 (Stop / Attach files / Delete chat,
+> production #133301 and #134309 — added 2026-12-28, drafted from the feature tickets, not yet executed).
 
 ## Fixtures needed
 
@@ -14,6 +15,15 @@
 - More than 20 pins, to exercise the pin-cap rule.
 - A second Redmineflux user to test Share with.
 - At least one already-Kept answer, to test the Kept-answers panel and the "appears after reload" persistence.
+- **For TC-CRX-1131–1168 (#133301, #134309):** sample files for each allowed type — a small .txt/.md, a .csv with
+  a clean header row (Subject, Tracker, Priority, Start date, Due date) covering several mappable rows plus at
+  least one row with an unmappable value (e.g. an unknown tracker name), a .csv with 50+ rows (cap check), a
+  normal text-based .pdf, a scanned/password-protected .pdf, a small image under the per-file limit, an image
+  over ~1568px on its long edge (resize check), a file over the configured per-file size limit, and a file of a
+  disallowed type (e.g. .exe or .docx). An AI provider with *Supports images* OFF by default (Crux → Model
+  providers & keys) to test the image-refusal path, then toggled ON to test the allowed path. A second
+  Redmineflux user to test "shared chat, deleted by owner" and "shared chat, delete attempted by the non-owner
+  recipient."
 
 ## Composer & Attach a ticket
 
@@ -115,8 +125,10 @@
   dropped, or the new pin is refused (verify which behavior is real).
 - **TC-CRX-998** — Rename validation: attempt an empty name (rejected) and a name over 120 characters (rejected
   or truncated — verify which).
-- **TC-CRX-999** — No "delete chat" exists anywhere in the UI, by design — confirm there is genuinely no delete
-  action on any chat row.
+- **TC-CRX-999** — **Superseded 2026-12-28 by production #134309** — this instance's own behavior as of 2026-11-05
+  (no delete action existed, by design) is no longer the target behavior once #134309 ships: see "Delete a chat"
+  below (TC-CRX-1160–1168) for the new expected behavior. Do not re-assert "no delete action" as a pass once
+  that feature is live — re-run TC-CRX-1160 instead to confirm the delete action now exists.
 - **TC-CRX-1000** — Only the 20 newest chats are kept per user: with more than 20 real chats, confirm the oldest
   ones beyond 20 are no longer listed (core's own retention, not a UI pagination limit).
 
@@ -176,6 +188,92 @@
 - **TC-CRX-1020** — Kept answers panel lists only the current user's own kept answers for THIS chat (not other
   chats, not other users' kept answers even if shared) — open one, confirm Copy and Download `.md` both work and
   produce the real answer content; confirm there is no edit or delete action on a kept answer.
+
+## Stop a streaming answer (production #133301, drafted 2026-12-28, not yet executed)
+
+> Dev notes (journal #655467, redmineflux-crux-core @0d27f4c@/1.8.0, redmineflux-crux-plugin @629a6c1@/0.124.0):
+> while an answer streams the Send button becomes Stop on both the full page and the chat bubble.
+
+- **TC-CRX-1131** — A Stop button appears in place of Send while an answer is actively streaming, on both the
+  full page and the chat bubble.
+- **TC-CRX-1132** — Pressing Stop ends the answer within about a second; the text already written is kept,
+  visibly marked "Stopped." (not silently truncated with no indication).
+- **TC-CRX-1133** — A stopped run is recorded in the Run Ledger with outcome "stopped" and the tokens actually
+  used (not zero, not the full un-stopped estimate); the Run Ledger's outcome filter offers a "Stopped" option.
+- **TC-CRX-1134** — If a tool call is already running when Stop is pressed, it finishes, but no further step
+  starts after it (verify via the Run Ledger's own step/tool-call detail for that run).
+- **TC-CRX-1135** — The user can send a new message immediately after stopping — no composer lock-out.
+
+## Attach files to a message (production #133301, drafted 2026-12-28, not yet executed)
+
+> Dev notes: "+" menu, drag-and-drop, or Ctrl+V for a screenshot. Allowed: txt, md, log, json, xml, yaml, csv,
+> pdf, png, jpg, gif, webp. Limits (size, count, char/page caps, keep period) are admin-configured under
+> Crux → Settings → File attachments.
+
+- **TC-CRX-1136** — The "+" menu offers attaching a file, distinct from and alongside "Attach a ticket."
+- **TC-CRX-1137** — Each allowed text-family type (txt, md, log, json, xml, yaml) can be attached via the "+"
+  menu; its chip shows the file name, size, and what was read.
+- **TC-CRX-1138** — A CSV file can be attached; its chip is shown and its content is usable in the answer.
+- **TC-CRX-1139** — A PDF file can be attached; its chip is shown and its content is usable in the answer.
+- **TC-CRX-1140** — An image (png, jpg, gif, webp) can be attached; its chip shows a thumbnail.
+- **TC-CRX-1141** — Dragging and dropping a file onto the composer attaches it, equivalent to using the "+" menu.
+- **TC-CRX-1142** — Ctrl+V pasting a screenshot attaches it as an image chip.
+- **TC-CRX-1143** — A disallowed file type (e.g. .exe, .docx) is refused with a clear message; no chip is added.
+- **TC-CRX-1144** — A file over the admin-configured per-file size limit is refused with a clear message.
+- **TC-CRX-1145** — Admin-configured attachment limits (Crux → Settings → File attachments: per-file size, files
+  per message, images per message, character cap, PDF page cap, keep period) are genuinely enforced, not merely
+  displayed — tighten one limit and confirm the corresponding attach attempt is refused.
+- **TC-CRX-1146** — "Use again" on a file chip from an earlier message re-attaches that same file to the composer.
+- **TC-CRX-1147** — A CSV with a header row produces one proposed ticket per row on a single confirm card; real
+  Redmine field names (tracker, priority, status, assignee) are matched by name, not by raw id; nothing is
+  created before Confirm.
+- **TC-CRX-1148** — A CSV row that can't be mapped (e.g. an unknown tracker name) is listed with its specific
+  reason (e.g. "Row 5: unknown tracker 'Task'"), while the rest of the rows still proceed to the confirm card.
+- **TC-CRX-1149** — A CSV with more than 50 rows is capped: confirm at most 50 proposed tickets appear on the
+  card, and that the cap is communicated rather than silently truncated.
+- **TC-CRX-1150** — PDF text is read by Crux core itself (pypdf), not provider-side — confirm a question about a
+  PDF's content gets a correct answer regardless of which AI provider is configured.
+- **TC-CRX-1151** — A scanned or password-protected PDF is refused with a clear message.
+- **TC-CRX-1152** — An image sent to a provider with *Supports images* OFF is refused with a clear message
+  before anything is sent to the provider.
+- **TC-CRX-1153** — Turning *Supports images* ON for that provider (Crux → Model providers & keys) lets the same
+  image now be attached and used in the answer.
+- **TC-CRX-1154** — A large image is reduced to at most 1568px on its long edge in the browser before upload
+  (verify via the network request payload or devtools, not just visually).
+- **TC-CRX-1155** — Clicking an image chip's thumbnail opens a full-window preview showing "i of n" and ‹ ›
+  (or ← →) navigation between that message's images; it closes with ×, Esc, or a click outside the preview.
+- **TC-CRX-1156** — A user sees only their own uploaded images in preview, and there is no download action
+  anywhere in the preview.
+- **TC-CRX-1157** — "Ask again" on a message that had files resends the identical original question together
+  with the same files.
+- **TC-CRX-1158** — Nothing in Redmine changes from an attached file, including any row of a CSV, without going
+  through the normal confirm card — native-verify no data changed while any such card is still showing.
+- **TC-CRX-1159** — After switching agents within one chat (e.g. Shift Management Agent, then Project Manager),
+  the newly-picked agent answers as itself and uses its own tools, not the previous agent's persona.
+
+## Delete a chat (production #134309, drafted 2026-12-28, not yet executed)
+
+> Dev notes: a Delete action on each chat in the list, with a confirmation step. Only the chat's owner can
+> delete it; deleting removes it for anyone it was shared with too, but the Run Ledger keeps the runs and their
+> cost. This supersedes TC-CRX-999 above ("no delete chat exists, by design").
+
+- **TC-CRX-1160** — A Delete action appears on each chat row (⋯ menu) — supersedes TC-CRX-999's prior "no delete
+  action exists" finding, now outdated.
+- **TC-CRX-1161** — Delete requires a confirmation step ("Delete this chat? This can't be undone.") before
+  anything is removed.
+- **TC-CRX-1162** — Deleting your own chat removes it from your own chat list.
+- **TC-CRX-1163** — A chat shared with another user: deleting it (as the owner) also removes it from that other
+  user's list.
+- **TC-CRX-1164** — A user the chat was shared with (not the owner) cannot delete it — no delete option is shown
+  to them, or the server refuses the action if attempted directly.
+- **TC-CRX-1165** — A pending confirm card in a deleted chat is cancelled — nothing can be confirmed from it
+  afterward (native-verify: attempt the underlying write and confirm it does not occur).
+- **TC-CRX-1166** — Runs from a deleted chat remain in the Run Ledger with their real cost — spend reports stay
+  complete after deletion.
+- **TC-CRX-1167** — Deleting a chat removes its attached files from the Crux core server's storage (cross-
+  reference the attach-files section above).
+- **TC-CRX-1168** — Existing Ask Crux behaviour (sending, streaming, confirm cards, sharing, pinning) is
+  unaffected by this change — quick regression sanity pass after Delete is live.
 
 ## Execution — 2026-11-05
 

@@ -462,6 +462,40 @@ confirmed correct every time) — resolved by switching to an official Cloudflar
 on the first attempt. **0 bugs found. Nothing remains `Partial` or `Not Covered` — every requirement row is
 fully `Covered`.**
 
+## Part 6 — Stop/Attach Files + New Work Package Button + Delete Chat (production #133301, #134309, drafted 2026-12-28, not yet executed)
+
+Not yet in `CRUX_FEATURES_LIST.md`'s feature list — both brand-new as of CRC-142/CRP-82–84 (#133301) and
+CRP-80/81 (#134309), added here so neither is silently uncovered until that list is next revised. Code for both
+was pulled to the exact dev-reported commits this session (crux-core `7476bce`/1.16.0, crux-plugin
+`b7d4a02`/0.130.0, mcp `f042f62`/1.12.0) and the local Docker stack (`C:\crux-redmine`) rebuilt/recreated to run
+it — test cases below were written straight from the feature tickets' own acceptance criteria and the
+developer's "how to test" notes, but have not yet been executed live.
+
+| # | Requirement / Acceptance Criterion | Source | Covered by TC(s) | Latest Result | Coverage Status |
+|---|---|---|---|---|---|
+| F1 | Stop button appears while streaming; stopping keeps the written text, ends within ~1s | #133301 | TC-CRX-1131, 1132 | Not yet executed | Covered |
+| F2 | A stopped run appears in the Run Ledger with real tokens used; outcome filter has "Stopped" | #133301 | TC-CRX-1133 | Not yet executed | Covered |
+| F3 | A running tool call finishes on Stop, but no further step starts | #133301 | TC-CRX-1134 | Not yet executed | Covered |
+| F4 | User can send a new message immediately after stopping | #133301 | TC-CRX-1135 | Not yet executed | Covered |
+| F5 | Text/CSV/PDF/image files within allowed types+size can be attached and used; others refused with a clear message | #133301 | TC-CRX-1136–1145 | Not yet executed | Covered |
+| F6 | CSV with header row → one proposed ticket per row on a single confirm card; unmapped rows listed with reason; nothing created before confirmation | #133301 | TC-CRX-1147–1149 | Not yet executed | Covered |
+| F7 | PDF text is read by Crux core and works with every configured AI provider | #133301 | TC-CRX-1150, 1151 | Not yet executed | Covered |
+| F8 | An image sent to a provider without *Supports images* is refused before anything is sent | #133301 | TC-CRX-1152, 1153 | Not yet executed | Covered |
+| F9 | Nothing in Redmine changes from an attached file without a confirm card | #133301 | TC-CRX-1158 | Not yet executed | Covered |
+| F10 | New work package button shown only to admin/Manage Crux pipelines, refused server-side otherwise | #134309 | TC-CRX-1169, 1170 | Not yet executed | Covered |
+| F11 | A Work Package created from the page appears in Draft with the chosen pipeline's stages and gates | #134309 | TC-CRX-1171, 1172, 1177 | Not yet executed | Covered |
+| F12 | A missing goal/pipeline, a non-ticket value, or an invisible ticket is refused with a clear message, nothing created | #134309 | TC-CRX-1173–1176 | Not yet executed | Covered |
+| F13 | A chat owner can delete a chat after confirming; it disappears from their list and from the list of users it was shared with | #134309 | TC-CRX-1160–1163 | Not yet executed | Covered |
+| F14 | A user cannot delete a chat they do not own | #134309 | TC-CRX-1164 | Not yet executed | Covered |
+| F15 | Runs from a deleted chat remain in the Run Ledger with their cost | #134309 | TC-CRX-1166 | Not yet executed | Covered |
+| F16 | Existing Ask Crux behaviour (sending, streaming, confirm cards, sharing, pinning) is unchanged | #133301, #134309 | TC-CRX-1159, 1168 | Not yet executed | Covered |
+| F17 | All new text available in the 12 Crux languages | #133301, #134309 | TC-CRX-1178 | Not yet executed | Covered |
+
+**Status (2026-12-28, drafted): 38 new TCs written (TC-CRX-1131–1168 in `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`,
+TC-CRX-1169–1178 in `CRUX_PLATFORM_WORK_PACKAGES.md`) directly from the two feature tickets' acceptance
+criteria. Code for both pulled and the local stack rebuilt to the latest dev commits this session. Execution is
+the next step — not yet run.**
+
 ## References
 
 - [`CRUX_TEST_PLAN.md`](CRUX_TEST_PLAN.md)

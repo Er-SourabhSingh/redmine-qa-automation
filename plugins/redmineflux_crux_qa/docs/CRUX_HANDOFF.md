@@ -2,8 +2,8 @@
 
 ## Last Session
 
-- Date: 2026-11-26
-- Redmine Version: 6.0-bookworm (local Docker instance, localhost:3015)
+- Date: 2026-12-28 (continued — AI key replaced, all remaining TCs run live)
+- Redmine Version: 6.0-bookworm (local Docker instance, localhost:3021)
 - Environment: Local (`C:\crux-redmine`) only — no production writes this session
 
 ## Completed This Session (2026-11-26)
@@ -893,6 +893,7 @@ Per explicit user request ("separate the remaining test suites, stating that Cru
 | 2026-12-24 (new Shift Management Agent, #133497) | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Pulled `development` branch on `redmineflux-crux-core` (→`516052b`+, CRC-140) and `redmineflux_crux` (→`c3f90bb`+, CRP-79) after the feature's code was found absent from `master`/known `feature/*` branches and only located via the ticket's own journal. Rebuilt `crux-core`, restarted `redmine`, confirmed the new agent registered (`added built-in agents shipped by this release: shift-management`) and its definition file is baked into the image. Built fixtures (project, 2 roles, 3 users, department/shift/leave-type/balances/holiday-schema/holiday). Wrote and executed `CRUX_AGENT_SHIFT_MANAGEMENT.md` (TC-CRX-1117–1128): **12/12 PASS, 0 bugs.** Confirmed Auto routing, confirm-card-before-write, permission refusal (both limited-role and true-non-member tiers), a real plugin validation refusal surfaced honestly, and — closing the developer's own explicitly flagged live-QA gap — live execution of apply leave, approve leave, assign shift, and clock-in (safe on this stack since `ActionMailer::Base.perform_deliveries` is `false`). One surprising refusal (admin couldn't approve leave it had itself proxy-applied) investigated and confirmed intentional segregation-of-duties logic (SEC-020), not a defect. **Same-day follow-up:** AC5 (plugin-not-installed fallback) also verified live — temporarily removed the `redmineflux_shift_management` plugin folder from the mounted volume and restarted Redmine, confirmed Crux's own clear "plugin isn't installed" message plus the Workload Agent still answering a leave question correctly in the same chat, then restored the plugin and restarted again. Added TC-CRX-1129/1130 — **14/14 PASS overall, 0 bugs, all 7 acceptance criteria of #133497 independently verified live.**
 | 2026-12-28 (pull latest dev, write TCs for #134309/#133301) | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Pulled all 3 repos to the user-supplied commits: `redmineflux-crux-core` → `7476bce`/1.16.0, `redmineflux-crux-plugin` → `b7d4a02`/0.130.0, `redmineflux-mcp` (`crux_development`) → `f042f62`/1.12.0. Applied via `docker compose restart redmine` + `docker compose build crux-core mcp && docker compose up -d --force-recreate crux-core mcp`; verified post-rebuild versions and all 5 containers healthy. Read production #133301 ("stop a streaming answer and attach files") and #134309 ("new work package button + delete a chat") in full and wrote **48 new TCs straight from their acceptance criteria** — TC-CRX-1131–1159 (Stop/Attach, `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`), TC-CRX-1160–1168 (Delete chat, same file — supersedes TC-CRX-999), TC-CRX-1169–1178 (New work package button, `CRUX_PLATFORM_WORK_PACKAGES.md`). Added a new Part 6 to `CRUX_TRACEABILITY_MATRIX.md` mapping both tickets' ACs to the new TCs. **No execution yet this session** — honestly recorded as "Not yet executed" throughout; next session's job is to run TC-CRX-1131–1178 live.
 | 2026-12-28 (same day, continued — execute TC-CRX-1131–1178 live) | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | Executed the 48 TCs written earlier the same day against the rebuilt stack. Reset `admin`'s local password via `rails runner` after the fresh rebuild broke it (safe — local non-production instance only). **Found and disclosed a genuine infra blocker:** no AI provider on this instance has a working key (both OpenRouter keys revoked/invalid, Anthropic/OpenAI/Gemini unconfigured) — blocks every TC needing a real LLM round-trip. Executed everything independently testable without one: **12/38 Chat-Core TCs PASS** (Stop-button UI state, file-type/size refusals, image-without-Supports-images refusal, full Delete-chat flow including cross-user share/non-owner/proposal-cancel/Run-Ledger-survival checks verified via `crux-core`'s `db.json` directly), 1 genuinely blocked (TC-1167, no file ever persisted to test deletion-cleanup against), 25 blocked on the AI key. **All 10 Work-Package-button TCs executed — 9 PASS, 1 N/A** (TC-1174, dropdown always pre-selected) — this feature needed no AI call so had zero blockers; confirmed the `manage_crux_pipelines` permission gate both in the UI (hidden for `zeropermtest`) and server-side (direct POST bypass → HTTP 403). **0 bugs found this session.** Updated both testcase files, Traceability Matrix Part 6, and `CRUX_MEMORY.md` (5 new reusable observations) with real results. Fixture files saved under `automation/uploads/tc1131-1178/`. **Next session: re-run the 25 AI-key-blocked TCs once a working provider key is supplied.**
+| 2026-12-28 (same day, continued — fresh AI key supplied, all 25 remaining TCs run live) | 6.0-bookworm (local Docker, `C:\crux-redmine`, localhost:3021) | Local (`C:\crux-redmine`) | Claude (guided by Sourabh Singh) | User supplied a fresh OpenRouter key, verified genuinely live (direct `/api/v1/key` check + Crux's own "Test connection" `ok · 1372ms`), set as default; turned on "Supports images" on the OpenRouter provider. **All 23 previously-blocked TCs executed live — 23/23 PASS**: Stop-button behavior verified both via UI and directly against `db.json` run records (partial tokens/cost kept, exactly one in-flight tool call completes), PDF content genuinely read and used (planted "secret code" fixture answered correctly), drag-and-drop and clipboard-paste attach simulated via synthetic `DataTransfer`/`ClipboardEvent` and genuinely triggered real attach handling, CSV→tickets confirm-card flow (mappable/unmappable rows, 50-row cap, Cancel creates nothing — verified via Rails console), image content usable with Supports-images on, large-image resize to 1568px, multi-image preview navigation, agent-switch persona isolation, and TC-1167 (chat deletion purges only that chat's own attachment files from `crux-core`'s `/data/chat_files/`, verified via file-count delta and `meta.json` inspection) and TC-1168 (regression, incl. pinning) both resolved PASS. **1 new bug found: BUG-CRX-228** (shared/non-owner chat viewer's image preview 404s on `/crux/ask/attachment_image`, while the owner loads the same image fine) — filed incidentally while executing TC-1156, whose own pass criteria (no download action, correct per-message scoping) are unaffected. One non-reproducible LLM-answer observation (agent once misstated the valid priority list, including a non-existent "Urgent") logged in `CRUX_MEMORY.md`, not filed as a bug since it did not reproduce on retry and its original chat was deleted before being screenshotted. All suite docs updated (testcase file, Traceability Matrix, bug index/file, memory). **0 TCs remain pending for this suite; 1 open bug (BUG-CRX-228) awaiting a dev fix.**
 
 ## Next Session Start Point (2026-11-04, continued)
 
@@ -1456,3 +1457,46 @@ documented reason rather than an open-ended "not done yet."
   blocked TCs listed in `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`'s execution section (1132–1135, 1138/1139
   content-use half, 1141/1142, 1146–1151, 1153–1159, 1167, 1168). `bugs/open/` remains empty — 0 bugs found
   this session.
+
+## Execution update (same day, 2026-12-28, continued) — fresh AI key supplied, all 25 remaining TCs run live
+
+- User supplied a fresh OpenRouter key. Verified it was genuinely live via a direct `/api/v1/key` provider
+  check (`$5 limit, $0 spent, expires 2027-01-27`) before touching the UI, then via Crux's own "Test
+  connection" (`ok · 1372ms`). Added as the new default OpenRouter key on `/crux/admin/keys`. Also turned on
+  **"Supports images"** on the OpenRouter provider (previously off), a necessary precondition for the
+  image-content TCs that was not itemized in the original instruction but was clearly required to execute them.
+- **All 23 remaining TCs executed live and PASSed**: TC-CRX-1132–1135 (Stop button — verified both via UI and
+  directly against `crux-core`'s `db.json` run records: stopped runs keep real partial tokens/cost, exactly one
+  in-flight tool call completes and no further step starts), 1138/1139 content-use half + 1150 (PDF text
+  genuinely read and used — a planted "secret code" fixture was correctly answered), 1141 (simulated a real
+  OS drag-and-drop via a synthetic `DataTransfer`/`File`), 1142 (simulated a clipboard paste via a synthetic
+  `ClipboardEvent`), 1146 ("Use again" re-attaches a prior file), 1147–1149 (CSV → one ticket per mappable row
+  on a confirm card, unmappable rows listed with reasons verified correct against this instance's real
+  `IssuePriority` enumeration via Rails console, 55-row file correctly capped at 50), 1151 (password-protected
+  PDF refused inline), 1153–1156 (image content actually used by the model once Supports-images was on, large
+  image resized to exactly 1568px on the long edge client-side, multi-image preview "i of n" navigation, no
+  download action for either the owner or a shared viewer), 1157 ("Ask again" resends identically), 1158
+  (Cancel on a confirm card verified via Rails console to create zero issues), 1159 (switching agents mid-chat
+  answers as the new agent's own persona, no bleed-through), 1167 (deleting a chat purges its own attachment
+  files from `crux-core`'s `/data/chat_files/` storage — verified file count dropped 31→8 after deletion, and
+  every one of the 8 remaining files' `meta.json` shows `session_id: null`/`used_in: []`, i.e. never belonged
+  to this or any session, confirming none of the deleted chat's own files were orphaned), and 1168 (regression
+  — sending/streaming/confirm-cards/sharing all re-exercised throughout, pinning explicitly re-verified on a
+  fresh chat via "More actions" → "Pin to top").
+- **One new bug found: BUG-CRX-228** — filed while testing TC-1156. Sharing a chat containing images with a
+  second user (`luna.blossom`), then opening the same image preview dialog as her, 404s
+  (`/crux/ask/attachment_image`) with "This image could not be shown." — the owner loads the same image fine,
+  zero console errors. TC-1156 itself (no download action; per-message image-count scoping) still passes; this
+  is a separate, incidental finding from the same test setup.
+- **One non-reproducible LLM-answer observation, not filed as a bug**: during the TC-1148 CSV-rejection
+  exchange, the agent once told the user "the available priorities are: Low, Medium, High, Urgent, Immediate" —
+  but this instance's real enumeration (confirmed via Rails console) is only 4 values, no "Urgent". Re-asking
+  the identical question in a fresh chat got the correct 4-value answer. The original chat was deleted (as part
+  of the TC-1167 test) before this was noticed, so it could not be re-screenshotted; logged in
+  `CRUX_MEMORY.md` as an observation to watch for, not a filed bug, given it did not reproduce on retry.
+- **All 25 previously-blocked TCs are now resolved — 0 TCs remain blocked or pending for this suite.** Updated
+  `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md` (new "Execution — 2026-12-28 (continued...)" section),
+  `CRUX_TRACEABILITY_MATRIX.md` Part 6 (F1–F9, F15, F16 now PASS; summary line updated to 44 PASS/1 N/A/1 bug/0
+  blocked), `bugs/_index.md` and `bugs/open/BUG-CRX-228.md` (new), and `CRUX_MEMORY.md`.
+- **Next session:** `plugins/redmineflux_crux_qa` has one open bug (BUG-CRX-228) needing a dev fix before it can
+  be closed — no other follow-up work is currently pending on this suite.

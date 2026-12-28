@@ -540,3 +540,89 @@ executed:
 provider key.** Verification technique used for 1165/1166: querying `crux-core`'s `/data/db.json` directly via
 `docker compose exec crux-core python3 -c "..."` instead of paging through the Run Ledger UI (2,050 total runs
 at the time, ~82 pages) — faster and more rigorous; documented in `CRUX_MEMORY.md` for reuse.
+
+## Execution — 2026-12-28 (continued, AI key replaced — all remaining TCs run live)
+
+A fresh OpenRouter key was supplied and confirmed genuinely live (`$5 limit, $0 spent, expires 2027-01-27`, via
+direct `/api/v1/key` check and Crux's own "Test connection" → `ok · 1372ms`). Added as the new default OpenRouter
+key. Also turned on **"Supports images"** on the OpenRouter provider (previously off) to unblock image-content
+TCs. All 23 previously-pending TCs were then executed live:
+
+- **TC-CRX-1132** — PASS. Sent a broad, tool-call-heavy request, clicked Stop mid tool-call; message resolved to
+  "Stopped." promptly.
+- **TC-CRX-1133** — PASS, verified at the data level: the stopped run's `db.json` record (`run-2063`) shows
+  `"outcome": "stopped"`, `"tokens_in": 42500`, `"tokens_out": 2042`, `"cost_usd": 0.0403327` — a stopped run is
+  still recorded in the Run Ledger with its real partial token/cost usage, not discarded.
+- **TC-CRX-1134** — PASS, same record: `"tool_calls": 1` — exactly the one tool call already in flight completed,
+  no further step was taken after Stop despite the original request needing many more.
+- **TC-CRX-1135** — PASS. Composer re-enabled immediately after Stop, normal "Send" button, no lockout.
+- **TC-CRX-1138/1139** (content-in-answer half) — PASS. Attached `sample.pdf`, asked "What is the secret code
+  mentioned in the attached PDF?", got the exact correct answer `ZEHNTECH-CRUX-9284` — confirms PDF text is
+  actually extracted and fed to the model, not just chip metadata.
+- **TC-CRX-1141** — PASS. Simulated a real OS drag-and-drop (synthetic `DataTransfer`/`File`, `dragenter` →
+  `dragover` → `drop` dispatched on the composer) — chip appeared: `"dragdrop-test.txt — 39 B · ~10 tokens"`,
+  equivalent to using "+".
+- **TC-CRX-1142** — PASS. Simulated a clipboard paste (`ClipboardEvent('paste', {clipboardData})` with a
+  synthetic 1×1 PNG file) on the focused composer — chip appeared: `"pasted-image.png — 68 B · 1 × 1 px · ~1
+  tokens"`, attached as an image.
+- **TC-CRX-1146** — PASS. "Use again" on the earlier PDF chip re-populated the composer with the same
+  `sample.pdf`; sent a new question using it, got a correct content-grounded answer again.
+- **TC-CRX-1147** — PASS. Attached `tickets.csv` (5 rows) + "Create tickets from each row... in the Crux QA
+  Agent Test Project" → confirm card: *"I'll create 3 tickets in Crux QA Agent Test Project from tickets.csv —
+  confirm?"* with 3 individual "Create issue" cards, each with correct Project/Tracker/Subject/Priority/
+  Start/Due fields sourced from the CSV.
+- **TC-CRX-1148** — PASS. Same confirm card listed *"Not included: Row 3: unknown priority 'Normal', Row 5:
+  unknown tracker 'NotARealTracker'"* with specific reasons per row. Verified via Rails console
+  (`IssuePriority.all.order(:position)`) that this instance's real enumeration is only **low / medium / high /
+  immediate** (no "Normal") — confirming the exclusion is correct, not a defect.
+- **TC-CRX-1149** — PASS. Original `tickets_55rows.csv` fixture was unusable for the cap test (every row used
+  `Priority: Normal`, invalid here, so the whole file was rejected before cap logic could run); used a throwaway
+  corrected copy (`Priority: High` throughout, same 55-row shape, created and deleted within this session — not
+  a checked-in fixture) and got confirm card: *"I'll create 50 tickets ... confirm? This file has 55 rows. Crux
+  proposes the first 50; attach the rest in a second message."* with exactly 50 numbered "Create issue" cards.
+- **TC-CRX-1150** — PASS. Same as 1139 (PDF content correctly read and used in the answer).
+- **TC-CRX-1151** — PASS. Attaching `protected.pdf` was refused inline: *"This PDF is password protected. Remove
+  the password and attach it again."* — no send attempted.
+- **TC-CRX-1153** — PASS. With "Supports images" on, attached `small_image.png` (TV color-bar pattern), asked
+  "What colors do you see as vertical stripes...", got a genuine content-grounded answer matching the real image
+  (cyan/magenta/blue/yellow/green/red).
+- **TC-CRX-1154** — PASS. Attaching `large_image.png` (2400×1800 per fixture README) showed chip metadata
+  "67 KB · **1,568 × 1,176 px** · ~1,600 tokens" — resized to exactly 1568px on the long edge client-side before
+  upload.
+- **TC-CRX-1155** — PASS. Attached both `large_image.png` and `small_image.png` to one message; preview dialog
+  showed "1 of 2", "Next image" advanced to "2 of 2" with the correct image swap.
+- **TC-CRX-1156** — PASS (no-download-action and per-message scoping both confirmed, for both the owner and a
+  shared read-only viewer). **Incidental finding while testing this TC: filed as BUG-CRX-228** — the shared
+  viewer's image preview itself 404s (`/crux/ask/attachment_image`), a separate defect from what this TC
+  measures.
+- **TC-CRX-1157** — PASS. "Ask again" resent the identical question text with the same `sample.pdf` chip, got the
+  same correct answer again.
+- **TC-CRX-1158** — PASS. Clicked Cancel on the TC-1147 confirm card; verified via Rails console
+  (`Project.find_by(name: 'Crux QA Agent Test Project').issues.where('subject LIKE ?', 'CSV fixture%').count`)
+  → `0` — nothing was actually created in Redmine.
+- **TC-CRX-1159** — PASS. Explicitly picked "Shift Management Agent", asked "Who are you and what can you do?",
+  got its own persona answer; switched to "Project Manager", asked the same question, got a distinctly different
+  persona answer — no bleed-through between agents mid-chat.
+- **TC-CRX-1167** — PASS (no longer blocked). Found the real attachment storage path
+  (`/data/chat_files/<hash-dir>/att-<id>/{original.bin,meta.json,text.txt}` inside `crux-core`). Counted 31 files
+  under this chat's hash-dir before deleting it via the UI ("More actions" → Delete → confirm); after deletion,
+  8 files remained. Checked every remaining file's `meta.json`: all 8 have `"session_id": null` and
+  `"used_in": []` — i.e. they were never attached to this (or any) session's sent message, so they were
+  correctly untouched. A direct scan confirmed zero remaining attachment records reference `ses-616` (the
+  deleted session) by `session_id` or `used_in` — every file genuinely tied to the deleted chat was purged from
+  server-side storage.
+- **TC-CRX-1168** (regression) — PASS. Exercised throughout this session: sending/streaming worked repeatedly,
+  confirm cards appeared and behaved correctly (create/cancel), sharing worked (shared a chat with
+  `luna.blossom`), and pinning was explicitly re-verified (pinned a fresh chat via "More actions" → "Pin to
+  top"; it moved to a "Pinned" section at the top of the chat list).
+
+**Pass summary (this continuation): 23/23 PASS, 1 new bug found (BUG-CRX-228). Combined with the earlier pass
+today: all 25 previously-pending TCs are now resolved (24 PASS + TC-1156 PASS-with-incidental-bug); 0 TCs remain
+blocked for this suite.**
+
+**Non-reproducible observation (not filed as a bug):** during TC-1148 follow-up, in one earlier exchange (chat
+since deleted as part of TC-1167's test) the agent told the user "the available priorities are: Low, Medium,
+High, **Urgent**, Immediate" — but the verified real enumeration is only 4 values (no "Urgent"). Re-asking the
+identical question in a fresh chat this session got the correct 4-value answer with no mention of "Urgent".
+Logged as an observation in `CRUX_MEMORY.md` rather than a bug, since it could not be reproduced on retry and the
+original chat evidencing it was deleted before this was noticed.

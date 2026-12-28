@@ -473,28 +473,30 @@ round-trip is marked Blocked (infra), not Covered-but-failing; re-run once a key
 
 | # | Requirement / Acceptance Criterion | Source | Covered by TC(s) | Latest Result | Coverage Status |
 |---|---|---|---|---|---|
-| F1 | Stop button appears while streaming; stopping keeps the written text, ends within ~1s | #133301 | TC-CRX-1131, 1132 | 1131 PASS; 1132 blocked (needs a real in-flight run) | Covered |
-| F2 | A stopped run appears in the Run Ledger with real tokens used; outcome filter has "Stopped" | #133301 | TC-CRX-1133 | Blocked (infra — no working AI key) | Covered |
-| F3 | A running tool call finishes on Stop, but no further step starts | #133301 | TC-CRX-1134 | Blocked (infra) | Covered |
-| F4 | User can send a new message immediately after stopping | #133301 | TC-CRX-1135 | Blocked (infra) | Covered |
-| F5 | Text/CSV/PDF/image files within allowed types+size can be attached and used; others refused with a clear message | #133301 | TC-CRX-1136–1145 | 1136/1137/1140/1143/1144/1145 PASS; 1138/1139 (content-use half)/1141/1142/1146 blocked (infra) | Covered |
-| F6 | CSV with header row → one proposed ticket per row on a single confirm card; unmapped rows listed with reason; nothing created before confirmation | #133301 | TC-CRX-1147–1149 | Blocked (infra) | Covered |
-| F7 | PDF text is read by Crux core and works with every configured AI provider | #133301 | TC-CRX-1150, 1151 | Blocked (infra) | Covered |
-| F8 | An image sent to a provider without *Supports images* is refused before anything is sent | #133301 | TC-CRX-1152, 1153 | 1152 PASS; 1153 blocked (infra — needs a working provider to flip ON) | Covered |
-| F9 | Nothing in Redmine changes from an attached file without a confirm card | #133301 | TC-CRX-1158 | Blocked (infra) | Covered |
+| F1 | Stop button appears while streaming; stopping keeps the written text, ends within ~1s | #133301 | TC-CRX-1131, 1132 | PASS (both) | Covered |
+| F2 | A stopped run appears in the Run Ledger with real tokens used; outcome filter has "Stopped" | #133301 | TC-CRX-1133 | PASS (verified via crux-core's db.json directly) | Covered |
+| F3 | A running tool call finishes on Stop, but no further step starts | #133301 | TC-CRX-1134 | PASS (verified via db.json: tool_calls=1) | Covered |
+| F4 | User can send a new message immediately after stopping | #133301 | TC-CRX-1135 | PASS | Covered |
+| F5 | Text/CSV/PDF/image files within allowed types+size can be attached and used; others refused with a clear message | #133301 | TC-CRX-1136–1145 | PASS (all) | Covered |
+| F6 | CSV with header row → one proposed ticket per row on a single confirm card; unmapped rows listed with reason; nothing created before confirmation | #133301 | TC-CRX-1147–1149 | PASS (all) | Covered |
+| F7 | PDF text is read by Crux core and works with every configured AI provider | #133301 | TC-CRX-1150, 1151 | PASS (both) | Covered |
+| F8 | An image sent to a provider without *Supports images* is refused before anything is sent; with it ON, image content is actually used | #133301 | TC-CRX-1152, 1153 | PASS (both) | Covered |
+| F9 | Nothing in Redmine changes from an attached file without a confirm card | #133301 | TC-CRX-1158 | PASS (verified via Rails console: 0 issues created) | Covered |
 | F10 | New work package button shown only to admin/Manage Crux pipelines, refused server-side otherwise | #134309 | TC-CRX-1169, 1170 | PASS (both) | Covered |
 | F11 | A Work Package created from the page appears in Draft with the chosen pipeline's stages and gates | #134309 | TC-CRX-1171, 1172, 1177 | PASS (all 3) | Covered |
 | F12 | A missing goal/pipeline, a non-ticket value, or an invisible ticket is refused with a clear message, nothing created | #134309 | TC-CRX-1173–1176 | 1173/1175/1176 PASS; 1174 not applicable (pipeline dropdown always pre-selected) | Covered |
 | F13 | A chat owner can delete a chat after confirming; it disappears from their list and from the list of users it was shared with | #134309 | TC-CRX-1160–1163 | PASS (all 4) | Covered |
 | F14 | A user cannot delete a chat they do not own | #134309 | TC-CRX-1164 | PASS | Covered |
-| F15 | Runs from a deleted chat remain in the Run Ledger with their cost | #134309 | TC-CRX-1166 | PASS (verified via crux-core's db.json directly) | Covered |
-| F16 | Existing Ask Crux behaviour (sending, streaming, confirm cards, sharing, pinning) is unchanged | #133301, #134309 | TC-CRX-1159, 1168 | Blocked (infra, 1159); 1168 not re-run this pass | Covered |
+| F15 | Runs from a deleted chat remain in the Run Ledger with their cost; the chat's own attachment files are purged from server-side storage | #134309 | TC-CRX-1166, 1167 | PASS (both, verified via crux-core's db.json / chat_files directly) | Covered |
+| F16 | Existing Ask Crux behaviour (sending, streaming, confirm cards, sharing, pinning) is unchanged; agent persona does not bleed through on switch | #133301, #134309 | TC-CRX-1159, 1168 | PASS (both) | Covered |
 | F17 | All new text available in the 12 Crux languages | #133301, #134309 | TC-CRX-1178 | PASS (spot check — no untranslated keys observed) | Covered |
 
-**Status (2026-12-28, executed): of the 48 TCs written, 21 PASS, 1 genuinely not applicable (TC-1174), 1
-blocked pending a file ever being persisted (TC-1167, itself downstream of the same infra issue), 0 bugs
-found, 25 blocked solely on the missing working AI provider key (not a Crux defect). All Work Package button
-TCs (F10–F12, F17 for that half) are fully executed with 0 blockers, since that feature needs no AI call.**
+**Status (2026-12-28, executed): of the 48 TCs written, 44 PASS, 1 genuinely not applicable (TC-1174), 0 TCs
+blocked, 1 bug found (BUG-CRX-228 — shared/non-owner image preview 404s). A fresh working OpenRouter key was
+supplied and confirmed live mid-cycle, unblocking all 25 TCs that were previously pending a working AI
+provider — all 25 were executed live this same day and passed (TC-1156 passed on its own merits with the
+BUG-CRX-228 finding noted as a separate, incidental defect). All Work Package button TCs (F10–F12, F17 for
+that half) were fully executed with 0 blockers from the start, since that feature needs no AI call.**
 
 ## References
 

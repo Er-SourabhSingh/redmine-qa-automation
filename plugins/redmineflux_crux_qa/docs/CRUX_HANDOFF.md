@@ -1500,3 +1500,20 @@ documented reason rather than an open-ended "not done yet."
   blocked), `bugs/_index.md` and `bugs/open/BUG-CRX-228.md` (new), and `CRUX_MEMORY.md`.
 - **Next session:** `plugins/redmineflux_crux_qa` has one open bug (BUG-CRX-228) needing a dev fix before it can
   be closed — no other follow-up work is currently pending on this suite.
+
+## Production reporting (same day, 2026-12-28, continued) — testcase, run, and bug all reported
+
+- Per explicit user instruction, reported this cycle's execution to production (`ztflux`):
+  - **BUG-CRX-228 reported as production issue #134380** (Category=Crux Plugin, Priority=Medium, Defect
+    Severity=Medium-severity, Defect priority=Medium, Defect Type=Functional, Assignee=Prashant Chaurasia).
+  - **Created production Testcase #134383** ("Crux -- Stop Streaming Answer, Attach Files to a Message, New
+    Work Package Button & Delete Chat -- #133301/#134309"), added to the **Crux** suite (#374), with a full
+    per-section summary of all 48 local TC-CRX-1131-1178 results in the description.
+  - **Created Run #768** ("Crux — Stop/Attach, Work Package Button & Delete Chat (#133301/#134309) Execution
+    Run"), environment "Docker + Redmine 6 + Chrome + Default theme", assigned to Sourabh Singh.
+  - **Logged the result via `report_defect`** (not `bulk_create_status_results`, per the §4.3d lesson) linking
+    the already-created defect #134380 to testcase #134383 — `case_status_id=3` (Failed, required since a
+    defect is attached), with notes summarizing 47 Pass / 1 N/A / 1 bug.
+  - **Closed Run #768** to Done.
+- Local `bugs/open/BUG-CRX-228.md` and `bugs/_index.md` already carried the production issue ID from the
+  earlier bug-reporting step this session; no further local bug-file changes needed for this step.

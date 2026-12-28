@@ -39,6 +39,15 @@ Executing the 48 TC-CRX-1131–1178 batch against the freshly-rebuilt local stac
    `/crux/admin/keys` → Test Connection / Check remaining credit before assuming a content-dependent TC failure
    is a real defect; it may be this infra gap instead. Re-run the blocked TCs listed in
    `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`'s 2026-12-28 execution section once a working key is supplied.
+   **Same-day follow-up:** the user supplied a fresh OpenRouter key same day — also confirmed **expired**
+   (OpenRouter's own `/api/v1/key` endpoint returned `401 "API key expired."` when hit directly via
+   `docker compose exec crux-core python3`, independent of Crux entirely). All 3 dead OpenRouter key rows
+   (the two pre-existing ones plus the newly-added one) were deleted via Providers & keys per explicit user
+   instruction ("baki delete kr do") to clean up, leaving only the unrelated `builder-1` Redmine-identity key.
+   **Still blocked — a genuinely live OpenRouter (or Anthropic/OpenAI/Gemini) key is still needed** to unblock
+   the remaining 25 TCs. When testing a supplied key next time, check it directly against the provider's own
+   API first (not just Crux's UI) — it gives the precise reason (expired/revoked/wrong format) faster than
+   Crux's generic "couldn't sign in" message.
 
 ## Writing TCs straight from a feature ticket, ahead of live execution (2026-12-28)
 

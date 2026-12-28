@@ -479,3 +479,64 @@ Pass 2 (2026-11-18): all 11 deferred TCs closed out — 9 more PASS (975, 981, 9
 1010), 2 new bugs found (997 → BUG-CRX-214, 986 → BUG-CRX-215).
 Overall: 32 full PASS, 7 partial (same as Pass 1, not re-exercised), 3 bugs found (BUG-CRX-180/214/215), 0
 TCs still deferred. Source: `CRUX_DEV_FEATURE_REFERENCE_20261105.md` §13.1–13.10.
+
+## Execution — 2026-12-28 (#133301 / #134309, TC-CRX-1131–1168)
+
+Pulled `redmineflux-crux` (b7d4a02, 0.130.0), `redmineflux-crux-core` (7476bce, 1.16.0), `redmineflux-mcp`
+(f042f62, 1.12.0) and rebuilt the local stack. **Infra blocker found and disclosed to the user:** no AI
+provider on this instance has a working key (both stored OpenRouter keys return "balance unavailable", and
+Anthropic/OpenAI/Gemini have no key configured at all) — `Crux couldn't sign in to OpenRouter` on every chat
+send. This blocks every TC that needs a real LLM round-trip. Everything independently testable without one was
+executed:
+
+- **TC-CRX-1131** — PASS. Send button became "Stop answer" (active) while the request was in flight, even
+  though the call ultimately failed on the OpenRouter auth error — the Stop-button state itself is independent
+  of whether the provider call succeeds.
+- **TC-CRX-1136** — PASS. `+` menu shows both "Attach a file" and "Attach a ticket" as separate options.
+- **TC-CRX-1137** — PASS. Attaching `sample.txt` showed chip `"sample.txt — 77 B · ~20 tokens"`.
+- **TC-CRX-1140** — PASS. Attaching `small_image.png` showed a "Preview small_image.png" thumbnail button with
+  `"5 KB · 800 × 600 px · ~641 tokens"`.
+- **TC-CRX-1143** — PASS. Attaching `disallowed.exe` was refused inline: `"This type of file can't be attached.
+  Allowed: .txt, .md, .log, .json, .xml, .yaml, .yml, .csv, .pdf, .png, .jpg, .jpeg, .gif, .webp."`
+- **TC-CRX-1144** — PASS. Attaching `oversized.txt` (11 MB) was refused inline: `"This file is larger than 10
+  MB."`
+- **TC-CRX-1145** — PASS. Settings → File attachments page shows all documented limits (10 MB/file, 5
+  files/message, 4 images/message, 50,000 chars, 200 PDF pages, 30-day keep). Tightened "Files per message" to
+  1, saved, confirmed attaching 2 files refused the second with `"Attach at most 1 files to one message."`,
+  then reverted to 5 and re-saved.
+- **TC-CRX-1152** — PASS. Attaching `small_image.png` and sending (no provider has "Supports images" on) got
+  `"This AI provider is not set up for images. Ask your administrator to turn on Supports images for it on
+  Model providers & keys, or remove the image."` — refused before any provider call, independent of the broken
+  key.
+- **TC-CRX-1138/1139** (chip-display half only, not the content-in-answer half) — covered incidentally by
+  TC-1137/1140's chip checks; the "content actually used in the answer" half of 1138/1139/1147–1151/1153–1159
+  remains blocked on a working AI key.
+- **TC-CRX-1160** — PASS. "Delete" present in a chat's ⋯ menu — supersedes TC-CRX-999.
+- **TC-CRX-1161** — PASS. Confirmation dialog: `"Delete 'Untitled chat'? This can't be undone. Its cost stays
+  in the Run Ledger."` with Cancel/Delete.
+- **TC-CRX-1162** — PASS. Deleting a chat (an empty "Untitled chat", then the real "What teams exist?" chat,
+  `ses-603`) removed it from the owner's own list both times.
+- **TC-CRX-1163** — PASS. Shared `ses-603` (real cost $0.04) with `luna.blossom`; after admin deleted it, it no
+  longer appears anywhere in luna.blossom's chat list either (re-verified in a later pass, logged in as her).
+- **TC-CRX-1164** — PASS. From `luna.blossom`'s side, the shared chat appeared under "Shared with you —
+  Shared by admin, read-only.", composer disabled (`"Read-only — shared session"`), Send disabled, and the row
+  had **no "More actions" button at all** — stronger than a mere refusal, no delete option is exposed.
+- **TC-CRX-1165** — PASS, verified at the data level (`crux-core`'s `/data/db.json`): the one proposal tied to
+  `ses-603` (`prop-641`, "Add issue #190 to workload") has `status == "cancelled"` — the pending confirm card
+  from that chat was genuinely cancelled on delete.
+- **TC-CRX-1166** — PASS, verified at the data level: `db['sessions']` has zero entries for `ses-603` (session
+  genuinely removed), but `db['runs']` has 5 entries tied to it (`run-1892`…`run-1896`, real costs
+  `$0.0161326`/`$0.0089928`/`$0.0075482`/`$0.0049723`/`$0.0022886`, all `outcome: "success"`) — Run Ledger
+  cost/run data survives chat deletion as the confirmation dialog promises.
+- **TC-CRX-1167** — **BLOCKED**, not a defect. No file attachment has ever been successfully sent on this
+  instance (every attach-and-send attempt failed before completion on the broken AI key), so nothing has ever
+  been persisted to server-side file storage to test "does deleting the chat also delete its files" against.
+  Re-run once a working provider key is available.
+- **TC-CRX-1132–1135, 1138/1139 (content half), 1141/1142, 1146–1151, 1153–1159, 1168** — not executed this
+  pass; all require either a real streaming/tool-call run or an actual successful LLM round-trip. Re-run once
+  a working provider key is supplied.
+
+**Pass summary: 12 PASS, 1 blocked (infra, not a defect), 0 bugs found, 25 TCs still pending a working AI
+provider key.** Verification technique used for 1165/1166: querying `crux-core`'s `/data/db.json` directly via
+`docker compose exec crux-core python3 -c "..."` instead of paging through the Run Ledger UI (2,050 total runs
+at the time, ~82 pages) — faster and more rigorous; documented in `CRUX_MEMORY.md` for reuse.

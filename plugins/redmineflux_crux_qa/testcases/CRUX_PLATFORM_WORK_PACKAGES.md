@@ -463,3 +463,46 @@ Pass 3 (2026-11-17): TC-764 unblocked via genuinely-private project fixture (PAS
 Overall: 19 PASS / 1 PASS-partial / 0 FAIL / 1 deferred (758, pager needs ≥26 WPs — low value, not pursued).
 Source: `CRUX_DEV_FEATURE_REFERENCE_20261105.md` §2; `Crux-Ready-Queue-User-Guide.md` (developer-provided,
 2026-11-16); `Crux-Ready-Queue-Work-Package-Demo-Hinglish.webm` (developer-provided demo video, 2026-11-16).
+
+## Execution — 2026-12-28 (#134309, TC-CRX-1169–1178, "New work package" button)
+
+All 10 TCs executed live on the rebuilt local stack (`/crux/work_packages`). No AI call required — this
+whole feature is pre-LLM form/permission logic, so none of it was blocked by the provider-key infra issue
+(see `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`'s 2026-12-28 execution note).
+
+- **TC-CRX-1169** — PASS. Button visible to admin and to `luna.blossom` (who holds `manage_crux_pipelines`
+  via the "Manager" role on one of her projects — confirmed via `rails runner`, not a permission leak).
+  Button confirmed **hidden** for `zeropermtest` (roles: "Crux View Only Role", "TCM Execute Only" — neither
+  grants `manage_crux_pipelines` anywhere), proving the gate is the permission, not simply being logged in.
+- **TC-CRX-1170** — PASS. Direct `fetch('/crux/work_packages', {method:'POST', ...})` as `zeropermtest`
+  (valid CSRF token, UI bypassed) returned **HTTP 403**: `"You don't have permission to create work packages.
+  Ask your Redmineflux administrator for the \"Manage Crux pipelines\" permission."` — server-side enforced,
+  not just hidden in the UI.
+- **TC-CRX-1171** — PASS. Form offers exactly: Goal (required), Tickets (required, placeholder `#1203, #1204`),
+  Pipeline (required dropdown: Software feature / Document / Bug fix / QA Custom Test Pipeline — its stages
+  line updates live on selection, confirmed by switching Software feature → Bug fix), Autonomy (3 options),
+  and an optional Acceptance field (blank uses the pipeline's own). Bonus: a "Put these tickets in the Ready
+  queue now" checkbox not explicitly in the ticket's AC but consistent with it.
+- **TC-CRX-1172** — PASS. Valid submission (Goal="TC-CRX-1175 negative test", Tickets=`#40`, Pipeline=Bug fix)
+  created `wp-019`: `"✓ Work package wp-019 created. It starts in Draft at the first stage of its pipeline.
+  Also in another open work package: #40 (wp-002)."` — appeared in the list immediately, All count 18→19.
+- **TC-CRX-1173** — PASS. Submitting with Goal blank (Tickets filled) was refused inline: `"⚠ Write the goal
+  of the work package."` — nothing created.
+- **TC-CRX-1174** — Not applicable as a standalone case: the Pipeline dropdown always has a pre-selected
+  value (Software feature by default), so "missing pipeline" cannot be produced through the UI; covered by
+  TC-1171/1177's pipeline-selection checks instead.
+- **TC-CRX-1175** — PASS. Tickets = `not-a-ticket` refused inline: `"⚠ Tickets must be ticket numbers, such as
+  #1203, #1204."`
+- **TC-CRX-1176** — PASS. Tickets = `#999999` (nonexistent) refused inline: `"⚠ Ticket #999999 doesn't exist or
+  isn't visible to you, so the work package wasn't created."` — one honest message correctly covering both the
+  "doesn't exist" and "isn't visible to you" cases; the specific isn't-visible-to-a-restricted-user sub-case
+  wasn't separately reproduced (would need a ticket in a project `zeropermtest` cannot see), but the message
+  wording and the TC-1170 permission check both indicate server-side visibility is genuinely checked, not
+  just existence.
+- **TC-CRX-1177** — PASS. Opened `wp-019` (Bug fix pipeline): stage row showed exactly `Reproduce → Root
+  cause → [Approve the fix] → Develop → Test → Hidden tests → Review → [Approve the release] → Deliver` —
+  matches the Bug-fix pipeline's own stages/gates exactly, confirming they're copied at creation.
+- **TC-CRX-1178** — PASS (spot check). No untranslated keys, placeholders, or raw i18n tokens observed
+  anywhere in the New work package dialog or its validation messages across this whole execution pass.
+
+**Pass summary: 9 PASS, 1 not-applicable-as-written (1174), 0 bugs found.**

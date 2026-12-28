@@ -2,6 +2,44 @@
 
 > Plugin-specific observations only. Global rules live in root MEMORY.md.
 
+## Executing TCs live after a fresh rebuild: expect broken local credentials and verify data via `db.json`, not the UI (2026-12-28)
+
+Executing the 48 TC-CRX-1131–1178 batch against the freshly-rebuilt local stack surfaced three reusable lessons:
+
+1. **A fresh rebuild can leave the documented local passwords (`QA_CREDENTIALS.md`) stale.** `admin`/`12345678`
+   failed `check_password?` after this session's rebuild, and so did `zeropermtest`/`12345678` later in the
+   same session. Both were fixed the same safe way — `docker compose exec redmine rails runner "u =
+   User.find_by_login('<login>'); u.password = '12345678'; u.password_confirmation = '12345678';
+   u.must_change_passwd = false; u.save!(validate: false)"` — reasoned as safe only because this is the team's
+   own local non-production QA Docker instance, never do this against production. If a documented local
+   credential fails right after a rebuild, try this before assuming the account or environment is broken.
+2. **GET `/logout` via a bare navigation does not actually sign a user out** — Redmine's sign-out is a
+   Rails UJS `data-method="delete"` link/button, not a plain GET. A `browser_navigate` to `/logout` lands on a
+   page with just a "Sign out" button that must still be clicked; skipping that click leaves the previous
+   session live and silently serves stale "logged in as X" state on the next page.
+3. **To verify a server-side effect that's slow or indirect to check through the UI (did a session really get
+   removed? did its runs survive? was a pending proposal really cancelled?), query `crux-core`'s own
+   `/data/db.json` directly** via `docker compose exec crux-core python3 -c "..."` instead of paging through a
+   UI list — e.g. confirming a deleted chat's 5 runs still carried their real costs in `db['runs']` while
+   `db['sessions']` had zero entries for it took one command instead of paging through ~82 Run Ledger pages
+   (2,050 total runs at the time). Faster and more rigorous; reuse this for any future "did X really happen at
+   the data level" check on this plugin.
+4. **A global permission-gated UI element (e.g. "New work package" on `/crux/work_packages`) can be visible to
+   a QA persona you'd expect to be unprivileged**, if that persona happens to hold the gating permission via a
+   role on some *other* project. Before concluding a permission check is broken, confirm via `rails runner`
+   (`u.roles.flat_map(&:permissions)`) which permission(s) the test user actually holds across every project
+   they're a member of — `luna.blossom` legitimately holds `manage_crux_pipelines` through a "Manager" role
+   elsewhere, so seeing the button for her was correct behavior, not a bug. `zeropermtest` (from the existing
+   two-project permission fixture) is confirmed to hold neither `manage_crux_pipelines` nor any role that
+   grants it, anywhere — it's the right negative-test user for this and future global-permission TCs on this
+   plugin.
+5. **No AI provider has a working key on the local instance as of 2026-12-28** (both stored OpenRouter keys
+   return "balance unavailable"; Anthropic/OpenAI/Gemini have none configured at all) — this blocks every TC
+   on this plugin that needs an actual successful LLM round-trip, not just chat-specific ones. Check
+   `/crux/admin/keys` → Test Connection / Check remaining credit before assuming a content-dependent TC failure
+   is a real defect; it may be this infra gap instead. Re-run the blocked TCs listed in
+   `CRUX_PLATFORM_ASK_CRUX_CHAT_CORE.md`'s 2026-12-28 execution section once a working key is supplied.
+
 ## Writing TCs straight from a feature ticket, ahead of live execution (2026-12-28)
 
 When asked to "pull the latest code and also write the test cases, reading the feature ticket" (two production

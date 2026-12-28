@@ -1,7 +1,7 @@
 # Bug Report Template
 
 - Bug ID: BUG-CRX-228
-- Production Redmine Issue ID: <!-- not yet reported to production -->
+- Production Redmine Issue ID: #134380 (ztflux, assigned to Prashant Chaurasia)
 - Title: Attached images 404 ("This image could not be shown.") when viewed by a user the chat was shared with
 - Redmine version: 6.0-bookworm
 - Plugin name: redmineflux_crux

@@ -594,7 +594,9 @@ TCs. All 23 previously-pending TCs were then executed live:
 - **TC-CRX-1156** — PASS (no-download-action and per-message scoping both confirmed, for both the owner and a
   shared read-only viewer). **Incidental finding while testing this TC: filed as BUG-CRX-228** — the shared
   viewer's image preview itself 404s (`/crux/ask/attachment_image`), a separate defect from what this TC
-  measures.
+  measures. **2026-12-29: BUG-CRX-228 retested against Crux plugin 0.132.0 (CRP-98) — CONFIRMED FIXED and
+  closed.** The shared viewer's image chip is now non-interactive (name+size + tooltip, no click, no request
+  sent); owner's experience unaffected. See `bugs/closed/BUG-CRX-228.md` for full retest evidence.
 - **TC-CRX-1157** — PASS. "Ask again" resent the identical question text with the same `sample.pdf` chip, got the
   same correct answer again.
 - **TC-CRX-1158** — PASS. Clicked Cancel on the TC-1147 confirm card; verified via Rails console

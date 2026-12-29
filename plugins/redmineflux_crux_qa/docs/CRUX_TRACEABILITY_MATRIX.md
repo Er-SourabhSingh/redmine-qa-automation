@@ -497,6 +497,8 @@ supplied and confirmed live mid-cycle, unblocking all 25 TCs that were previousl
 provider — all 25 were executed live this same day and passed (TC-1156 passed on its own merits with the
 BUG-CRX-228 finding noted as a separate, incidental defect). All Work Package button TCs (F10–F12, F17 for
 that half) were fully executed with 0 blockers from the start, since that feature needs no AI call.**
+**2026-12-29: BUG-CRX-228 retested against the developer's fix (Crux plugin 0.132.0, CRP-98) — CONFIRMED FIXED
+and closed. All 48 TCs now PASS/N/A with 0 open bugs.**
 
 ## References
 

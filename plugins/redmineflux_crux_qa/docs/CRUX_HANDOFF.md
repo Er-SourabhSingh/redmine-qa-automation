@@ -1567,3 +1567,7 @@ documented reason rather than an open-ended "not done yet."
     theme", assignee Sourabh Singh — containing both testcases (#134383, #134410). Logged both as **Passed**
     via `bulk_create_status_results` (134383's retest-confirms-fix note included), then closed Run #770 to Done.
   - Run #768 untouched throughout, per explicit instruction.
+- **Per explicit user instruction ("done kr do agar sab test he to feature ko")**: with both testcases fully
+  Passed and 0 open bugs, closed both production feature tickets to Done/100% with a closing note citing their
+  own testcase/run and a summary of every acceptance criterion verified — **#133301** (Testcase #134383, 29/29
+  Pass) and **#134309** (Testcase #134410, 18 Pass/1 N/A). Both tickets started "In QA"; both now Done.

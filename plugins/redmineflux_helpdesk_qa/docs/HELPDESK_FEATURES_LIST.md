@@ -72,6 +72,16 @@
 | 53 | Admin-only actions | Saving a project's email configuration; the API/Swagger docs page | |
 | **K. Rake tasks** | | | |
 | 54 | Manual job triggers | `check_sla`, `check_emails`, `auto_close_tickets`, `seed_demo_data`, `seed_reports` | |
+| **L. Added 2026-12-29** | | | |
+| 55 | Collaborators and hand over (#134041) | Several agents on one ticket, one owner, hand over with note, Ownership tab | TC-HLP-540–551 |
+| 56 | Groups on a ticket (#134305) | Group as collaborator, hand over to a group, Take it, My groups queue | TC-HLP-552–562 |
+| 57 | Auto-assignment (#134040) | Round-robin / fewest open tickets, SLA starts at creation | TC-HLP-563–571 |
+| 58 | Multi-step approvals (#134039) | Schemas, levels, approve/reject/withdraw, SLA pause, audit | TC-HLP-572–586 |
+| 59 | Editable email templates (#134042) | Global/project templates, placeholders, preview, versions | TC-HLP-587–598 |
+| 60 | Ticket source (#134038) | Email / Customer portal / Agent / API source, Created by | TC-HLP-599–607 |
+| 61 | Knowledge article links in reply (#134027) | #kb mention, Suggested articles | TC-HLP-608–615 |
+| 62 | Knowledgebase add permission UI (#133987) | Controls hidden without KB permissions | TC-HLP-616–619 |
+| 63 | Icon rail hover labels (#133975) | Label beside icon instead of browser tooltip | TC-HLP-620–622 |
 
 ## Notes
 

@@ -1091,3 +1091,20 @@ Full detail of the `local-mail-server` rebuild (missing-cert crash loop, SAN req
 **2026-12-09, same session, real SLA escalation + real email confirmed end-to-end**: assigned ticket #42 to `luna.blossom` (L1), backdated `RfIssueSlaStatus.response_deadline` to force a genuine breach, let the real scheduled `sla_monitor` cron (no manual trigger) process it. **First attempt**: Alpha project only had L1 configured (Escalation To: "None (Last Level)") — correctly took the "PATH B: Admin fallback" branch, but the notification email bounced (`admin@example.net` is a non-deliverable nullMX placeholder domain, confirmed via mail.log `status=bounced`) — an environment/fixture issue, not a plugin bug. **Added a real L2 Support Level** (Autumn Grace, Level Order 2) to Alpha project and set L1's Escalation To = L2, reset ticket #42's SLA status, re-ran. Second attempt: genuine `L1 → L2 | Assignee: luna.blossom → autumn.grace` escalation, notification email confirmed **actually delivered** via mail.log (`status=sent`, "stored mail into mailbox 'INBOX'" for `autumn.grace@test.local`) — not just logged as "SUCCESS" by the app (which is not sufficient proof by itself, per the `admin@example.net` bounce case). Alpha project's Support Level config now permanently has L1→L2 (previously L1-only) — a real, intentional change to this fixture's escalation chain, not reverted.
 
 **2026-12-09, automation debugging — unresolved SLA-list slow-render (not root-caused, deprioritized for speed):** `HELPDESK_SLA_ESCALATION.spec.ts`'s SLA CRUD tests (TC-HLP-287/288/339/363) and two Support Level ones (TC-HLP-307/340) intermittently fail `assertRowVisible`/`getRowCellText` right after a real, successful `create()` — confirmed live via `rails runner` that the row genuinely exists in the DB every time, and a fresh manual page load renders it instantly. Ruled out: worker concurrency (same failures at `--workers=1`), and plain assertion-timeout slack (`playwright.config.ts`'s `expect.timeout` bumped 5000ms→20000ms made no difference). Left open rather than chased further, per explicit user direction to prioritize moving on to other suites — if revisited, check whether the global SLA policies list page itself has a genuine slow/async render step (e.g. an N+1-style per-SLA Customers-count query, visible in its own "Customers" column) that a plain `page.goto()` reload doesn't exhibit but a post-submit redirect does.
+
+### Addendum — 2026-12-29: `helpdesk-qa-r7` stack (localhost:3019) with its own mail server
+
+- `C:\helpdesk-redmine\` — `docker compose up -d` starts Redmine 7, Sidekiq (own service), Postgres, Redis, `local-mail-server` and `local-mail-webmail` (http://localhost:8081). Mailboxes `<name>@test.local`, password `12345678`.
+- Mail CA is in `mail/ssl/demoCA` and baked into the Redmine image (`qa-mail-ca.crt`), so the poller's TLS verification passes after recreates.
+- Project Email Configuration (Alpha, Beta): server `mail`, SMTP 587 login, IMAP 993 SSL, subject keywords `ticket, issue, request`. Redmine core mail: `config/configuration.yml`, From `redmine@test.local`.
+- Gotcha: right after the first start, accounts added with `setup email add` were not in Dovecot's userdb, and `docker restart` skips setup. Fix: `docker compose up -d --force-recreate mail`.
+
+### Addendum — 2026-12-29: automation gotchas on helpdesk-qa-r7
+
+- A role created through the UI script had `edit_issues` enabled for no tracker and no workflow: check tracker rights and copy a workflow for any new role.
+- `helpdesk-qa-alpha` is a public project: a non-member still reads tickets (200). Assert on the Collaborators panel, not on 403.
+- Redmine 7 asks to type "Yes" before removing a group member.
+- Approval request/decide/withdraw refusals answer with a redirect and a flash error, not 403; a customer is sent home with "not authorized".
+- The approval schema user picker is a hidden <select> whose options read "Name (login)".
+
+- Cleanup TODO (2026-12-29): the new page objects and specs hardcode the fixture password; move it to utilities/env.ts (CLAUDE.md §13).

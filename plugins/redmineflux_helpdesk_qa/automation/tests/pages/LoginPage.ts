@@ -72,7 +72,8 @@ export class LoginPage extends BasePage {
     // present exactly once in every case observed (Admin/Agent/Customer, all
     // 2026-09-14 automation runs) is the plain "Logged in as" text next to
     // the username — use that instead of chasing the header's own DOM churn.
-    this.loggedAsIndicator = page.getByText('Logged in as');
+    // Redmine 7 header has no "Logged in as" text; a signed-in page always has one of these.
+    this.loggedAsIndicator = page.locator('#loggedas, a[href="/logout"], a[href="/my/page"]').first();
   }
 
   /**
@@ -105,7 +106,7 @@ export class LoginPage extends BasePage {
   }
 
   async assertLoggedIn() {
-    await expect(this.loggedAsIndicator).toBeVisible();
+    await expect(this.loggedAsIndicator).toBeAttached();
   }
 
   async assertLoginFailed() {

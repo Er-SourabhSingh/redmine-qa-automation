@@ -1,7 +1,7 @@
 # BUG-HLP-082
 
 - Bug ID: BUG-HLP-082
-- Production Redmine Issue ID:
+- Production Redmine Issue ID: #134497 (ztflux), linked to Testcase #134489 in Run #773
 - Title: Hand over offers and accepts users who have no Helpdesk permission
 - Severity: Medium
 - Redmine version: 7.0 (local Docker, port 3019)

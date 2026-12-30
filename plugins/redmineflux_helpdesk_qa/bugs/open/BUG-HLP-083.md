@@ -1,7 +1,7 @@
 # BUG-HLP-083 — Customer's ticket description is silently dropped by the Helpdesk API
 
 - Bug ID: BUG-HLP-083
-- Production Redmine Issue ID:
+- Production Redmine Issue ID: #134498 (ztflux), standalone, not linked to a run
 - Title: Customer's ticket description is silently dropped by the Helpdesk API
 - Redmine version: 7.0
 - Plugin name: redmineflux_helpdesk

@@ -73,15 +73,15 @@
 | **K. Rake tasks** | | | | |
 | 54 | Manual job triggers | `HELPDESK_RAKE_TASKS.md` | TC-HLP-248–260 | PASS — BUG-HLP-044/055/056 all **closed** | Covered |
 | **L. Added 2026-12-29** | | | | |
-| 55 | Collaborators and hand over (#134041) | `HELPDESK_COLLABORATORS_HANDOVER.md` | TC-HLP-540–551 | 9 Pass, 1 Blocked, 2 Not run (2026-12-29) | Covered |
+| 55 | Collaborators and hand over (#134041) | `HELPDESK_COLLABORATORS_HANDOVER.md` | TC-HLP-540–551 | 12 Pass (2026-12-30: 549–551 via MCP) | Covered |
 | 56 | Groups on a ticket (#134305) | `HELPDESK_GROUPS_ON_TICKET.md` | TC-HLP-552–562 | 10 Pass, 1 Fail (BUG-HLP-082) | Covered |
-| 57 | Auto-assignment (#134040) | `HELPDESK_AUTO_ASSIGNMENT.md` | TC-HLP-563–571 | 8 Pass, 1 Not run | Covered |
-| 58 | Multi-step approvals (#134039) | `HELPDESK_APPROVALS.md` | TC-HLP-572–586 | 11 Pass, 1 Partial, 3 Not run | Covered |
-| 59 | Editable email templates (#134042) | `HELPDESK_EMAIL_TEMPLATES.md` | TC-HLP-587–598 | 8 Pass, 2 Under triage, 1 Partial, 1 Not run | Covered |
-| 60 | Ticket source (#134038) | `HELPDESK_TICKET_SOURCE.md` | TC-HLP-599–607 | 6 Pass, 3 Not run | Covered |
-| 61 | Knowledge article links in reply (#134027) | `HELPDESK_KNOWLEDGE_IN_REPLY.md` | TC-HLP-608–615 | Not run | Covered |
-| 62 | Knowledgebase add permission UI (#133987) | `HELPDESK_KNOWLEDGE_IN_REPLY.md` | TC-HLP-616–619 | Not run | Covered |
-| 63 | Icon rail hover labels (#133975) | `HELPDESK_ICON_RAIL_LABELS.md` | TC-HLP-620–622 | 2 Pass, 1 Not run | Covered |
+| 57 | Auto-assignment (#134040) | `HELPDESK_AUTO_ASSIGNMENT.md` | TC-HLP-563–571 | 9 Pass (2026-12-30: 565 via MCP) | Covered |
+| 58 | Multi-step approvals (#134039) | `HELPDESK_APPROVALS.md` | TC-HLP-572–586 | 15 Pass (2026-12-30: 577, 580, 582, 586 via MCP) | Covered |
+| 59 | Editable email templates (#134042) | `HELPDESK_EMAIL_TEMPLATES.md` | TC-HLP-587–598 | 12 Pass (2026-12-30: 591, 594, 597, 598 via MCP) | Covered |
+| 60 | Ticket source (#134038) | `HELPDESK_TICKET_SOURCE.md` | TC-HLP-599–607 | 9 Pass (2026-12-30: 603, 605, 607 via MCP) | Covered |
+| 61 | Knowledge article links in reply (#134027) | `HELPDESK_KNOWLEDGE_IN_REPLY.md` | TC-HLP-608–615 | 8 Pass (2026-12-30, MCP) | Covered |
+| 62 | Knowledgebase add permission UI (#133987) | `HELPDESK_KNOWLEDGE_IN_REPLY.md` | TC-HLP-616–619 | 4 Pass (2026-12-30, MCP) | Covered |
+| 63 | Icon rail hover labels (#133975) | `HELPDESK_ICON_RAIL_LABELS.md` | TC-HLP-620–622 | 3 Pass (2026-12-30: 622 via MCP) | Covered |
 
 ## Notes
 

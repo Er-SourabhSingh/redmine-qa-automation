@@ -1108,3 +1108,9 @@ Full detail of the `local-mail-server` rebuild (missing-cert crash loop, SAN req
 - The approval schema user picker is a hidden <select> whose options read "Name (login)".
 
 - Cleanup TODO (2026-12-29): the new page objects and specs hardcode the fixture password; move it to utilities/env.ts (CLAUDE.md §13).
+
+## 2026-12-30 addendum
+- Browser fetch/goto of a .json URL without an API key opens a basic-auth dialog that MCP cannot close. Use curl with X-Redmine-API-Key for API cases.
+- The inbound mail poller picks mail up about every 5 minutes; wait at least 6 before calling an email reply lost. Customer replies show in the "Helpdesk Conversation" tab.
+- A rails runner left running for an hour coincided with the Redmine container hanging (healthchecks piling up). Do not leave long runners behind.
+- Scarlet needs `rake redmineflux_scarlet:install_theme` and a restart before it can be selected; its login page uses #password-field.

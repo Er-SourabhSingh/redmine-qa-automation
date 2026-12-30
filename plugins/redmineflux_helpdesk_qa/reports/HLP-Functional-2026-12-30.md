@@ -52,3 +52,5 @@ Executed with `npx playwright test` (`HELPDESK_ROUTING_RULES.spec.ts`) on `devel
 
 - First run: several failures were test errors (30 s default timeout; API requests carrying a browser session cookie; wrong expectation for a manager of another project and for the customer's redirect). Fixed in the spec.
 - TC-HLP-626, first full run: one of the two team members got no email. The mail server logged `lost connection after CONNECT` from the Redmine container at that moment. It passed on the rerun; watch for it on a real mail server.
+
+**Regression:** `HELPDESK_AUTO_ASSIGNMENT.spec.ts` on e31b2c70 — 8/8 Pass (TC-HLP-563, 564, 566–571; TC-HLP-565 has no spec).

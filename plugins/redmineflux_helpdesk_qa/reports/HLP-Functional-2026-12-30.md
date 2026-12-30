@@ -38,3 +38,17 @@ Executed with Playwright MCP (live browser, plus mail and API checks) at the use
 - Environment: `helpdesk-qa-r7`; redmineflux_helpdesk `development` @ d2835847; default theme, Scarlet for TC-HLP-615
 - Test Date: 2026-12-30
 - Incidents on the test side: a `.json` request from the browser without an API key opened a sign-in dialog and stalled the run for 30 minutes; later the Redmine container hung with a stuck `rails runner` and had to be restarted.
+
+## Routing rules (#134040) — added later the same day
+
+Executed with `npx playwright test` (`HELPDESK_ROUTING_RULES.spec.ts`) on `development` @ e31b2c70 after running the plugin migration.
+
+| TC ID | Result |
+|-------|--------|
+| TC-HLP-623–642 | Pass (20) |
+| TC-HLP-643 | Pass (managers got one email after 30 minutes, no second one) |
+
+**Summary:** 21 executed — 21 Pass, 0 Fail. No new bug.
+
+- First run: several failures were test errors (30 s default timeout; API requests carrying a browser session cookie; wrong expectation for a manager of another project and for the customer's redirect). Fixed in the spec.
+- TC-HLP-626, first full run: one of the two team members got no email. The mail server logged `lost connection after CONNECT` from the Redmine container at that moment. It passed on the rerun; watch for it on a real mail server.

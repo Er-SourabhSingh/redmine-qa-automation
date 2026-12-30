@@ -82,6 +82,7 @@
 | 61 | Knowledge article links in reply (#134027) | #kb mention, Suggested articles | TC-HLP-608–615 |
 | 62 | Knowledgebase add permission UI (#133987) | Controls hidden without KB permissions | TC-HLP-616–619 |
 | 63 | Icon rail hover labels (#133975) | Label beside icon instead of browser tooltip | TC-HLP-620–622 |
+| 64 | Routing rules (#134040) | New tickets go to a team by product, type, category or organization | TC-HLP-623–643 |
 
 ## Notes
 

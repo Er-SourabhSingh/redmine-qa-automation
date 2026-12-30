@@ -82,6 +82,7 @@
 | 61 | Knowledge article links in reply (#134027) | `HELPDESK_KNOWLEDGE_IN_REPLY.md` | TC-HLP-608–615 | 8 Pass (2026-12-30, MCP) | Covered |
 | 62 | Knowledgebase add permission UI (#133987) | `HELPDESK_KNOWLEDGE_IN_REPLY.md` | TC-HLP-616–619 | 4 Pass (2026-12-30, MCP) | Covered |
 | 63 | Icon rail hover labels (#133975) | `HELPDESK_ICON_RAIL_LABELS.md` | TC-HLP-620–622 | 3 Pass (2026-12-30: 622 via MCP) | Covered |
+| 64 | Routing rules (#134040) | `HELPDESK_ROUTING_RULES.md` | TC-HLP-623–643 | 21 Pass (2026-12-30, e31b2c70) | Covered |
 
 ## Notes
 

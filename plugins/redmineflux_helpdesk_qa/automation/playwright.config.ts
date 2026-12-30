@@ -51,7 +51,7 @@ export default defineConfig({
 
   projects: [
     // Specs that sign in per user themselves (several roles in one test).
-    { name: 'chromium-r7', use: { ...devices['Desktop Chrome'] }, testMatch: /HELPDESK_(AUTO_ASSIGNMENT|TICKET_SOURCE|COLLABORATORS_HANDOVER|GROUPS_ON_TICKET|APPROVALS|EMAIL_TEMPLATES|KNOWLEDGE_IN_REPLY|ICON_RAIL_LABELS)\.spec\.ts/ },
+    { name: 'chromium-r7', use: { ...devices['Desktop Chrome'] }, testMatch: /HELPDESK_(AUTO_ASSIGNMENT|TICKET_SOURCE|COLLABORATORS_HANDOVER|GROUPS_ON_TICKET|APPROVALS|EMAIL_TEMPLATES|ROUTING_RULES|KNOWLEDGE_IN_REPLY|ICON_RAIL_LABELS)\.spec\.ts/ },
     { name: 'mailboxes', testMatch: /mailboxes\.setup\.ts/ },
     { name: 'provision', testMatch: /provision\.setup\.ts/, dependencies: ['mailboxes'] },
     { name: 'provision-r7', testMatch: /provision_r7\.setup\.ts/ },
